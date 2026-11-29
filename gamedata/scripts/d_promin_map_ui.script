@@ -353,7 +353,9 @@ function build(ctx)
         visible = false,
         center = { x = 0, y = 0 },
         task_titles = {},
+        task_colors = {},
         tracked_title = nil,
+        tracked_colors = nil,
         items = {},
         obstacles = {},
         screen = { x1 = 0, y1 = 0, x2 = 0, y2 = 0 },
@@ -442,10 +444,10 @@ function build(ctx)
     hide_all(page)
 
     local function refresh()
-        page.tracked_title = wd_compass.get_active_task_title()
-        page.task_titles = wd_intel.get_task_titles()
+        page.tracked_title, page.tracked_colors = wd_compass.get_active_task_title()
+        page.task_titles, page.task_colors = wd_intel.get_task_titles()
         if kit then
-            page.sidebar.refresh(page.tracked_title)
+            page.sidebar.refresh(page.tracked_title, page.tracked_colors)
         end
     end
 
@@ -546,6 +548,7 @@ function build(ctx)
                                 slot.item,
                                 mark.id,
                                 title,
+                                page.task_colors[mark.id],
                                 false,
                                 index,
                                 center_x,
@@ -581,6 +584,7 @@ function build(ctx)
                 page.quest.item,
                 d_promin_nav_overlay_ui.TRACKED_ID,
                 page.tracked_title,
+                page.tracked_colors,
                 true,
                 0,
                 quest_x,

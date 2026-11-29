@@ -64,9 +64,10 @@ function get_scale_distance(max_m)
     return distance
 end
 
-function set_label_item(item, id, title, tracked, order, center_x, center_y, icon_w, icon_h)
+function set_label_item(item, id, title, colors, tracked, order, center_x, center_y, icon_w, icon_h)
     item.id = id
     item.title = title
+    item.colors = colors
     item.tracked = tracked
     item.order = order
     item.x1 = center_x - icon_w / 2
@@ -171,6 +172,7 @@ local function take_rect(last, rect)
 end
 
 local function show_label_at(label, rect, link_rect)
+    label.block.set_colors(label.colors)
     label.block.set_lines(label.layout.lines)
     if take_rect(label.placed, rect) then
         label.holder:SetWndPos(scratch_pos:set(rect.x1, rect.y1))
@@ -275,6 +277,7 @@ function new(kit, screen, link_layer, layout)
             cluster.width, cluster.height = nil, nil
             if label then
                 label.layout = cache.get(anchor.title, #cluster.members - 1)
+                label.colors = anchor.colors
                 cluster.width, cluster.height = get_label_size(label.layout, layout.label)
             end
         end

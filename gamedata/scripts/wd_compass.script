@@ -95,7 +95,7 @@ function get_actor_global_xyz()
 end
 
 local NO_TASKS = {}
-local translated_title_id, translated_title = nil, nil
+local translated_title_id, translated_title, translated_colors = nil, nil, nil
 
 function get_task_info()
     if not (db.actor and task_manager and task_manager.get_task_manager) then
@@ -156,9 +156,10 @@ function get_active_task_title()
             local title = game_task:get_title()
             if title and title ~= "" then
                 if title ~= translated_title_id then
-                    translated_title_id, translated_title = title, game.translate_string(title)
+                    translated_title_id = title
+                    translated_title, translated_colors = wd_text.parse_colors(game.translate_string(title))
                 end
-                return translated_title
+                return translated_title, translated_colors
             end
         end
     end
