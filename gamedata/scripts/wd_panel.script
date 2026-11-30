@@ -52,6 +52,17 @@ function new(cfg)
         end
     end
 
+    local function paint_colors(accents, colors)
+        for index in pairs(accents) do
+            accents[index] = nil
+        end
+        if colors then
+            for index, rgb in ipairs(colors) do
+                accents[index] = cfg.get_tint(rgb)
+            end
+        end
+    end
+
     local function new_slot(widget, role, texture_id)
         local slot = { widget = widget, shown = false, role = role, tex_id = texture_id }
         set_tint(slot, tints[role])
@@ -101,11 +112,24 @@ function new(cfg)
 
     function kit.new_block(block_cfg)
         local role = block_cfg.role or "text"
+        local entry = { role = role, accents = {} }
         block_cfg.binder = binder
         block_cfg.font = font
         block_cfg.tint = tints[role]
+        block_cfg.tints = entry.accents
         local block = wd_text.new_block(block_cfg)
-        blocks[#blocks + 1] = { block = block, role = role }
+        entry.block = block
+        blocks[#blocks + 1] = entry
+
+        function block.set_colors(colors)
+            if wd_text.is_same_colors(entry.colors, colors) then
+                return
+            end
+            entry.colors = colors
+            paint_colors(entry.accents, colors)
+            block.set_tint(tints[role], entry.accents)
+        end
+
         return block
     end
 
@@ -168,10 +192,12 @@ function new(cfg)
             set_tint(slot, tints[slot.role])
         end
         for _, cell in ipairs(text_cells) do
-            cell.line.set_tint(tints[cell.role])
+            paint_colors(cell.accents, cell.colors)
+            cell.line.set_tint(tints[cell.role], cell.accents)
         end
         for _, entry in ipairs(blocks) do
-            entry.block.set_tint(tints[entry.role])
+            paint_colors(entry.accents, entry.colors)
+            entry.block.set_tint(tints[entry.role], entry.accents)
         end
         for _, text in ipairs(texts) do
             text.repaint()
@@ -250,6 +276,7 @@ function new(cfg)
         end
         if opts.chars then
             cell.holder = kit.new_holder(parent)
+            cell.accents = {}
             cell.line = wd_text.new_line({
                 parent = cell.holder,
                 binder = binder,
@@ -259,6 +286,7 @@ function new(cfg)
                 y = 0,
                 height = text_h,
                 tint = tints.text,
+                tints = cell.accents,
             })
             cell.line.set_visible(false)
             text_cells[#text_cells + 1] = cell
@@ -306,6 +334,15 @@ function new(cfg)
             if box_x and opts.align then
                 place_content()
             end
+        end
+
+        function cell.set_colors(colors)
+            if wd_text.is_same_colors(cell.colors, colors) then
+                return
+            end
+            cell.colors = colors
+            paint_colors(cell.accents, colors)
+            cell.line.set_tint(tints[cell.role], cell.accents)
         end
 
         function cell.get_content_width()

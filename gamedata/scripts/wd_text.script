@@ -9,6 +9,9 @@ local LEAD3_END = 0xF0
 local TRAIL_RADIX = 64
 local WIDE_BREAK_MIN = 0x2E80
 local SPACE_BYTE = 32
+local COLOR_MARK = "%%c%[([^%]]*)%]"
+local COLOR_ARGB = "^%s*%d+%s*,%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$"
+local COLOR_SLOTS = MARK_LIMIT - RESET_BYTE - 1
 local NO_BREAK_BEFORE_CHARS =
     "!%),.:;?]}»’”‥…、。々〉》」』】〕〗〙〛〞〟ぁぃぅぇぉっゃゅょゎゝゞァィゥェォッャュョヮヵヶ・ーヽヾ！％），．：；？］｝｠｡｣､･ｰ"
 local NO_BREAK_AFTER_CHARS = "([{«‘“〈《「『【〔〖〘〚〝（［｛｟｢"
@@ -93,6 +96,53 @@ function get_upper(text)
         return upper
     end
     return (string.gsub(upper, CYRILLIC_LOWER, CYRILLIC_UPPER))
+end
+
+function strip_colors(text)
+    return (string.gsub(text, COLOR_MARK, ""))
+end
+
+-- Turns engine %c[a,r,g,b] runs into marks and returns their colours by mark index
+-- Colour ids from color_defs and runs past the free marks keep the line tint
+function parse_colors(text)
+    if not string.find(text, "%c[", 1, true) then
+        return text, nil
+    end
+    local colors, slots = {}, {}
+    text = string.gsub(text, COLOR_MARK, function(spec)
+        local r, g, b = string.match(spec, COLOR_ARGB)
+        if not r then
+            return RESET
+        end
+        local key = r .. "," .. g .. "," .. b
+        local slot = slots[key]
+        if not slot then
+            if #colors == COLOR_SLOTS then
+                return RESET
+            end
+            slot = #colors + 1
+            colors[slot] = { tonumber(r), tonumber(g), tonumber(b) }
+            slots[key] = slot
+        end
+        return mark(slot)
+    end)
+    return text, #colors > 0 and colors or nil
+end
+
+function is_same_colors(a, b)
+    if a == b then
+        return true
+    end
+    if not (a and b) or #a ~= #b then
+        return false
+    end
+    for index, rgb in ipairs(a) do
+        local other = b[index]
+        if rgb[1] ~= other[1] or rgb[2] ~= other[2] or rgb[3] ~= other[3] then
+            return false
+        end
+    end
+    return true
 end
 
 local function get_scale(font, height)

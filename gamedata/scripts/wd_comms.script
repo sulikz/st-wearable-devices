@@ -113,7 +113,7 @@ local function reset_log()
 end
 
 function clean_text(text)
-    text = text:gsub("%%c%[[^%]]*%]", "")
+    text = wd_text.strip_colors(text)
     text = text:gsub("%$clr_%d+", "")
     text = text:gsub("\\n", "\n")
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))

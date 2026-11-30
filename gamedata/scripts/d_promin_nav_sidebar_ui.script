@@ -482,10 +482,11 @@ local function get_title_lines(kit, task, title)
     return wd_text.fit_lines(kit.font, text, "", task.text_h, task.text_w, task.chars, #task.titles)
 end
 
-local function show_title(kit, titles, lines, dim)
+local function show_title(kit, titles, lines, colors, dim)
     for index, cell in ipairs(titles) do
         local line = lines[index]
         if line then
+            cell.set_colors(colors)
             show_text(kit, cell, line, dim)
         else
             cell.set_visible(false)
@@ -563,7 +564,7 @@ function new(kit, layout)
     local title_rows = layout.route.title_rows
     local shown_title, title_lines = false, nil
 
-    function sidebar.refresh(tracked_title)
+    function sidebar.refresh(tracked_title, tracked_colors)
         local route = wd_intel.get_tracked_task_route()
         local names = d_promin.has_artefact_module() and wd_intel.get_nearby_artefacts() or nil
         if tracked_title ~= shown_title then
@@ -578,7 +579,7 @@ function new(kit, layout)
             rows = get_line_rows(route, line_rows)
         end
         local lines, status = get_artifact_lines(kit, names, artifact_rows, list_w, sidebar.artifacts.slots[1].text_h)
-        show_title(kit, sidebar.titles, title_lines, tracked_title == nil)
+        show_title(kit, sidebar.titles, title_lines, tracked_colors, tracked_title == nil)
         place_blocks(kit, sidebar, #title_lines, title_rows + 1 + #rows, 1 + #lines)
         for _, block in pairs(sidebar.blocks) do
             set_shown(block.art, true)

@@ -47,12 +47,12 @@ function get_task_titles()
             end
         end
     end
-    local titles = {}
+    local titles, colors = {}, {}
     for target_id, task_id in pairs(winners) do
-        titles[target_id] = game.translate_string(tasks[task_id].t:get_title())
+        titles[target_id], colors[target_id] = wd_text.parse_colors(game.translate_string(tasks[task_id].t:get_title()))
     end
     add_guide_titles(titles)
-    return titles
+    return titles, colors
 end
 
 function get_tracked_task_route()
