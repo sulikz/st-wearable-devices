@@ -12,9 +12,12 @@ local published_level = nil
 local function get_level()
 
     -- Fatal Error - use FE glitch calculations
-    if fatal_error_mcm then
-		return fe_utils.get_glitch(d_promin.get_object()) * 4 -- spice them up a little
-	end
+    if fe_utils and fe_utils.get_glitch then
+        local glitch = fe_utils.get_glitch(d_promin.get_object()) * 4
+        if glitch > 0 then
+            return glitch
+        end
+    end
 
     if xr_conditions.surge_started() then
         return 1
