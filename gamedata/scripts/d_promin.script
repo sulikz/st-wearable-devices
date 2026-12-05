@@ -328,11 +328,10 @@ local battery = wd_battery.new({
 })
 
 function is_powered()
-
     -- Fatal Error - disable device if it broken
-	if fatal_error_mcm and fe_utils.is_broken(owner.get_object()) then
-		return false
-	end
+    if fatal_error_mcm and fe_utils.is_broken(owner.get_object()) then
+        return false
+    end
 
     return not battery.is_dead()
 end

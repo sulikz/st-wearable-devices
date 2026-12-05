@@ -72,16 +72,16 @@ function new(cfg)
         end
         local seconds = advance_baseline(now_ms)
         local condition = item:condition()
-		
-		-- Fatal error compatibility - make WD devices use FE power and battery system
-		if fatal_error_mcm then
-            local battery = ini_sys:r_string_ex(item:section(),"battery") 
+
+        -- Fatal error compatibility - make WD devices use FE power and battery system
+        if fatal_error_mcm then
+            local battery = ini_sys:r_string_ex(item:section(), "battery")
             if battery == "none" then
-                AMPER_FACTOR = ini_sys:r_float_ex(sec,"amper_amount") or 540
+                AMPER_FACTOR = ini_sys:r_float_ex(sec, "amper_amount") or 540
             else
-                AMPER_FACTOR = ini_sys:r_float_ex(battery,"amper_amount") or 540
+                AMPER_FACTOR = ini_sys:r_float_ex(battery, "amper_amount") or 540
             end
-		end
+        end
 
         if cfg.is_draining() and seconds > 0 and condition >= critical then
             local delta = seconds * cfg.get_consumption() / AMPER_FACTOR * get_eco_factor()

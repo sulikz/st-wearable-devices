@@ -12,6 +12,7 @@ local SOFT_FILLS = wd_panel.SOFT_FILLS
 BACKGROUND = "wd_promin_page_bio"
 TITLE_TEXTURE = "wd_promin_title_bio"
 SLOW_REFRESH_MS = 250
+GEIGER_SLIDE_MS = 300
 
 local NONE = "\151"
 local NO_TIMER = "--:--"
@@ -497,6 +498,29 @@ local function place_geiger_marker(geiger, ratio)
     place_soft_fill(geiger.marker, rect.x + rect.w * ratio - rect.marker_w / 2, rect.y, rect.marker_w, rect.h)
 end
 
+local function set_geiger_target(geiger, ratio)
+    if geiger.slide_to == ratio then
+        return
+    end
+    geiger.slide_from = geiger.bar.ratio or ratio
+    geiger.slide_to = ratio
+    geiger.slide_start = time_global()
+end
+
+local function slide_geiger_bar(geiger)
+    local bar, target = geiger.bar, geiger.slide_to
+    if bar.ratio == target then
+        return
+    end
+    local progress = (time_global() - geiger.slide_start) / GEIGER_SLIDE_MS
+    if progress >= 1 then
+        bar.set_ratio(target)
+        return
+    end
+    local from = geiger.slide_from
+    bar.set_ratio(get_snapped(from + (target - from) * wd_frame.get_smoothstep(progress), geiger.steps))
+end
+
 function set_live_shown(geiger, flag)
     for _, slot in ipairs(geiger.live) do
         set_shown(slot, flag)
@@ -511,7 +535,7 @@ local function show_geiger(page, conditions, linked)
         for key, label in pairs(GEIGER_OFF) do
             show_row(kit, geiger[key], label, label.value)
         end
-        geiger.bar.set_ratio(0)
+        set_geiger_target(geiger, 0)
         return
     end
     local reading = wd_geiger.get_exact_reading()
@@ -519,7 +543,7 @@ local function show_geiger(page, conditions, linked)
     local state = GEIGER_STATES[get_geiger_state(reading, shield)]
     show_row(kit, geiger.reading, state.reading, get_geiger_text(reading))
     show_row(kit, geiger.shield, state.shield, get_geiger_text(shield))
-    geiger.bar.set_ratio(get_scale_position(reading, geiger.steps))
+    set_geiger_target(geiger, get_scale_position(reading, geiger.steps))
     kit.set_role(geiger.bar.level, state.reading.role)
     place_geiger_marker(geiger, get_scale_position(shield, geiger.steps))
 end
@@ -650,6 +674,7 @@ local function update_page(page)
         page.dose_readable = wd_geiger.is_dose_readable()
         show_geiger(page, conditions, wd_geiger.is_linked())
     end
+    slide_geiger_bar(page.geiger)
     view.show_vitals(page, conditions)
     show_silhouette(page.silhouette)
     if page.allow_slow() then
