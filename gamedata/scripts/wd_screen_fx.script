@@ -10,6 +10,15 @@ local token = nil
 local published_level = nil
 
 local function get_level()
+
+    -- Fatal Error - use FE glitch calculations
+    if fe_utils and fe_utils.get_glitch then
+        local glitch = fe_utils.get_glitch(d_promin.get_object()) * 4
+        if glitch > 0 then
+            return glitch
+        end
+    end
+
     if xr_conditions.surge_started() then
         return 1
     end

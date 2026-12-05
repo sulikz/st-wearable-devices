@@ -274,6 +274,11 @@ function is_worn()
     return owner.is_attached()
 end
 
+-- For Fatal Error - didn't find better way to get obj outside of d_promin
+function get_object()
+    return owner.get_object()
+end
+
 local function is_attachment_present()
     return wd_attach.has_attachment(ATT_NAME)
 end
@@ -323,6 +328,12 @@ local battery = wd_battery.new({
 })
 
 function is_powered()
+
+    -- Fatal Error - disable device if it broken
+	if fatal_error_mcm and fe_utils.is_broken(owner.get_object()) then
+		return false
+	end
+
     return not battery.is_dead()
 end
 

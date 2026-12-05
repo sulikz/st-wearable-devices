@@ -24,11 +24,12 @@ use3_functor = d_promin.get_remove_module_menu_text
 use3_action_functor = d_promin.remove_module
 use6_functor = item_device.menu_battery
 use6_action_functor = item_device.func_battery
-battery = batteries_dead
-power_critical = 0.05
-can_break = false
-use_condition = true
 condition_bar = power_progess_bar
+power_critical = 0.05
+use_condition = true
+
+can_break = true
+battery = batteries_dead
 
 [wd_promin_2]:wd_promin
 inv_name        = st_promin_2
@@ -36,6 +37,8 @@ inv_name_short  = st_promin_2
 description     = st_promin_2_descr
 icons_texture   = wd\ui\promin\icon_promin_t2
 cost            = 11400
+
+battery = batteries_aa
 
 [wd_promin_module_map]:identity_immunities
 GroupControlSection  = spawn_group
