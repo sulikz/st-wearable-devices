@@ -189,9 +189,6 @@ function open_customize_on_chord(_key, bind, dis, flags)
     if key_state(wd_mcm.get_hold_key_dik()) == 0 then
         return
     end
-    if not db.actor:object(SECTION) then
-        return
-    end
     flags.ret_value = false
     wd_customize.open_from_inventory()
 end
