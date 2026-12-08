@@ -2,6 +2,7 @@
 <w>
   <face_arcs_mono_nav>
     <face x="-0.0134640000" y="-0.0134640000" width="0.0269280000" height="0.0269280000" stretch="1"/>
-    <pill x="-0.0050490000" y="0.0015778125" width="0.0101505938" height="0.0034185938" stretch="1"/>
+    <pill x="-0.0050490000" y="0.0003155625" width="0.0101505938" height="0.0034185938" stretch="1"/>
+    <chevron x="-0.0022089375" y="0.0043126875" width="0.0010518750" height="0.0008415000" stretch="1"/>
   </face_arcs_mono_nav>
 </w>

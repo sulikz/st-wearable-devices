@@ -123,6 +123,7 @@ function new(spec)
     local target_pos = nil
     local target_distance = nil
     local target_title = nil
+    local target_rise = nil
     local screen_face_id = nil
     local preview_face_id = nil
     local attached_model = nil
@@ -166,6 +167,7 @@ function new(spec)
             shader = config.SCREEN.shader,
             arc_shader = config.SCREEN.arc_shader,
             body_shader = config.SCREEN.body_shader,
+            ecg_shader = config.SCREEN.ecg_shader,
             get_brightness = get_brightness,
             get_tint = tinter.get_tint,
             get_fill = tinter.get_fill,
@@ -175,6 +177,9 @@ function new(spec)
             end,
             get_target_title = function()
                 return target_title
+            end,
+            get_target_rise = function()
+                return target_rise
             end,
             get_time = function()
                 return wd_clock.get_time(config.transforms)
@@ -238,10 +243,10 @@ function new(spec)
 
     local function refresh_target(face_id, is_worn)
         if is_worn and needs_target[face_id] then
-            target_pos, target_distance = compass.get_target()
+            target_pos, target_distance, target_rise = compass.get_target()
             target_title = needs_title[face_id] and wd_compass.get_active_task_title() or nil
         else
-            target_pos, target_distance, target_title = nil, nil, nil
+            target_pos, target_distance, target_title, target_rise = nil, nil, nil, nil
         end
     end
 
@@ -467,6 +472,13 @@ function new(spec)
         local screen = is_worn and screens[face_id].get()
         if screen then
             screen:update_values()
+        end
+    end
+
+    function host.update_pulse()
+        local screen = spec.is_worn() and screens[get_shown_face_id()].get()
+        if screen and screen.update_pulse then
+            screen:update_pulse()
         end
     end
 

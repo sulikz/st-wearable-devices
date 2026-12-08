@@ -231,13 +231,14 @@ function new(cfg)
             return nil, nil
         end
         local here = actor_pos()
-        local there = target_pos(id)
+        local there, gvid = target_pos(id)
         if not (here and there) then
             return nil, nil
         end
         local dx = there.x - here.x
         local dz = there.z - here.z
-        return there, math.sqrt(dx * dx + dz * dz)
+        local rise = get_level_id_of(gvid) == get_level_id_of(db.actor:game_vertex_id()) and there.y - here.y or nil
+        return there, math.sqrt(dx * dx + dz * dz), rise
     end
 
     return compass

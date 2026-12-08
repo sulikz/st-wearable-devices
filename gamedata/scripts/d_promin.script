@@ -1014,12 +1014,8 @@ local function register_gui()
     })
 end
 
-function update_bleed_audio()
-    if owner.is_attached() and is_powered() then
-        wd_bleed.update()
-    else
-        wd_bleed.reset()
-    end
+local function is_bleed_monitored()
+    return owner.is_attached() and is_powered()
 end
 
 local function has_tier_item()
@@ -1036,7 +1032,6 @@ function update_artefact_sensor()
 end
 
 function actor_on_first_update()
-    wd_bleed.reset()
     artefact_sensor.reset()
     if has_tier_item() then
         get_ui().get_ui()
@@ -1130,6 +1125,7 @@ function register()
         end,
         resync = resync_attachment,
     })
+    wd_bleed.register_monitor(is_bleed_monitored)
     wd_core.register({
         id = SECTION,
         callbacks = {
@@ -1139,7 +1135,6 @@ function register()
                 update_battery,
                 update_screen,
                 update_wheel_save,
-                update_bleed_audio,
                 { update_artefact_sensor, interval = 200 },
             },
             actor_on_item_take = { artefact_sensor.rescan },

@@ -29,8 +29,8 @@ function get_tint(state, level, ok_rgb)
     return wd_screen.get_dimmed_color(level, rgb[1], rgb[2], rgb[3])
 end
 
-function get_fill_color(level, ratio, state)
-    return GetARGB(level, math.floor(clamp(ratio, 0, 1) * 255 + 0.5), 0, FILL_STATE[state])
+function get_fill_color(level, ratio, state, green)
+    return GetARGB(level, math.floor(clamp(ratio, 0, 1) * 255 + 0.5), green or 0, FILL_STATE[state])
 end
 
 function get_body_color(level, state, striped)
@@ -49,8 +49,12 @@ function new_tinter(get_brightness)
         end
     end
 
-    function tinter.get_tint(state, ok_rgb)
+    -- A fade below one dims the tint further toward black and skips the cache
+    function tinter.get_tint(state, ok_rgb, fade)
         refresh_level()
+        if fade and fade < 1 then
+            return get_tint(state, math.floor(level * fade + 0.5), ok_rgb)
+        end
         local rgb = get_rgb(state, ok_rgb)
         local tint = cache[rgb]
         if not tint then
@@ -60,9 +64,9 @@ function new_tinter(get_brightness)
         return tint
     end
 
-    function tinter.get_fill(ratio, state)
+    function tinter.get_fill(ratio, state, green)
         refresh_level()
-        return get_fill_color(level, ratio, state)
+        return get_fill_color(level, ratio, state, green)
     end
 
     function tinter.get_body(state, striped)

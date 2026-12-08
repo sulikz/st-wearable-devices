@@ -125,6 +125,40 @@ function get_bleeding_tier()
     return #BLEED_TIERS + 1
 end
 
+local condition_floats = {}
+
+local function get_condition_float(key)
+    local value = condition_floats[key]
+    if not value then
+        local section = ini_sys:r_string_ex("actor", "condition_sect") or "actor_condition"
+        value = ini_sys:r_float_ex(section, key) or 0
+        condition_floats[key] = value
+    end
+    return value
+end
+
+-- Health open wounds take over the given real seconds, from the engine's per game second rate
+function get_bleed_loss(seconds)
+    return db.actor.bleeding * get_condition_float("bleeding_v") * level.get_time_factor() * seconds
+end
+
+local function get_bleed_speed_k()
+    local k = get_condition_float("bleed_speed_k")
+    return k > 0 and k or 1
+end
+
+function get_wound_closing(seconds)
+    return get_bleed_speed_k() * get_condition_float("wound_incarnation_v") * level.get_time_factor() * seconds
+end
+
+function get_wound_loss(size)
+    local closing = get_bleed_speed_k() * get_condition_float("wound_incarnation_v")
+    if closing <= 0 then
+        return math.huge
+    end
+    return size * size * get_condition_float("bleeding_v") / (2 * closing)
+end
+
 function get_broken_legs()
     local injuries = zzz_player_injuries
     local health = injuries and injuries.health
@@ -378,11 +412,6 @@ local function get_preview(section, health, timedhp, maxhp)
         end
     end
     return preview_health, preview_timed
-end
-
-function get_helmet_condition()
-    local helmet = db.actor:item_in_slot(HELMET_SLOT)
-    return helmet and helmet:condition()
 end
 
 function has_limbs()

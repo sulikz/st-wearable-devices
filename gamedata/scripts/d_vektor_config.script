@@ -15,6 +15,7 @@ SCREEN = {
     shader = "wd\\crt_vektor",
     arc_shader = "wd\\crt_vektor_arc",
     body_shader = "wd\\crt_vektor_body",
+    ecg_shader = "wd\\crt_vektor_ecg",
 }
 
 FACES = { 1, 2, 3, 4 }

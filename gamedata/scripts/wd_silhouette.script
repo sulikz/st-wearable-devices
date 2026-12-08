@@ -5,6 +5,11 @@ local function get_texture_rect(widget)
     return { x1 = rect.x1, y1 = rect.y1, x2 = rect.x2, y2 = rect.y2 }
 end
 
+function get_cell(widget)
+    local position = widget:GetWndPos()
+    return { x = position.x, y = position.y, w = widget:GetWidth(), h = widget:GetHeight() }
+end
+
 function crop(slot, cut)
     local cell, texture = slot.cell, slot.texture
     local bottom = cell.y + cell.h
@@ -12,6 +17,14 @@ function crop(slot, cut)
     wd_screen.place_slot(slot, cell.x, top, cell.w, bottom - top)
     local texture_top = texture.y1 + (top - cell.y) * (texture.y2 - texture.y1) / cell.h
     wd_screen.set_texture_rect(slot, texture.x1, texture_top, texture.x2, texture.y2)
+end
+
+function crop_across(slot, cut)
+    local cell, texture = slot.cell, slot.texture
+    local right = clamp(cut, cell.x, cell.x + cell.w)
+    wd_screen.place_slot(slot, cell.x, cell.y, right - cell.x, cell.h)
+    local texture_right = texture.x1 + (right - cell.x) * (texture.x2 - texture.x1) / cell.w
+    wd_screen.set_texture_rect(slot, texture.x1, texture.y1, texture_right, texture.y2)
 end
 
 function new_fill(widget, cell)
