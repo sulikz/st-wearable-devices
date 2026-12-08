@@ -344,6 +344,9 @@ local function pick_numbered_face(number, pose)
         d_vektor_config.transforms.face_id = face_id
         host.refresh_face()
         face_save_deadline = time_global() + FACE_SAVE_DELAY_MS
+    elseif host.is_target_face(face_id) and wd_compass.cycle_active_task() then
+        wd_audio.play("ui_button")
+        host.update()
     end
     return true
 end

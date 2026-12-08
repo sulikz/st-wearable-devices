@@ -190,8 +190,9 @@ end
 function on_page_key()
     local handle = get_active_handle()
     if handle and handle.on_page_key then
-        handle.on_page_key()
+        return handle.on_page_key()
     end
+    return false
 end
 
 function set_artefact_lit(lit)

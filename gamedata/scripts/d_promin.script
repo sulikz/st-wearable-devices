@@ -407,8 +407,8 @@ local function pick_numbered_page(number, pose)
     if page_id ~= page then
         wd_audio.play("ui_button")
         show_page(page_id)
-    else
-        get_ui().on_page_key()
+    elseif get_ui().on_page_key() then
+        allow_quest_refresh = wd_core.throttle(QUEST_REFRESH_MS)
     end
     return true
 end

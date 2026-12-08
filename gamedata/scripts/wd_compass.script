@@ -166,6 +166,46 @@ function get_active_task_title()
     return nil
 end
 
+local function is_listed_before(left, right)
+    if left.priority ~= right.priority then
+        return left.priority > right.priority
+    end
+    if left.age ~= right.age then
+        return left.age > right.age
+    end
+    return left.id < right.id
+end
+
+function cycle_active_task()
+    local actor = db.actor
+    local tasks = {}
+    local now = game.get_game_time()
+    for task_id, task in pairs(get_task_info()) do
+        local game_task = actor:get_task(task_id, true)
+        if game_task then
+            tasks[#tasks + 1] = {
+                id = task_id,
+                task = game_task,
+                priority = game_task:get_priority(),
+                age = now:diffSec(task.inited_time),
+            }
+        end
+    end
+    if not tasks[2] then
+        return false
+    end
+    table.sort(tasks, is_listed_before)
+    local next_index = 1
+    for index, entry in ipairs(tasks) do
+        if actor:is_active_task(entry.task) then
+            next_index = index % #tasks + 1
+            break
+        end
+    end
+    actor:set_active_task(tasks[next_index].task)
+    return true
+end
+
 function get_default_target_id()
     local target = get_active_task_target()
     return target and target.id
