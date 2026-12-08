@@ -1,0 +1,42 @@
+name: Pre-release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute tag
+        id: ver
+        run: |
+          short=$(git rev-parse --short HEAD)
+          echo "short=$short" >> "$GITHUB_OUTPUT"
+          echo "tag=pre-$(date -u +%Y-%m-%d)-$short" >> "$GITHUB_OUTPUT"
+
+      - name: Build zip
+        run: python3 tools/package.py --output "dist/WearableDevices-${{ steps.ver.outputs.tag }}.zip"
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Pre-release build from \`${{ github.ref_name }}\` @ \`${{ steps.ver.outputs.short }}\`."
+            echo "Unreleased changes after the latest release; not a stable release."
+          } > notes.md
+          gh release create "${{ steps.ver.outputs.tag }}" \
+            "dist/WearableDevices-${{ steps.ver.outputs.tag }}.zip" \
+            --target "${{ github.sha }}" \
+            --title "Wearable Devices ${{ steps.ver.outputs.tag }}" \
+            --notes-file notes.md \
+            --generate-notes \
+            --prerelease \
+            --latest=false
