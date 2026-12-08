@@ -57,7 +57,7 @@ function play(cue_id, opts)
     if not (cue and db.actor) then
         return nil
     end
-    local volume = get_cue_volume(cue_id)
+    local volume = get_cue_volume(cue_id) * (opts and opts.gain or 1)
     if volume <= 0 then
         return nil
     end

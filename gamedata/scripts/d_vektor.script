@@ -408,6 +408,7 @@ function register()
             actor_on_first_update = { actor_on_first_update },
             actor_on_update = {
                 host.update_layers,
+                host.update_pulse,
                 { host.update, interval = 200 },
                 { update_sensors, interval = 200 },
                 { update_face_save, interval = 200 },
@@ -418,6 +419,7 @@ function register()
         },
         on_start = start,
     })
+    wd_bleed.register_monitor(is_sensor_ready)
     register_gui()
     wd_inspect.register_number_key(pick_numbered_face)
     wd_qaw_preview.register_preview(wd_inspect.POSE_WATCH, {

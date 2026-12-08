@@ -1,0 +1,49 @@
+-- Bleed readout tuning for the Vektor faces, times in real seconds, rates in bpm, health and blood as shares of 1
+-- The ECG trace shape sits at the top of shaders r3 wd_face_ecg.h
+
+-- While bleeding the bezel heart turns into a drop that grows by this share of its size on each beat
+ICON_BEAT_GROWTH = 0.6
+-- How strongly the drop beats by bleed tier, from this tier on the drop also blinks down to the floor
+DROP_BEAT_STRENGTH = { 0.8, 1, 1 }
+DROP_BLINK_TIER = 3
+DROP_BLINK_FLOOR = 0.35
+-- How fast the beat dies away on the drop, higher is shorter
+BEAT_DECAY = 9
+
+-- The rate settles at this curve of blood lost against bpm, from the ATLS haemorrhage classes
+REST_BPM = 72
+RATE_BY_BLOOD_LOST = { { 0, REST_BPM }, { 0.15, 100 }, { 0.3, 120 }, { 0.4, 140 }, { 0.5, 160 } }
+-- Blood lost per health lost, bleeding out from full loses about half the blood
+BLOOD_PER_HEALTH = 0.5
+-- Blood loss and the wound move the rate over these seconds, the pressure reflex acts within a few beats
+BASE_SECONDS = 8
+
+-- The rate follows the work the body does over these seconds, rising and falling
+LIFT_RISE_SECONDS = 30
+LIFT_FALL_SECONDS = 45
+
+-- Pain and adrenaline from an open wound add these by bleed tier, then fall away once it stops
+WOUND_BPM = { 10, 16, 20 }
+WOUND_RISE_SECONDS = 5
+WOUND_FALL_SECONDS = 20
+
+-- Moving adds its share of EFFORT_BPM, carried weight adds LOAD_EFFORT per BODY_KG, the rate flattens toward MAX_BPM
+EFFORT_WALK = 0.05
+EFFORT_RUN = 0.3
+EFFORT_SPRINT = 1.6
+LOAD_EFFORT = 0.42
+EFFORT_BPM = 170
+BODY_KG = 80
+MAX_BPM = 190
+
+ENGAGED_BPM = 30
+ENGAGED_RISE_SECONDS = 4
+ENGAGED_FALL_SECONDS = 90
+
+-- An empty stamina bar adds up to this, slowly enough that a stamina item never drops the rate at once
+FATIGUE_BPM = 12
+FATIGUE_SECONDS = 30
+
+-- The number turns amber and red once the rate at rest would reach these, ATLS class II and class III
+WARN_BPM = 100
+CRIT_BPM = 120

@@ -28,9 +28,13 @@
     <texture id="face_vital_psy" x="898" y="105" width="32" height="32" />
     <texture id="face_vital_stamina" x="846" y="157" width="32" height="32" />
     <texture id="face_vital_radiation" x="898" y="157" width="32" height="32" />
+    <texture id="face_vital_bleed" x="904" y="487" width="28" height="28" />
     <texture id="face_arcs_mono_limbs_helmet" x="846" y="209" width="30" height="30" />
-    <texture id="face_arcs_mono_limbs_air" x="896" y="209" width="56" height="104" />
-    <texture id="face_arcs_mono_limbs_air_fill" x="846" y="333" width="56" height="104" />
+    <texture id="face_arcs_mono_nav_rise" x="552" y="363" width="20" height="16" />
+    <texture id="face_arcs_mono_nav_fall" x="552" y="409" width="20" height="16" />
+    <texture id="face_arcs_mono_limbs_bleed" x="922" y="333" width="78" height="124" />
+    <texture id="face_arcs_mono_limbs_gauge" x="796" y="457" width="78" height="124" />
+    <texture id="face_arcs_mono_clock_need" x="904" y="545" width="58" height="7" />
     <texture id="face_arcs_mono_clock_weather_0" x="10" y="10" width="64" height="64" />
     <texture id="face_arcs_mono_clock_weather_1" x="94" y="10" width="64" height="64" />
     <texture id="face_arcs_mono_clock_weather_2" x="178" y="10" width="64" height="64" />

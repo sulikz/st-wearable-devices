@@ -1,0 +1,258 @@
+-- Heart rate from blood lost to bleeding along the ATLS haemorrhage classes, the wound, the work the body does and the fight it is in
+local config = wd_bleed_config
+
+local TONE_HYSTERESIS_BPM = 3
+local UPDATE_MS = 200
+local MAX_STEP_SECONDS = 1
+local MIN_BPM = 30
+local MAX_CODED_BPM = 255
+local OFFSET_STEPS = 255
+local BLED_KEY = "wd_heart_bled"
+local WOUNDS_KEY = "wd_heart_wounds"
+
+local function new_heart()
+    return {
+        base = config.REST_BPM,
+        lift = 0,
+        bpm = config.REST_BPM,
+        offset = 0,
+        bled = 0,
+        missing = 0,
+        stress = 0,
+        fatigue = 0,
+        engaged = 0,
+        tone = "ok",
+        wounds = {},
+        bleeding = 0,
+    }
+end
+
+local heart = new_heart()
+
+local function update_wounds(dt, health)
+    local wounds = heart.wounds
+    local bleeding = db.actor.bleeding
+    if bleeding < wd_vitals.BLEED_MIN then
+        if #wounds > 0 then
+            heart.wounds = {}
+        end
+        heart.bleeding, heart.bleed_share = 0, nil
+        return
+    end
+    local closing = wd_vitals.get_wound_closing(dt)
+    local open = 0
+    for index = #wounds, 1, -1 do
+        local size = wounds[index] - closing
+        if size > 0 then
+            wounds[index] = size
+            open = open + size
+        else
+            table.remove(wounds, index)
+        end
+    end
+    if bleeding > open and (bleeding > heart.bleeding or open == 0) then
+        wounds[#wounds + 1] = bleeding - open
+    elseif open > 0 then
+        local scale = bleeding / open
+        for index, size in ipairs(wounds) do
+            wounds[index] = size * scale
+        end
+    end
+    heart.bleeding = bleeding
+    local loss = 0
+    for _, size in ipairs(wounds) do
+        loss = loss + wd_vitals.get_wound_loss(size)
+    end
+    heart.bleed_share = math.min(1, loss / math.max(health, 0.001))
+end
+
+local function get_loss()
+    return heart.bled * config.BLOOD_PER_HEALTH
+end
+
+local function get_approach(current, target, dt, seconds)
+    return target + (current - target) * math.exp(-dt / seconds)
+end
+
+local function get_blood_rate(loss, stress)
+    local curve = config.RATE_BY_BLOOD_LOST
+    local rate = curve[#curve][2]
+    for index = 2, #curve do
+        local from, to = curve[index - 1], curve[index]
+        if loss <= to[1] then
+            rate = from[2] + (to[2] - from[2]) * (loss - from[1]) / (to[1] - from[1])
+            break
+        end
+    end
+    return math.max(rate, config.REST_BPM + stress)
+end
+
+-- Less blood moves less per beat, so the same work needs a faster rate, and the rate flattens toward its maximum
+local function get_lifted_rate(rate, loss, effort, fatigue)
+    local lift = (config.EFFORT_BPM * effort + fatigue) / (1 - math.min(loss, 0.5))
+    local room = config.MAX_BPM - rate
+    if room <= 0 then
+        return rate
+    end
+    return rate + room * (1 - math.exp(-lift / room))
+end
+
+-- The engine flags mcAccel while the walk key is held, so moving without it is a run
+local function get_effort()
+    local state = level.actor_moving_state()
+    if not IsMoveState("mcAnyMove", state) then
+        return 0
+    end
+    local walking = IsMoveState("mcAccel", state)
+        or IsMoveState("mcCrouch", state)
+        or IsMoveState("mcLookout", state)
+        or axr_main.weapon_is_zoomed == true
+    local effort = IsMoveState("mcSprint", state) and config.EFFORT_SPRINT
+        or walking and config.EFFORT_WALK
+        or config.EFFORT_RUN
+    return effort + config.LOAD_EFFORT * db.actor:get_total_weight() / config.BODY_KG
+end
+
+local function get_fatigue()
+    return config.FATIGUE_BPM * (1 - clamp(wd_vitals.get_stamina(), 0, 1))
+end
+
+local function is_engaged()
+    for id in pairs(xr_combat_ignore.fighting_with_actor_npcs) do
+        local npc = level.object_by_id(id)
+        if npc and npc:alive() then
+            return true
+        end
+    end
+    return false
+end
+
+local function update_engaged(dt)
+    local engaged = is_engaged() and 1 or 0
+    local seconds = engaged > heart.engaged and config.ENGAGED_RISE_SECONDS or config.ENGAGED_FALL_SECONDS
+    heart.engaged = get_approach(heart.engaged, engaged, dt, seconds)
+end
+
+local function get_combat_lift(rate)
+    local combat = config.ENGAGED_BPM * heart.engaged
+    local room = config.MAX_BPM - rate
+    if room <= 0 then
+        return 0
+    end
+    return room * (1 - math.exp(-combat / room))
+end
+
+local function update_tone(resting)
+    local tone = heart.tone
+    local crit = config.CRIT_BPM - (tone == "crit" and TONE_HYSTERESIS_BPM or 0)
+    local warn = config.WARN_BPM - (tone ~= "ok" and TONE_HYSTERESIS_BPM or 0)
+    heart.tone = resting >= crit and "crit" or resting >= warn and "warn" or "ok"
+end
+
+local function get_beats(now, bpm)
+    return now / 1000 * bpm / 60 + heart.offset
+end
+
+local function set_bpm(now, bpm)
+    if bpm == heart.bpm then
+        return
+    end
+    local offset = (get_beats(now, heart.bpm) - now / 1000 * bpm / 60) % 1
+    heart.offset = math.ceil(offset * OFFSET_STEPS) / OFFSET_STEPS % 1
+    heart.bpm = bpm
+end
+
+function update()
+    local now = time_global()
+    local dt = heart.last and math.min((now - heart.last) / 1000, MAX_STEP_SECONDS) or 0
+    heart.last = now
+    if dt <= 0 then
+        return
+    end
+    local wound = config.WOUND_BPM[wd_vitals.get_bleeding_tier()] or 0
+    local wound_seconds = wound > heart.stress and config.WOUND_RISE_SECONDS or config.WOUND_FALL_SECONDS
+    heart.stress = get_approach(heart.stress, wound, dt, wound_seconds)
+    heart.fatigue = get_approach(heart.fatigue, get_fatigue(), dt, config.FATIGUE_SECONDS)
+    update_engaged(dt)
+    local health = wd_vitals.get_health()
+    update_wounds(dt, health)
+    local missing = math.max(0, 1 - health)
+    -- Healing gives back lost blood in the same share as the missing health
+    if missing < heart.missing then
+        heart.bled = heart.bled * missing / heart.missing
+    end
+    heart.missing = missing
+    heart.bled = math.min(heart.bled + wd_vitals.get_bleed_loss(dt), missing)
+    local loss = get_loss()
+    local blood_rate = get_blood_rate(loss, heart.stress)
+    local resting = get_lifted_rate(blood_rate, loss, 0, heart.fatigue)
+    update_tone(resting)
+    heart.base = get_approach(heart.base, resting, dt, config.BASE_SECONDS)
+    local lift = get_lifted_rate(blood_rate, loss, get_effort(), heart.fatigue) - resting
+    local lift_seconds = lift > heart.lift and config.LIFT_RISE_SECONDS or config.LIFT_FALL_SECONDS
+    heart.lift = get_approach(heart.lift, lift, dt, lift_seconds)
+    local rate = heart.base + heart.lift
+    rate = rate + get_combat_lift(rate)
+    set_bpm(now, math.floor(clamp(rate, MIN_BPM, MAX_CODED_BPM) + 0.5))
+end
+
+-- The tone of the rate the body would hold at rest, for the number and the trace
+function get_tone()
+    return heart.tone
+end
+
+function get_shown_rate()
+    return heart.bpm
+end
+
+function get_bleed_share()
+    return heart.bleed_share
+end
+
+function get_offset()
+    return heart.offset
+end
+
+function get_phase()
+    return get_beats(time_global(), heart.bpm) % 1
+end
+
+function get_pulse()
+    return math.exp(-config.BEAT_DECAY * get_phase() * 60 / heart.bpm)
+end
+
+function save_state(m_data)
+    m_data[BLED_KEY] = heart.bled
+    m_data[WOUNDS_KEY] = #heart.wounds > 0 and heart.wounds or nil
+end
+
+function load_state(m_data)
+    heart = new_heart()
+    local bled = tonumber(m_data[BLED_KEY]) or 0
+    heart.bled = bled
+    heart.missing = bled
+    local wounds = m_data[WOUNDS_KEY]
+    if type(wounds) == "table" then
+        for index, size in ipairs(wounds) do
+            local open = tonumber(size) or 0
+            heart.wounds[index] = open
+            heart.bleeding = heart.bleeding + open
+        end
+    end
+    local loss = get_loss()
+    local resting = get_lifted_rate(get_blood_rate(loss, 0), loss, 0, 0)
+    update_tone(resting)
+    heart.base = resting
+    heart.bpm = math.floor(clamp(resting, MIN_BPM, MAX_CODED_BPM) + 0.5)
+end
+
+function register()
+    wd_core.register({
+        id = "wd_heart",
+        callbacks = {
+            actor_on_update = { { update, interval = UPDATE_MS } },
+            save_state = { save_state },
+            load_state = { load_state },
+        },
+    })
+end

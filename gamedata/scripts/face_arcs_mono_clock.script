@@ -1,5 +1,7 @@
 local DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial_clock"
 local CLOCK_FONT = "face_clock"
+local IDLE_ICON = { 97, 97, 97 }
+local NEEDS = { "food", "water", "sleep" }
 
 local WEATHER_ICONS = {
     { match = "storm", icon = 3 },
@@ -16,7 +18,7 @@ local WEATHER_ICONS = {
 FACE = {
     rect = wd_face_baked.FACE_RECT,
     opening_radius = wd_face_baked.OPENING_RADIUS,
-    requires = { "arcs" },
+    requires = { "arcs", "body" },
     layers = {},
 }
 
@@ -65,6 +67,48 @@ function UIFaceArcsMonochromatic:__init(ctx)
     ctx.fit(self.tinted)
     self.binder.set(self.dial, "face_dial_clock", DIAL_TEXTURE)
     self.binder.set(self.day_chip, "face_arcs_mono_clock_day_chip", wd_face_arcs.SPRITES_TEXTURE)
+    self:build_needs(xml)
+end
+
+function UIFaceArcsMonochromatic:build_needs(xml)
+    local sprites = wd_face_arcs.SPRITES_TEXTURE
+    local body_binder = wd_screen.new_binder(self.ctx.body_shader)
+    local windows = {}
+    self.needs, self.need_readings = {}, {}
+    for index, key in ipairs(NEEDS) do
+        local bar = xml:InitStatic("face_arcs_mono_clock:need_" .. key, self)
+        body_binder.set(bar, "face_arcs_mono_clock_need", sprites)
+        local icon = xml:InitStatic("face_arcs_mono_clock:" .. key, self)
+        self.binder.set(icon, "wd_large_icon_" .. key, wd_face_arcs.PROMIN_ICONS_TEXTURE)
+        windows[#windows + 1], windows[#windows + 2] = bar, icon
+        self.needs[index] = {
+            bar = bar,
+            fill_color = wd_screen.new_color_group({ bar }),
+            icon_color = wd_screen.new_color_group({ icon }),
+        }
+    end
+    self.ctx.fit(windows)
+    for _, need in ipairs(self.needs) do
+        need.slot = wd_silhouette.new_fill(need.bar, wd_silhouette.get_cell(need.bar))
+    end
+end
+
+function UIFaceArcsMonochromatic:update_needs()
+    local ctx = self.ctx
+    local readings = self.need_readings
+    readings[1], readings[2], readings[3] = wd_vitals.get_needs(wd_vitals.get_conditions())
+    for index, need in ipairs(self.needs) do
+        local ratio = readings[index]
+        local state = ratio and wd_face_tones.get_state(ratio) or "ok"
+        need.fill_color.set(ctx.get_body(state))
+        need.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", IDLE_ICON))
+        ratio = ratio or 0
+        if need.ratio ~= ratio then
+            need.ratio = ratio
+            local cell = need.slot.cell
+            wd_silhouette.crop_across(need.slot, cell.x + ratio * cell.w)
+        end
+    end
 end
 
 function UIFaceArcsMonochromatic:update_values()
@@ -82,6 +126,7 @@ function UIFaceArcsMonochromatic:update_values()
     self.month_year.set_tint(text_tint)
     self.day.set_tint(self.ctx.get_tint("ok", wd_face_tones.BG))
     self.arcs.update()
+    self:update_needs()
     local icon = get_weather_icon(level.get_time_hours())
     local shown = icon ~= nil
     if shown ~= self.weather_shown then
@@ -96,6 +141,10 @@ function UIFaceArcsMonochromatic:update_values()
             wd_face_arcs.SPRITES_TEXTURE
         )
     end
+end
+
+function UIFaceArcsMonochromatic:update_pulse()
+    self.arcs.update_pulse()
 end
 
 function new_screen(ctx)

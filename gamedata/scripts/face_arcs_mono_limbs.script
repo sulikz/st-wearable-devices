@@ -1,25 +1,63 @@
 local DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial_limbs"
+local TEXT_FONT = "face_text"
+local IDLE_ICON = { 97, 97, 97 }
 
 local LIMBS = wd_vitals.LIMB_PARTS
 
 AIR_WARN_SECONDS = 180
 AIR_CRIT_SECONDS = 60
+BLEED_WARN_SHARE = 0.5
+BLEED_CRIT_SHARE = 1
 
 FACE = {
     rect = wd_face_baked.FACE_RECT,
     opening_radius = wd_face_baked.OPENING_RADIUS,
     requires = { "arcs", "body" },
     layers = {},
-    is_available = function()
-        return wd_vitals.has_limbs()
-    end,
 }
 
 class("UIFaceLimbs")(CUIScriptWnd)
 
-local function get_cell(window)
-    local position = window:GetWndPos()
-    return { x = position.x, y = position.y, w = window:GetWidth(), h = window:GetHeight() }
+local function new_gauge(window, sprites)
+    local gauge = { fill = window, fill_color = wd_screen.new_color_group({ window }) }
+    gauge.slots = { wd_silhouette.new_fill(window, wd_silhouette.get_cell(window)) }
+    wd_silhouette.measure(gauge, gauge.slots[1], sprites)
+    return gauge
+end
+
+local function set_gauge(gauge, color, ratio)
+    gauge.fill_color.set(color)
+    if gauge.ratio ~= ratio then
+        gauge.ratio = ratio
+        wd_silhouette.crop_to(gauge.slots, gauge, ratio)
+    end
+end
+
+local function get_bleed_state(share)
+    if share >= BLEED_CRIT_SHARE then
+        return "crit"
+    end
+    return share >= BLEED_WARN_SHARE and "warn" or "ok"
+end
+
+local function get_air_reading()
+    local capacity = wd_toxic.get_filter_capacity()
+    if not capacity then
+        return nil, "ok"
+    end
+    local seconds_left = wd_toxic.get_filter_time_left()
+    if not seconds_left then
+        return capacity, "ok"
+    end
+    return capacity, wd_face_tones.get_state(seconds_left, false, AIR_WARN_SECONDS, AIR_CRIT_SECONDS)
+end
+
+local function get_load_reading(conditions)
+    local total, max = wd_vitals.get_carry_weight(conditions)
+    if max <= 0 then
+        return nil, "ok"
+    end
+    return math.min(total / max, 1), total > max and "warn" or "ok"
 end
 
 function UIFaceLimbs:__init(ctx)
@@ -37,9 +75,9 @@ function UIFaceLimbs:__init(ctx)
     binder.set(self.dial, "face_dial_limbs", DIAL_TEXTURE)
     self.arcs = wd_face_arcs.new(self, ctx)
     local windows = {}
-    local function new_window(node, texture_id, layer_binder)
+    local function new_window(node, texture_id, layer_binder, texture_file)
         local window = xml:InitStatic("face_arcs_mono_limbs:" .. node, self)
-        layer_binder.set(window, texture_id, sprites)
+        layer_binder.set(window, texture_id, texture_file or sprites)
         windows[#windows + 1] = window
         return window
     end
@@ -60,58 +98,57 @@ function UIFaceLimbs:__init(ctx)
             end
         end
     end
-    self.helmet = new_window("helmet", "face_arcs_mono_limbs_helmet", binder)
-    self.helmet_color = wd_screen.new_color_group({ self.helmet })
-    self.tinted = { self.dial }
-    if wd_toxic.is_installed() then
-        local track = new_window("air", "face_arcs_mono_limbs_air", binder)
-        self.tinted[2] = track
-        self.air = { track = track, fill = new_window("air", "face_arcs_mono_limbs_air_fill", body_binder) }
+    local bleed = new_window("bleed", "face_arcs_mono_limbs_bleed", body_binder)
+    self.drop = new_window("drop", "face_vital_bleed", binder)
+    self.drop_color = wd_screen.new_color_group({ self.drop })
+    local gauge = new_window("gauge", "face_arcs_mono_limbs_gauge", body_binder)
+    local has_air = wd_toxic.is_installed()
+    local icon_node = has_air and "o2" or "load"
+    self.read_gauge = has_air and get_air_reading or get_load_reading
+    if has_air then
+        self.icon = new_window(icon_node, "face_arcs_mono_limbs_helmet", binder)
+    else
+        self.icon = new_window(icon_node, "wd_large_icon_weight", binder, wd_face_arcs.PROMIN_ICONS_TEXTURE)
     end
+    self.icon_color = wd_screen.new_color_group({ self.icon })
+    local ecg = new_window("ecg", "face_vital_hp", wd_screen.new_binder(ctx.ecg_shader))
+    self.tinted = { self.dial }
     ctx.fit(windows)
     ctx.fit({ self.dial })
+    self.ecg_color = wd_screen.new_color_group({ ecg })
+    self.bpm = ctx.new_text_line({
+        parent = self,
+        binder = binder,
+        font = wd_fonts.get_font(TEXT_FONT),
+        max_chars = wd_face_baked.LIMBS_BPM_CHARS,
+        row = wd_face_baked.LIMBS_BPM_ROW,
+        align = "center",
+    })
     local function get_part_window(part, layer)
         local window = self.parts[part][layer]
-        return window, get_cell(window)
+        return window, wd_silhouette.get_cell(window)
     end
     self.limbs = {}
     for index, spec in ipairs(LIMBS) do
         self.limbs[index] = wd_silhouette.new_limb(spec, get_part_window, sprites)
     end
-    local air = self.air
-    if air then
-        air.slots = { wd_silhouette.new_fill(air.fill, get_cell(air.fill)) }
-        air.fill_color = wd_screen.new_color_group({ air.fill })
-        wd_silhouette.measure(air, air.slots[1], sprites)
-    end
+    self.gauge = new_gauge(gauge, sprites)
+    self.bleed = new_gauge(bleed, sprites)
 end
 
-function UIFaceLimbs:update_helmet()
-    local condition = wd_vitals.get_helmet_condition()
-    local shown = condition ~= nil
-    if shown ~= self.helmet_shown then
-        self.helmet_shown = shown
-        self.helmet:Show(shown)
-    end
-    if condition then
-        self.helmet_color.set(self.ctx.get_tint(wd_face_tones.get_state(condition)))
-    end
+function UIFaceLimbs:update_gauge(conditions)
+    local ctx = self.ctx
+    local ratio, state = self.read_gauge(conditions)
+    set_gauge(self.gauge, ctx.get_body(state), ratio or 0)
+    self.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", IDLE_ICON))
 end
 
-function UIFaceLimbs:update_air()
-    local air = self.air
-    if not air then
-        return
-    end
-    local seconds_left = wd_toxic.get_filter_time_left()
-    local state = seconds_left and wd_face_tones.get_state(seconds_left, false, AIR_WARN_SECONDS, AIR_CRIT_SECONDS)
-        or "ok"
-    air.fill_color.set(self.ctx.get_body(state))
-    local capacity = wd_toxic.get_filter_capacity() or 0
-    if air.capacity ~= capacity then
-        air.capacity = capacity
-        wd_silhouette.crop_to(air.slots, air, capacity)
-    end
+function UIFaceLimbs:update_bleed()
+    local ctx = self.ctx
+    local share = wd_heart.get_bleed_share()
+    local state = share and get_bleed_state(share) or "ok"
+    set_gauge(self.bleed, ctx.get_body(state), share or 0)
+    self.drop_color.set(share and ctx.get_tint(state) or ctx.get_tint("ok", IDLE_ICON))
 end
 
 function UIFaceLimbs:update_values()
@@ -126,9 +163,27 @@ function UIFaceLimbs:update_values()
         limb.temp.set(ctx.get_body(tone, true))
         wd_silhouette.set_limb(limb, perm, state.total)
     end
-    self:update_helmet()
-    self:update_air()
     self.arcs.update()
+    local conditions = wd_vitals.get_conditions()
+    self:update_gauge(conditions)
+    self:update_bleed()
+    self:update_heart()
+end
+
+function UIFaceLimbs:update_heart()
+    local ctx = self.ctx
+    local tone = wd_heart.get_tone()
+    local rate = wd_heart.get_shown_rate()
+    self.ecg_color.set(ctx.get_fill(wd_heart.get_offset(), tone, rate))
+    self.bpm.set_tint(ctx.get_tint(tone))
+    if rate ~= self.bpm_rate then
+        self.bpm_rate = rate
+        self.bpm.set_text(tostring(rate))
+    end
+end
+
+function UIFaceLimbs:update_pulse()
+    self.arcs.update_pulse()
 end
 
 function new_screen(ctx)

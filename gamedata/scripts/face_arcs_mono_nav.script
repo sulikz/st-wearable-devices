@@ -3,6 +3,9 @@ local TEXT_FONT = "face_text"
 local NO_SUFFIX = ""
 local MAX_KILOMETERS = 9.9
 local NO_LINES = {}
+local RISE_SHOW_METERS = 2
+local RISE_HIDE_METERS = 1.5
+local MAX_RISE_METERS = 999
 
 FACE = {
     rect = wd_face_baked.FACE_RECT,
@@ -72,10 +75,26 @@ function UIFaceNav:__init(ctx)
         max_chars = wd_face_baked.NAV_DISTANCE_CHARS,
         row = wd_face_baked.NAV_DISTANCE_ROW,
     })
-    self.tinted = { self.dial, self.pill }
+    self.chevrons = {
+        rise = xml:InitStatic("face_arcs_mono_nav:chevron", self),
+        fall = xml:InitStatic("face_arcs_mono_nav:chevron", self),
+    }
+    self.rise = ctx.new_text_line({
+        parent = self,
+        binder = binder,
+        font = font,
+        max_chars = wd_face_baked.NAV_RISE_CHARS,
+        row = wd_face_baked.NAV_RISE_ROW,
+    })
+    self.tinted = { self.dial, self.pill, self.chevrons.rise, self.chevrons.fall }
     ctx.fit(self.tinted)
     binder.set(self.dial, "face_dial_nav", DIAL_TEXTURE)
     binder.set(self.pill, "face_arcs_mono_nav_pill", wd_face_arcs.SPRITES_TEXTURE)
+    for direction, chevron in pairs(self.chevrons) do
+        binder.set(chevron, "face_arcs_mono_nav_" .. direction, wd_face_arcs.SPRITES_TEXTURE)
+        chevron:Show(false)
+    end
+    self.rise.set_visible(false)
 end
 
 local function get_distance_text(meters)
@@ -108,12 +127,45 @@ function UIFaceNav:update_distance()
     end
 end
 
+function UIFaceNav:set_chevron(direction)
+    if direction == self.chevron_direction then
+        return
+    end
+    self.chevron_direction = direction
+    for key, chevron in pairs(self.chevrons) do
+        chevron:Show(key == direction)
+    end
+    self.rise.set_visible(direction ~= nil)
+end
+
+function UIFaceNav:update_rise()
+    local rise = self.ctx.get_target_rise()
+    local meters = rise and math.abs(rise) or 0
+    local threshold = self.chevron_direction and RISE_HIDE_METERS or RISE_SHOW_METERS
+    if meters < threshold then
+        self:set_chevron(nil)
+        return
+    end
+    self:set_chevron(rise > 0 and "rise" or "fall")
+    local shown = math.min(math.floor(meters + 0.5), MAX_RISE_METERS)
+    if shown ~= self.rise_meters then
+        self.rise_meters = shown
+        self.rise.set_text(string.format("%02d M", shown))
+    end
+end
+
 function UIFaceNav:update_values()
     self:update_title()
     self:update_distance()
+    self:update_rise()
     self.title.set_tint(self.ctx.get_tint("ok"))
+    self.rise.set_tint(self.ctx.get_tint("ok"))
     self.distance.set_tint(self.ctx.get_tint("ok", wd_face_tones.BG))
     self.arcs.update()
+end
+
+function UIFaceNav:update_pulse()
+    self.arcs.update_pulse()
 end
 
 function new_screen(ctx)
