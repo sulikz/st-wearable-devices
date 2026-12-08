@@ -416,6 +416,10 @@ function new(spec)
         return screen_face_id ~= nil and face_id ~= screen_face_id
     end
 
+    function host.is_target_face(face_id)
+        return needs_target[face_id]
+    end
+
     function host.refresh_face()
         if is_face_stale(get_shown_face_id()) then
             host.apply_face()

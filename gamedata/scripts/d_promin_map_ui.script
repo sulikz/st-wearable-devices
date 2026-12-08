@@ -482,6 +482,15 @@ function build(ctx)
         end
     end
 
+    function page.on_page_key()
+        if not wd_compass.cycle_active_task() then
+            return false
+        end
+        wd_audio.play("ui_button")
+        refresh()
+        return true
+    end
+
     function page.on_wheel(direction)
         local zoom = d_promin_config.transforms.map_zoom
         if direction > 0 then
