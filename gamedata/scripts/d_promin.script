@@ -891,7 +891,9 @@ local function register_gui()
         id = HAND_SECTION,
         label = "L-Hand",
         rank = 2,
-        is_worn = wd_slots.is_bracer_worn,
+        is_worn = function()
+            return wd_slots.is_bracer_worn() or wd_bare_wrist.is_active()
+        end,
         store = function()
             return setmetatable({
                 watch_hand_pos = d_watch_config.transforms.hand_pos,
