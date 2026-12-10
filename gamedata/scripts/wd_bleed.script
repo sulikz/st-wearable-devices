@@ -18,17 +18,29 @@ function register_monitor(is_active)
     monitors[#monitors + 1] = is_active
 end
 
+local function get_low_gain(value)
+    local warn_at = wd_face_tones.WARN_AT
+    return clamp((warn_at - value) / warn_at, 0, 1)
+end
+
 function update()
-    local share = wd_heart.get_bleed_share()
-    if not share or not is_monitored() then
-        reset()
+    local phase = wd_heart.get_phase()
+    local is_beat = last_phase and phase < last_phase - 0.5
+    last_phase = phase
+    if not is_beat then
         return
     end
-    local phase = wd_heart.get_phase()
-    if last_phase and phase < last_phase - 0.5 then
+    wd_audio.play("heartbeat_health", { gain = get_low_gain(wd_vitals.get_health()) })
+    local share = wd_heart.get_bleed_share()
+    if share and is_monitored() then
         wd_audio.play("bleed_warning", { gain = share })
     end
-    last_phase = phase
+end
+
+function on_before_play_script_sound(file, _pos, _obj, result)
+    if file == wd_bleed_config.WHR_HEARTBEAT and wd_audio.get_cue_volume("heartbeat_health") > 0 then
+        result.volume_mult = 0
+    end
 end
 
 function register()
@@ -37,6 +49,7 @@ function register()
         callbacks = {
             actor_on_first_update = { reset },
             actor_on_update = { update },
+            on_before_play_script_sound = { on_before_play_script_sound },
         },
     })
 end

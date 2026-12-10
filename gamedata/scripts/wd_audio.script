@@ -7,7 +7,8 @@ local ROW_STEP = 5
 local CUES = {
     { id = "anomaly_blink", label = "Anomaly", file = [[detectors\detector_8]] },
     { id = "artefact_blink", label = "Artefact", file = [[wd\beep]] },
-    { id = "bleed_warning", label = "Bleeding", file = [[wd\monitor_beep]] },
+    { id = "bleed_warning", label = "Bleeding", file = [[wd\monitor_beep]], volume = 80 },
+    { id = "heartbeat_health", label = "Heartbeat - Health", file = [[wd\heartbeat]], boost = 1.25, volume = 80 },
     { id = "ui_button", file = [[wd\button]] },
 }
 local CUE_BY_ID = {}
@@ -19,7 +20,7 @@ for _, cue in ipairs(CUES) do
     if cue.label then
         TUNABLE_CUES[#TUNABLE_CUES + 1] = cue
         CUE_IDS[#CUE_IDS + 1] = cue.id
-        DEFAULTS[cue.id] = DEF_VOLUME
+        DEFAULTS[cue.id] = cue.volume or DEF_VOLUME
     end
 end
 
@@ -63,7 +64,7 @@ function play(cue_id, opts)
     end
     local sound = sound_object(cue.file)
     sound:play(db.actor, opts and opts.delay or 0, opts and opts.mode or sound_object.s2d)
-    sound.volume = volume / 100
+    sound.volume = volume / 100 * (cue.boost or 1)
     return sound
 end
 

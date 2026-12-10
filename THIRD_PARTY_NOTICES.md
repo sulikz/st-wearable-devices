@@ -26,3 +26,7 @@
 **JetBrains Mono** - Copyright 2020 The JetBrains Mono (https://github.com/JetBrains/JetBrainsMono)
 
 **Noto Sans CJK** - Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' (https://github.com/notofonts/noto-cjk)
+
+## Sounds under CC BY 3.0
+
+**Heartbeat Fast** (modified) by Poyekhali -- https://freesound.org/s/254366/ -- License: Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/)

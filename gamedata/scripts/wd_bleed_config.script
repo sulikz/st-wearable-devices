@@ -40,6 +40,15 @@ ENGAGED_BPM = 30
 ENGAGED_RISE_SECONDS = 4
 ENGAGED_FALL_SECONDS = 90
 
+SHOT_FILL = 0.15
+SHOT_BPM = 12
+SHOT_FALL_SECONDS = 8
+
+FEAR_BPM = 20
+FEAR_RISE_SECONDS = 4
+FEAR_FALL_SECONDS = 90
+FEAR_PSY_RATE = 0.05
+
 -- An empty stamina bar adds up to this, slowly enough that a stamina item never drops the rate at once
 FATIGUE_BPM = 12
 FATIGUE_SECONDS = 30
@@ -47,3 +56,5 @@ FATIGUE_SECONDS = 30
 -- The number turns amber and red once the rate at rest would reach these, ATLS class II and class III
 WARN_BPM = 100
 CRIT_BPM = 120
+
+WHR_HEARTBEAT = [[weapon_handling_redux\focus_heartbeat]]

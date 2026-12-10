@@ -21,6 +21,8 @@ local function new_heart()
         stress = 0,
         fatigue = 0,
         engaged = 0,
+        firing = 0,
+        fear = 0,
         tone = "ok",
         wounds = {},
         bleeding = 0,
@@ -133,13 +135,22 @@ local function update_engaged(dt)
     heart.engaged = get_approach(heart.engaged, engaged, dt, seconds)
 end
 
-local function get_combat_lift(rate)
-    local combat = config.ENGAGED_BPM * heart.engaged
+local function update_fear(dt)
+    local psy = wd_vitals.get_psy()
+    local psy_falling = heart.psy and heart.psy - psy > config.FEAR_PSY_RATE * dt
+    heart.psy = psy
+    local afraid = (psy_falling or surge_manager.is_started() or psi_storm_manager.is_started()) and 1 or 0
+    local seconds = afraid > heart.fear and config.FEAR_RISE_SECONDS or config.FEAR_FALL_SECONDS
+    heart.fear = get_approach(heart.fear, afraid, dt, seconds)
+end
+
+local function get_threat_lift(rate)
+    local threat = config.ENGAGED_BPM * heart.engaged + config.SHOT_BPM * heart.firing + config.FEAR_BPM * heart.fear
     local room = config.MAX_BPM - rate
     if room <= 0 then
         return 0
     end
-    return room * (1 - math.exp(-combat / room))
+    return room * (1 - math.exp(-threat / room))
 end
 
 local function update_tone(resting)
@@ -174,6 +185,8 @@ function update()
     heart.stress = get_approach(heart.stress, wound, dt, wound_seconds)
     heart.fatigue = get_approach(heart.fatigue, get_fatigue(), dt, config.FATIGUE_SECONDS)
     update_engaged(dt)
+    update_fear(dt)
+    heart.firing = get_approach(heart.firing, 0, dt, config.SHOT_FALL_SECONDS)
     local health = wd_vitals.get_health()
     update_wounds(dt, health)
     local missing = math.max(0, 1 - health)
@@ -192,7 +205,7 @@ function update()
     local lift_seconds = lift > heart.lift and config.LIFT_RISE_SECONDS or config.LIFT_FALL_SECONDS
     heart.lift = get_approach(heart.lift, lift, dt, lift_seconds)
     local rate = heart.base + heart.lift
-    rate = rate + get_combat_lift(rate)
+    rate = rate + get_threat_lift(rate)
     set_bpm(now, math.floor(clamp(rate, MIN_BPM, MAX_CODED_BPM) + 0.5))
 end
 
@@ -207,6 +220,10 @@ end
 
 function get_bleed_share()
     return heart.bleed_share
+end
+
+function on_weapon_fired()
+    heart.firing = math.min(1, heart.firing + config.SHOT_FILL)
 end
 
 function get_offset()
@@ -251,6 +268,7 @@ function register()
         id = "wd_heart",
         callbacks = {
             actor_on_update = { { update, interval = UPDATE_MS } },
+            actor_on_weapon_fired = { on_weapon_fired },
             save_state = { save_state },
             load_state = { load_state },
         },
