@@ -259,14 +259,29 @@ local function register_gui()
         ),
         face_id = wd_faces.new_theme_field(d_vektor_config, host.refresh_face),
     }
+    wd_screen_colors.add_screen({
+        id = "vektor",
+        config = d_vektor_config,
+        is_worn = function()
+            return is_attachment_present() and not is_classic_theme()
+        end,
+        sync = d_vektor_config.sync_screen_colors,
+        repaint = host.apply_brightness,
+        rebuild = host.rebuild,
+    })
     local screen_rows = {
-        { "face_id", nil, 1, "Theme" },
+        { "face_id", nil, 1, "Layout" },
         { "brightness", nil, 5, "Brightness" },
         { "status_bar", nil, 1, "Gauge" },
     }
     wd_clock.add_gui_rows(fields, screen_rows, d_vektor_config)
     wd_bare_wrist.add_gui_rows(fields, screen_rows, d_vektor_config)
     wd_wrist_roll.add_gui_rows(fields, screen_rows)
+    wd_screen_colors.add_gui_rows(fields, screen_rows, "vektor", {
+        is_shown = function()
+            return not is_classic_theme()
+        end,
+    })
 
     wd_gui.register_device({
         id = "vektor",
@@ -292,6 +307,7 @@ local function register_gui()
     wd_gui.register_tab({
         device = "vektor",
         id = "vektor_screen",
+        autosave = true,
         label = "Vektor",
         rows = screen_rows,
     })

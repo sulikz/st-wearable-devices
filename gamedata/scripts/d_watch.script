@@ -260,6 +260,7 @@ local function register_gui()
     wd_gui.register_tab({
         device = "watch",
         id = "watch_skin",
+        autosave = true,
         label = "Appearance",
         default = true,
         rows = appearance_rows,

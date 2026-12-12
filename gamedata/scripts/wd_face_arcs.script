@@ -1,6 +1,10 @@
 SPRITES_TEXTURE = "wd\\ui\\faces\\arcs_mono\\sprites"
-PROMIN_ICONS_TEXTURE = "wd\\ui\\promin\\sprites_large"
+ICONS_TEXTURE = "wd\\ui\\faces\\arcs_mono\\icons"
+DISC_TEXTURE = "wd\\ui\\faces\\arcs_mono\\disc"
+local BACKGROUND_TEXTURE = "wd\\ui\\faces\\arcs_mono\\background"
+DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial"
 local PULSE_STEPS = 32
+local WHITE = { 255, 255, 255 }
 
 local ARCS = {
     { key = "hp", read = "get_health" },
@@ -9,15 +13,28 @@ local ARCS = {
     { key = "radiation", read = "get_radiation", rising = true, strict_gated = true },
 }
 
-function new(screen, ctx)
+function new(screen, ctx, dial_xml, dial_node)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs.xml")
     local arc_binder = wd_screen.new_binder(ctx.arc_shader)
     local icon_binder = wd_screen.new_binder(ctx.shader)
-    local arcs = { windows = {}, icons = {} }
+    local disc = dial_xml:InitStatic(dial_node, screen)
+    icon_binder.set(disc, "face_arcs_mono_disc", DISC_TEXTURE)
+    local art = dial_xml:InitStatic(dial_node, screen)
+    icon_binder.set(art, "face_arcs_mono_background", BACKGROUND_TEXTURE)
+    local lines = dial_xml:InitStatic(dial_node, screen)
+    icon_binder.set(lines, "face_arcs_mono_dial", DIAL_TEXTURE)
+    ctx.fit({ disc, art, lines })
+    local disc_color = wd_screen.new_color_group({ disc })
+    local art_color = wd_screen.new_color_group({ art })
+    local dial_color = wd_screen.new_color_group({ lines })
+    local arcs = { windows = {}, icons = {}, wells = {} }
     local arc_colors, icon_colors = {}, {}
     local heart
     for index, spec in ipairs(ARCS) do
+        local well = xml:InitStatic("face_arcs:arc_" .. spec.key, screen)
+        icon_binder.set(well, "face_arc_" .. spec.key, SPRITES_TEXTURE)
+        arcs.wells[index] = well
         local window = xml:InitStatic("face_arcs:arc_" .. spec.key, screen)
         arc_binder.set(window, "face_arc_" .. spec.key, SPRITES_TEXTURE)
         arcs.windows[index] = window
@@ -30,8 +47,10 @@ function new(screen, ctx)
             heart = { window = icon, tier = 0, pulse = 0 }
         end
     end
+    ctx.fit(arcs.wells)
     ctx.fit(arcs.windows)
     ctx.fit(arcs.icons)
+    local well_color = wd_screen.new_color_group(arcs.wells)
     local drop = xml:InitStatic("face_arcs:icon_hp", screen)
     arcs.drop = drop
     icon_binder.set(drop, "face_vital_bleed", SPRITES_TEXTURE)
@@ -53,11 +72,16 @@ function new(screen, ctx)
     end
 
     function arcs.update()
+        local palette = wd_face_tones.PALETTE
+        disc_color.set(ctx.get_tint("ok", palette.background))
+        art_color.set(ctx.get_tint("ok", WHITE))
+        dial_color.set(ctx.get_tint("ok", palette.border))
+        well_color.set(ctx.get_tint("ok", palette.surface))
         local dose_readable = wd_geiger.is_dose_readable()
         for index, spec in ipairs(ARCS) do
             if spec.strict_gated and not dose_readable then
                 arc_colors[index].set(ctx.get_fill(0, "ok"))
-                icon_colors[index].set(ctx.get_tint("ok", wd_face_tones.LINE))
+                icon_colors[index].set(ctx.get_tint("ok", palette.inactive))
             else
                 local ratio = wd_vitals[spec.read]()
                 local state = wd_face_tones.get_state(ratio, spec.rising)

@@ -1,0 +1,164 @@
+local THEMES_DIR = "wd\\themes\\"
+local THEMED_PATTERN = "^" .. THEMES_DIR .. "[^\\]+\\(.*)$"
+local DESCR_DIR = "ui\\textures_descr\\"
+local TEXTURES_DIR = "wd\\"
+
+DEVICE_FOLDERS = {
+    promin = { "ui\\promin\\", "promin\\" },
+    vektor = { "ui\\faces\\", "vektor\\" },
+}
+
+local names = nil
+local descr_by_id = nil
+local packs = {}
+local has_pack = false
+local overrides = {}
+
+local function list_folder(alias, folder, flags)
+    local list = getFS():file_list_open(alias, folder, flags)
+    local entries = {}
+    for index = 0, list:Size() - 1 do
+        entries[#entries + 1] = list:GetAt(index)
+    end
+    list:Free()
+    return entries
+end
+
+local function is_owned(texture, folders)
+    for _, owned in ipairs(folders) do
+        if texture:sub(1, #owned) == owned then
+            return true
+        end
+    end
+    return false
+end
+
+local function add_overrides(result, name, folders)
+    local folder = THEMES_DIR .. name .. "\\"
+    for _, entry in ipairs(list_folder("$game_textures$", folder, FS.FS_ListFiles)) do
+        local texture = entry:match("^(.+)%.[dD][dD][sS]$")
+        if texture and is_owned(texture, folders) then
+            result[TEXTURES_DIR .. texture] = folder .. texture
+        end
+    end
+end
+
+local function read_descr_file(name, result)
+    local file = io.open(getFS():update_path("$game_config$", DESCR_DIR .. name), "r")
+    if not file then
+        return
+    end
+    local text = file:read("*a")
+    file:close()
+    for texture, body in text:gmatch('<file%s+name="([^"]+)"%s*>(.-)</file>') do
+        for attributes in body:gmatch("<texture(%s[^>]*)>") do
+            local id = attributes:match('%sid="([^"]+)"')
+            local x = tonumber(attributes:match('%sx="([^"]*)"'))
+            local y = tonumber(attributes:match('%sy="([^"]*)"'))
+            local width = tonumber(attributes:match('%swidth="([^"]*)"'))
+            local height = tonumber(attributes:match('%sheight="([^"]*)"'))
+            if id and x and y and width and height then
+                result[id] = { file = texture, rect = Frect():set(x, y, x + width, y + height) }
+            end
+        end
+    end
+end
+
+local function get_descr_by_id()
+    if descr_by_id then
+        return descr_by_id
+    end
+    descr_by_id = {}
+    local flags = bit_or(FS.FS_ListFiles, FS.FS_RootOnly)
+    for _, name in ipairs(list_folder("$game_config$", DESCR_DIR, flags)) do
+        if name:match("^wd_.*%.xml$") then
+            read_descr_file(name, descr_by_id)
+        end
+    end
+    return descr_by_id
+end
+
+function get_descr_file(id)
+    local descr = get_descr_by_id()[id]
+    return descr and descr.file
+end
+
+function get_names()
+    if names then
+        return names
+    end
+    names = {}
+    local flags = bit_or(FS.FS_ListFolders, FS.FS_RootOnly)
+    for _, entry in ipairs(list_folder("$game_textures$", THEMES_DIR, flags)) do
+        names[#names + 1] = entry:gsub("\\$", "")
+    end
+    table.sort(names)
+    return names
+end
+
+local function is_installed(name)
+    for _, installed in ipairs(get_names()) do
+        if installed == name then
+            return true
+        end
+    end
+    return false
+end
+
+function get_pack(device)
+    return packs[device] or ""
+end
+
+function is_themed()
+    return has_pack
+end
+
+function set_pack(device, name)
+    name = tostring(name)
+    if name ~= "" and not is_installed(name) then
+        name = ""
+    end
+    if name == get_pack(device) then
+        return false
+    end
+    packs[device] = name
+    overrides, has_pack = {}, false
+    for owner, folders in pairs(DEVICE_FOLDERS) do
+        local pack = get_pack(owner)
+        if pack ~= "" then
+            add_overrides(overrides, pack, folders)
+            has_pack = true
+        end
+    end
+    return true
+end
+
+function get_base(texture)
+    local rest = texture:match(THEMED_PATTERN)
+    return rest and TEXTURES_DIR .. rest or texture
+end
+
+function resolve(texture)
+    return overrides[texture] or texture
+end
+
+function bind(wnd, tex, shader)
+    if not has_pack then
+        wnd:InitTextureEx(tex, shader)
+        return nil
+    end
+    local descr = get_descr_by_id()[tex]
+    if not descr then
+        local themed = overrides[tex]
+        wnd:InitTextureEx(themed or tex, shader)
+        return themed
+    end
+    local themed = overrides[descr.file]
+    if not themed then
+        wnd:InitTextureEx(tex, shader)
+        return nil
+    end
+    wnd:InitTextureEx(themed, shader)
+    wnd:SetTextureRect(descr.rect)
+    return themed
+end

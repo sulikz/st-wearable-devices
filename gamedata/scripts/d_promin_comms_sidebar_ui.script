@@ -1,5 +1,5 @@
 local px = d_promin_config.get_px()
-local map_binder = wd_screen.new_binder(d_promin_config.MAP_SHADER)
+local map_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
 
 local set_shown = wd_screen.set_shown
 local place_widget = wd_screen.place_widget
@@ -66,8 +66,8 @@ end
 LAYOUT = LAYOUTS[d_promin_config.DEFAULT_THEME]
 
 local BORDER_ROLES = { border = "border" }
+local SLOT_ROLES = { fill = "surface", border = "border" }
 local RADIO_GLYPH = wd_comms.RADIO_GLYPH
-local TONE_ROLES = { tracked = "tracked", warn = "warn", crit = "crit" }
 local ALERT_ROLES = { warn = "warn", crit = "crit" }
 local SEPARATOR = " \183 "
 local RANK_PREFIX = "st_rank_"
@@ -80,10 +80,6 @@ for _, glyph in ipairs(wd_comms.GLYPHS) do
 end
 
 local get_emblem_id = d_promin_chrome_ui.get_emblem_id
-
-function get_tone_role(entry)
-    return TONE_ROLES[entry.tone] or "text"
-end
 
 function get_alert_role(entry)
     return ALERT_ROLES[entry.tone]
@@ -152,7 +148,7 @@ local function new_header(kit, holder, layout, top, label, ruled)
 
     function header.set_shown(flag)
         if flag then
-            header.title.show(label, "meta")
+            header.title.show(label, "secondary")
         else
             header.title.set_visible(false)
         end
@@ -172,7 +168,7 @@ local function new_squad_slot(kit, holder, spec, left, top)
     local track = spec.track
     local glyph = spec.glyph
     local slot = {
-        box = kit.new_box(nil, holder),
+        box = kit.new_box(SLOT_ROLES, holder),
         portrait = kit.new_image(wd_screen.FILL_ID, "art", holder, map_binder),
         frame = kit.new_box(BORDER_ROLES, holder),
         glyph = kit.new_image(glyph.id, "dim", holder),
@@ -182,7 +178,7 @@ local function new_squad_slot(kit, holder, spec, left, top)
             width = px.w(tile.w - health_x - inset),
             align = "right",
         }),
-        track = kit.new_box({ fill = "track_fill", border = "track_border", border_w = px.h(track.border_w) }, holder),
+        track = kit.new_box({ fill = "inactive", border = "border", border_w = px.h(track.border_w) }, holder),
         bar = kit.new_bar({ level = "text", inset = px.h(track.inset), parent = holder }),
     }
     place_box(slot.box, left, top, tile.w, tile.h)
@@ -276,7 +272,7 @@ end
 local function show_squad(kit, squad, companions)
     squad.frame.set_visible(true)
     squad.header.set_shown(true)
-    squad.count.show(tostring(#companions), "meta")
+    squad.count.show(tostring(#companions), "secondary")
     for index, slot in ipairs(squad.slots) do
         show_squad_slot(kit, slot, companions[index])
     end
@@ -294,8 +290,8 @@ function new(kit, layout)
     local pitch = layout.cell.h
     local sidebar = { visible = false }
 
-    sidebar.card = kit.new_box(BORDER_ROLES, holder)
-    sidebar.plate = kit.new_box(nil, holder)
+    sidebar.card = kit.new_box(nil, holder)
+    sidebar.plate = kit.new_box(SLOT_ROLES, holder)
     sidebar.plate.place(inset_x, px.h(layout.plate.y), inner_w, plate_h)
     sidebar.portrait = kit.new_image(wd_screen.FILL_ID, "art", holder, map_binder)
     place_widget(sidebar.portrait.widget, inset_x, px.h(layout.plate.y), inner_w, plate_h)
@@ -314,7 +310,7 @@ function new(kit, layout)
 
     local function show_footer(footer_y, channel)
         local channel_y = footer_y + layout.channel_gap
-        sidebar.channel.show(channel_y, channel, 0, "meta")
+        sidebar.channel.show(channel_y, channel, 0, "secondary")
         local card_top = layout.card_top
         local card_bottom = channel_y + pitch + layout.inset
         sidebar.card.place(0, px.h(card_top), sidebar_w, px.h(card_bottom - card_top))
@@ -398,7 +394,10 @@ function new(kit, layout)
         set_shown(sidebar.portrait, person)
         sidebar.card.set_visible(true)
         sidebar.card_header.set_shown(true)
-        sidebar.name.show(wd_text.ellipsize(font, get_upper(entry.name), name_h, inner_w), get_tone_role(entry))
+        sidebar.name.show(
+            wd_text.ellipsize(font, get_upper(entry.name), name_h, inner_w),
+            get_alert_role(entry) or "text"
+        )
         local channel = get_upper(entry.channel) .. SEPARATOR .. get_upper(entry.level)
         show_footer(show_rank(entry, show_faction(entry, layout.lines_top)), channel)
     end

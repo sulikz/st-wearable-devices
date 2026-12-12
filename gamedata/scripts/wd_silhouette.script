@@ -1,4 +1,21 @@
 LAYERS = { "temp", "perm" }
+FIGURE_LAYERS = { "track", "temp", "perm" }
+FIGURE_PARTS_SHARE = 0.5
+FIGURE_COLORS = {
+    head = { name = "red", rgb = { 255, 0, 0 } },
+    torso = { name = "green", rgb = { 0, 255, 0 } },
+    leftarm = { name = "blue", rgb = { 0, 0, 255 } },
+    rightarm = { name = "yellow", rgb = { 255, 255, 0 } },
+    leftleg = { name = "magenta", rgb = { 255, 0, 255 } },
+    rightleg = { name = "cyan", rgb = { 0, 255, 255 } },
+}
+PARTS_MIN_CHROMA = 51
+PARTS_MIN_ROW_SHARE = 0.02
+
+local KEY_STEP = 32
+local STRIPED_KEY, SOLID_KEY = 8, 24
+
+local figure_spans_by_file = {}
 
 local function get_texture_rect(widget)
     local rect = widget:GetTextureRect()
@@ -93,10 +110,105 @@ function new_limb(entry, new_widget, texture_file)
     return limb
 end
 
+function get_part_code(red, green, blue)
+    local high, low = math.max(red, green, blue), math.min(red, green, blue)
+    if high - low <= PARTS_MIN_CHROMA then
+        return nil
+    end
+    local middle = (high + low) / 2
+    return (red >= middle and 4 or 0) + (green >= middle and 2 or 0) + (blue >= middle and 1 or 0)
+end
+
+local function get_limb_code(limb)
+    local rgb = FIGURE_COLORS[limb].rgb
+    return get_part_code(rgb[1], rgb[2], rgb[3])
+end
+
+local function read_figure_spans(texture, file)
+    if not wd_screen.get_loaded_size(texture) then
+        return false
+    end
+    local rows, height = wd_screen.get_color_rows(texture, get_part_code, PARTS_MIN_ROW_SHARE, FIGURE_PARTS_SHARE)
+    if not rows then
+        local message = "! WD: %s.dds needs to be an uncompressed 32-bit dds; drawing the default body"
+        printf(string.format(message, file))
+        return false
+    end
+    for _, entry in ipairs(wd_vitals.LIMB_PARTS) do
+        if not rows[get_limb_code(entry.limb)] then
+            printf(
+                string.format("! WD: %s.dds parts map has no %s (%s)", file, entry.limb, FIGURE_COLORS[entry.limb].name)
+            )
+        end
+    end
+    return { rows = rows, height = height }
+end
+
+local function get_figure_spans(texture)
+    local file = wd_themes.resolve(texture)
+    local spans = figure_spans_by_file[file]
+    if spans == nil then
+        spans = read_figure_spans(texture, file)
+        figure_spans_by_file[file] = spans
+    end
+    return spans
+end
+
+function has_figure(texture)
+    return get_figure_spans(texture) ~= false
+end
+
+function set_figure_rect(widget, texture, top, bottom)
+    local width, height = wd_screen.get_loaded_size(texture)
+    widget:SetTextureRect(Frect():set(0, top * height, width * FIGURE_PARTS_SHARE, bottom * height))
+end
+
+function new_figure_limb(limb, new_widget, figure, texture)
+    local result = { limb = limb, key = get_limb_code(limb) }
+    local _, height = wd_screen.get_loaded_size(texture)
+    local spans = get_figure_spans(texture)
+    local rows = spans.rows[result.key]
+    local top = rows and rows.top / spans.height or 0
+    local bottom = rows and rows.bottom / spans.height or 1
+    local cell = { x = figure.x, y = figure.y + top * figure.h, w = figure.w, h = (bottom - top) * figure.h }
+    for _, layer in ipairs(FIGURE_LAYERS) do
+        local widget = new_widget(layer)
+        set_figure_rect(widget, texture, top, bottom)
+        local group = wd_screen.new_color_group({ widget })
+        group.slots = { new_fill(widget, cell) }
+        result[layer] = group
+    end
+    if rows then
+        result.top, result.bottom = cell.y, cell.y + cell.h
+        result.rows_per_unit = height / figure.h
+    end
+    return result
+end
+
+function get_fill_alpha(limb, striped, alpha)
+    if not limb.key then
+        return alpha
+    end
+    return limb.key * KEY_STEP + (striped and STRIPED_KEY or SOLID_KEY)
+end
+
 function set_limb(limb, perm, total)
     if limb.perm_ratio ~= perm or limb.total_ratio ~= total then
         limb.perm_ratio, limb.total_ratio = perm, total
         crop_to(limb.temp.slots, limb, total)
         crop_to(limb.perm.slots, limb, perm)
+    end
+end
+
+function show_limb(limb, tone, perm, total)
+    local shown = not limb.track or tone ~= "ok" or wd_face_tones.get_state(total) ~= "ok"
+    if limb.track and limb.track_shown ~= shown then
+        limb.track_shown = shown
+        crop_to(limb.track.slots, limb, shown and 1 or 0)
+    end
+    if shown then
+        set_limb(limb, perm, total)
+    else
+        set_limb(limb, 0, 0)
     end
 end

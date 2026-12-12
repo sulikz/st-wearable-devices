@@ -39,8 +39,9 @@ local LINK_RISE = "wd_nav_icon_link_rise"
 local LINK_FALL = "wd_nav_icon_link_fall"
 local FOLD_PASSES = 2
 local TRACKED_LABEL_LINES = 2
-local OVERLAY_ROLES = { fill = "fill", border = "text" }
-local TRACKED_ROLES = { fill = "fill", border = "tracked" }
+local OVERLAY_ROLES = { fill = "fill_solid", border = "secondary" }
+local ZOOM_ROLES = { fill = "fill_solid", border = "border" }
+local TRACKED_ROLES = { fill = "fill_solid", border = "primary" }
 local CLUSTER_SUFFIX = " +%d"
 local SCALE_STEPS = { 1, 2, 5 }
 local DIST_TEXT = "%d M"
@@ -196,10 +197,10 @@ end
 
 local function build_zoom(kit, layout)
     local zoom = {
-        cell = kit.new_cell({ chars = layout.zoom.chars, roles = OVERLAY_ROLES, text_h = layout.zoom.text_h }),
-        bar = kit.new_soft_fill("text", SOFT_FILLS.line_h),
-        left_tick = kit.new_soft_fill("text", SOFT_FILLS.line_v),
-        right_tick = kit.new_soft_fill("text", SOFT_FILLS.line_v),
+        cell = kit.new_cell({ chars = layout.zoom.chars, roles = ZOOM_ROLES, text_h = layout.zoom.text_h }),
+        bar = kit.new_soft_fill("border", SOFT_FILLS.line_h),
+        left_tick = kit.new_soft_fill("border", SOFT_FILLS.line_v),
+        right_tick = kit.new_soft_fill("border", SOFT_FILLS.line_v),
         shown = false,
         rect = { x1 = 0, y1 = 0, x2 = 0, y2 = 0 },
     }
@@ -252,10 +253,10 @@ function new(kit, screen, link_layer, layout)
         }),
     }
     for index = 1, MARK_LABELS do
-        overlay.links[index] = kit.new_image(LINK_RISE, "text", link_layer)
+        overlay.links[index] = kit.new_image(LINK_RISE, "secondary", link_layer)
         overlay.labels[index] = build_label(kit, layout, 1, overlay.links[index], OVERLAY_ROLES)
     end
-    overlay.links[MARK_LABELS + 1] = kit.new_image(LINK_RISE, "tracked", link_layer)
+    overlay.links[MARK_LABELS + 1] = kit.new_image(LINK_RISE, "primary", link_layer)
     overlay.label = build_label(kit, layout, TRACKED_LABEL_LINES, overlay.links[MARK_LABELS + 1], TRACKED_ROLES)
     overlay.labels[MARK_LABELS + 1] = overlay.label
     overlay.zoom = build_zoom(kit, layout)

@@ -5,14 +5,17 @@
     <wd>
 
         <bg stretch="1">
-            <texture shader="wd\crt">wd_promin_frame</texture>
+            <texture shader="wd\crt">wd_promin_background</texture>
         </bg>
-        <page stretch="1">
-            <texture shader="wd\crt">wd_promin_page_bio</texture>
-        </page>
+        <border stretch="1">
+            <texture shader="wd\crt">wd_promin_border_bio</texture>
+        </border>
         <title stretch="1">
             <texture shader="wd\crt">wd_promin_title_bio</texture>
         </title>
+        <tm_colon stretch="1">
+            <texture shader="wd\crt">wd_promin_clock_colon</texture>
+        </tm_colon>
         <tm_h1 stretch="1">
             <texture shader="wd\crt">dig2_0</texture>
         </tm_h1>

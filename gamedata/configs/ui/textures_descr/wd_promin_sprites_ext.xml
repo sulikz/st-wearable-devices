@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<w>
+  <file name="wd\ui\promin\sprites_ext">
+    <texture id="wd_bio_geiger_border" x="426" y="310" width="304" height="100" />
+    <texture id="wd_nav_block_route_border" x="326" y="428" width="302" height="258" />
+    <texture id="wd_nav_block_package_border" x="646" y="428" width="302" height="34" />
+    <texture id="wd_nav_block_artifacts_border" x="6" y="420" width="302" height="290" />
+    <texture id="wd_large_geiger" x="6" y="6" width="414" height="156" />
+    <texture id="wd_large_nav_block_route_border" x="438" y="6" width="402" height="222" />
+    <texture id="wd_large_nav_block_package_border" x="426" y="246" width="402" height="46" />
+    <texture id="wd_large_nav_block_artifacts_border" x="6" y="180" width="402" height="222" />
+    <texture id="wd_promin_clock_colon" x="6" y="730" width="4" height="12" />
+  </file>
+</w>

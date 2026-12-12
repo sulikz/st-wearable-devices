@@ -36,8 +36,8 @@ float4 wd_arc_sample ( float2 tc, float2 panel, float4 c )
 	float4 art	= wd_sample_ui(tc);
 	float position	= get_arc_position( panel );
 	float edge	= 0.01;
-	float fill	= lerp( -edge, 1.0 + edge, c.r );
-	return float4( get_arc_tone( c ) * art.rgb * c.a, art.a * saturate( (fill - position) / edge + 0.5 ) );
+	float fill	= lerp( -edge, 1.0 + edge, c.a );
+	return float4( c.rgb * art.rgb, art.a * saturate( (fill - position) / edge + 0.5 ) );
 }
 
 #define WD_CRT_SAMPLE(I) wd_arc_sample( I.tc0, I.panel, I.c )

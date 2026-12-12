@@ -5,7 +5,7 @@ local set_shown = wd_screen.set_shown
 local TITLE_TEXTURE = "wd_promin_title_comms"
 local FLASH_MS = 300
 local SQUAD_REFRESH_MS = 500
-local CHIP_ROLES = { fill = "fill", border = "dim" }
+local CHIP_ROLES = { fill = "surface", border = "border" }
 local TEXTS = {
     empty = "NO TRANSMISSIONS",
     older = "%d OLDER",
@@ -14,12 +14,12 @@ local TEXTS = {
 
 LAYOUTS = {
     [d_promin_config.DEFAULT_THEME] = {
-        background = "wd_promin_page_comms",
+        border = "wd_promin_border_comms",
         track = { w = 4, min_thumb = 24 },
         band = { chip_top = 3, chip_h = 26, chip_inset = 8, chip_chars = 12, arrow = 12 },
     },
     [d_promin_config.LARGE_THEME] = {
-        background = "wd_promin_page_comms_large",
+        border = "wd_promin_border_comms_large",
         track = { w = 4, min_thumb = 24 },
         band = { chip_top = 5, chip_h = 30, chip_inset = 8, chip_chars = 12, arrow = 14, text_h = 23 },
     },
@@ -45,7 +45,7 @@ local function build_bands(page, kit, rows_layout, band)
     local view = rows_layout.view
     local text = rows_layout.text
     local line_v = wd_panel.SOFT_FILLS.line_v
-    page.track = { fill = kit.new_soft_fill("track_fill", line_v), thumb = kit.new_soft_fill("meta", line_v) }
+    page.track = { fill = kit.new_soft_fill("inactive", line_v), thumb = kit.new_soft_fill("secondary", line_v) }
     local top_box = kit.new_box()
     px.place_box(top_box, feed.x, feed.top, feed.w, band_h)
     page.top_band = { box = top_box, chip = new_chip(kit, "wd_comms_icon_arrow_up", band) }
@@ -130,7 +130,7 @@ local function new_page(ctx, chrome, kit, layout)
         local width = set_chip_text(chip, string.format(TEXTS.older, older_count))
         local right = px.x(feed_cfg.x + feed_cfg.w - band_cfg.chip_inset)
         chip.place(right - width, px.y(feed_cfg.top + band_cfg.chip_top), width, px.h(band_cfg.chip_h))
-        chip.set_role("meta")
+        chip.set_role("secondary")
         chip.set_visible(true)
     end
 
@@ -152,9 +152,9 @@ local function new_page(ctx, chrome, kit, layout)
         local width = set_chip_text(chip, text)
         local top = feed_cfg.bottom - rows_layout.band_h + band_cfg.chip_top
         chip.place(px.x(rows_layout.rule.center) - width / 2, px.y(top), width, px.h(band_cfg.chip_h))
-        kit.set_role(chip.box.fill, lit and "text" or "fill")
-        chip.box.set_role(lit and "text" or "dim")
-        chip.set_role(lit and "fill" or "meta")
+        kit.set_role(chip.box.fill, lit and "primary" or "surface")
+        chip.box.set_role(lit and "primary" or "border")
+        chip.set_role(lit and "fill" or "secondary")
         chip.set_visible(true)
     end
 
@@ -183,7 +183,7 @@ local function new_page(ctx, chrome, kit, layout)
             page.empty.set_visible(false)
         else
             rows.hide()
-            page.empty.show(TEXTS.empty, "mid")
+            page.empty.show(TEXTS.empty, "secondary")
         end
         draw_top_band(view)
         draw_bottom_band(view)
@@ -294,7 +294,13 @@ local function new_page(ctx, chrome, kit, layout)
         refresh_squad(false)
     end
 
-    page.repaint = chrome.repaint
+    function page.repaint()
+        chrome.repaint()
+        if page.visible then
+            page.sidebar.set_visible(true)
+            refresh(true, d_promin.is_reading())
+        end
+    end
 
     function page.on_wheel(direction)
         feed.on_wheel(direction)
@@ -312,12 +318,24 @@ local function new_page(ctx, chrome, kit, layout)
     return page
 end
 
+local function get_view_fill(theme)
+    local feed = d_promin_comms_rows_ui.LAYOUTS[theme].feed
+    return {
+        role = "fill",
+        x = px.x(feed.x + 1),
+        y = px.y(feed.top + 1),
+        w = px.w(feed.w - 2),
+        h = px.h(feed.bottom - feed.top - 2),
+    }
+end
+
 function build(ctx)
     local layout = LAYOUTS[ctx.theme]
     local chrome = d_promin_chrome_ui.build({
         init = ctx.init,
         theme = ctx.theme,
-        bg_tex = layout.background,
+        border_tex = layout.border,
+        fills = { get_view_fill(ctx.theme) },
         title_tex = TITLE_TEXTURE,
         wnd = ctx.wnd,
     })

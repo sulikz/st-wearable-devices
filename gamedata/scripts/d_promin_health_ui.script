@@ -1,15 +1,19 @@
+FIGURE_TEXTURE = "wd\\ui\\promin\\figure"
+
 local px = d_promin_config.get_px()
 local baked = d_promin_bio_baked
 local boost = wd_vitals.BOOST
 
 local body_binder = wd_screen.new_binder(d_promin_config.BODY_SHADER)
+local body_mask_binder = wd_screen.new_binder(d_promin_config.BODY_MASK_SHADER)
 
 local set_shown = wd_screen.set_shown
 local place_widget = wd_screen.place_widget
 local place_soft_fill = wd_panel.place_soft_fill
 local SOFT_FILLS = wd_panel.SOFT_FILLS
 
-BACKGROUND = "wd_promin_page_bio"
+BORDER = "wd_promin_border_bio"
+BOX_ROLES = { cell = "fill", track = "inactive" }
 TITLE_TEXTURE = "wd_promin_title_bio"
 SLOW_REFRESH_MS = 250
 GEIGER_SLIDE_MS = 300
@@ -235,7 +239,7 @@ local function build_status(kit)
     local stamina = rows.stamina
     local tick_h = px.h(baked.TICK.h)
     local track_top = stamina.track_top
-    stamina.cap = kit.new_soft_fill("border", SOFT_FILLS.bar)
+    stamina.cap = kit.new_soft_fill("inactive", SOFT_FILLS.bar)
     stamina.tick = kit.new_soft_fill("text", SOFT_FILLS.line_v)
     stamina.cap_rect = {
         x = track_x + inset,
@@ -273,8 +277,16 @@ local function build_geiger(kit)
     local inset = px.w(track.inset)
     local track_x, track_w = px.x(GEIGER.x + track.x), px.w(track.w)
     local block = GEIGER.block
+    local fills = {}
+    for index, box in ipairs(get_box_fills(GEIGER.boxes)) do
+        fills[index] = kit.new_fill(box.role)
+        place_widget(fills[index].widget, box.x, box.y, box.w, box.h)
+    end
+    local edges = kit.new_image(GEIGER_FRAME .. "_border", "border")
     local frame = kit.new_image(GEIGER_FRAME, "art")
-    place_widget(frame.widget, px.x(block.x), px.y(block.y), px.w(block.w), px.h(block.h))
+    for _, image in ipairs({ edges, frame }) do
+        place_widget(image.widget, px.x(block.x), px.y(block.y), px.w(block.w), px.h(block.h))
+    end
     local reading = new_sidebar_row(kit, "rad", GEIGER_OFF.reading.text, px.y(GEIGER.reading_y), columns)
     local shield = new_sidebar_row(kit, "prot_rad", GEIGER_OFF.shield.text, px.y(GEIGER.shield_y), columns)
     local bar = kit.new_bar({ level = "text", inset = inset })
@@ -282,6 +294,8 @@ local function build_geiger(kit)
     local marker = kit.new_soft_fill("text", SOFT_FILLS.line_v)
     return {
         frame = frame,
+        edges = edges,
+        fills = fills,
         reading = reading,
         shield = shield,
         bar = bar,
@@ -298,17 +312,34 @@ local function build_geiger(kit)
     }
 end
 
-local function get_part_cell(cells, part)
-    local cell = cells[part]
+local function get_px_cell(cell)
     return { x = px.x(cell.x), y = px.y(cell.y), w = px.w(cell.w), h = px.h(cell.h) }
 end
 
-function new_silhouette(kit, parent, cells, id_prefix, texture_file)
+function new_silhouette(kit, parent, baked, id_prefix, texture_file)
     local silhouette = { tracks = {}, fills = {}, limbs = {} }
+    if wd_silhouette.has_figure(FIGURE_TEXTURE) then
+        local figure = get_px_cell(baked.FIGURE)
+        silhouette.figure = kit.new_image(FIGURE_TEXTURE, "art")
+        wd_silhouette.set_figure_rect(silhouette.figure.widget, FIGURE_TEXTURE, 0, 1)
+        place_widget(silhouette.figure.widget, figure.x, figure.y, figure.w, figure.h)
+        silhouette.tracks[1] = silhouette.figure
+        local function new_figure_widget()
+            local widget = wd_panel.new_widget(parent, FIGURE_TEXTURE, body_mask_binder)
+            place_widget(widget, figure.x, figure.y, figure.w, figure.h)
+            silhouette.fills[#silhouette.fills + 1] = widget
+            return widget
+        end
+        for index, entry in ipairs(wd_vitals.LIMB_PARTS) do
+            silhouette.limbs[index] =
+                wd_silhouette.new_figure_limb(entry.limb, new_figure_widget, figure, FIGURE_TEXTURE)
+        end
+        return silhouette
+    end
     for _, entry in ipairs(wd_vitals.LIMB_PARTS) do
         for _, part in ipairs(entry.parts) do
-            local cell = get_part_cell(cells, part)
-            local track = kit.new_image(id_prefix .. part, "dim")
+            local cell = get_px_cell(baked.PARTS[part])
+            local track = kit.new_image(id_prefix .. part, "inactive")
             place_widget(track.widget, cell.x, cell.y, cell.w, cell.h)
             silhouette.tracks[#silhouette.tracks + 1] = track
         end
@@ -316,7 +347,7 @@ function new_silhouette(kit, parent, cells, id_prefix, texture_file)
     local function new_part_widget(part)
         local widget = wd_panel.new_widget(parent, id_prefix .. part, body_binder)
         silhouette.fills[#silhouette.fills + 1] = widget
-        return widget, get_part_cell(cells, part)
+        return widget, get_px_cell(baked.PARTS[part])
     end
     for index, entry in ipairs(wd_vitals.LIMB_PARTS) do
         silhouette.limbs[index] = wd_silhouette.new_limb(entry, new_part_widget, texture_file)
@@ -548,19 +579,35 @@ local function show_geiger(page, conditions, linked)
     place_geiger_marker(geiger, get_scale_position(shield, geiger.steps))
 end
 
+local BODY_STRIPE_ALPHA = 128
+
+local BODY_ROLES = { ok = "primary", warn = "warn", crit = "crit" }
+
+local function get_body_tint(tone, alpha)
+    local rgb = d_promin_config.PANEL_RGB[BODY_ROLES[tone]]
+    return d_promin_config.get_dimmed_tint(rgb[1], rgb[2], rgb[3], alpha)
+end
+
 local function show_silhouette(silhouette)
     local level = d_promin_config.get_ui_level()
+    local version = d_promin_config.get_palette_version()
     local limbs = wd_vitals.get_limbs()
     for _, limb in ipairs(silhouette.limbs) do
         local state = limbs[limb.limb]
         local perm = state.perm
         local tone = wd_face_tones.get_state(perm)
-        if limb.tone ~= tone or limb.level ~= level then
-            limb.tone, limb.level = tone, level
-            limb.temp.set(wd_face_tones.get_body_color(level, "ok", true))
-            limb.perm.set(wd_face_tones.get_body_color(level, tone))
+        if limb.tone ~= tone or limb.level ~= level or limb.palette_version ~= version then
+            limb.tone, limb.level, limb.palette_version = tone, level, version
+            limb.temp.set(get_body_tint("ok", wd_silhouette.get_fill_alpha(limb, true, BODY_STRIPE_ALPHA)))
+            limb.perm.set(get_body_tint(tone, wd_silhouette.get_fill_alpha(limb, false)))
+            if limb.track then
+                local rgb = d_promin_config.PANEL_RGB.inactive
+                limb.track.set(
+                    d_promin_config.get_dimmed_tint(rgb[1], rgb[2], rgb[3], wd_silhouette.get_fill_alpha(limb, false))
+                )
+            end
         end
-        wd_silhouette.set_limb(limb, perm, state.total)
+        wd_silhouette.show_limb(limb, tone, perm, state.total)
     end
 end
 
@@ -605,6 +652,10 @@ local function collect_widgets(page)
     local geiger = page.geiger
     add_row_cells(geiger.reading)
     add_row_cells(geiger.shield)
+    for _, fill in ipairs(geiger.fills) do
+        always[#always + 1] = fill
+    end
+    always[#always + 1] = geiger.edges
     always[#always + 1] = geiger.frame
     bars[#bars + 1] = geiger.bar
     always[#always + 1] = page.status.stamina.cap
@@ -682,12 +733,22 @@ local function update_page(page)
     end
 end
 
-function new_page(ctx, background, view)
+function get_box_fills(boxes)
+    local fills = {}
+    for index, box in ipairs(boxes) do
+        fills[index] =
+            { role = BOX_ROLES[box.kind], x = px.x(box.x), y = px.y(box.y), w = px.w(box.w), h = px.h(box.h) }
+    end
+    return fills
+end
+
+function new_page(ctx, art, view)
     local page = { page_visible = true, blanked = false, view = view }
     page.chrome = d_promin_chrome_ui.build({
         init = ctx.init,
         theme = ctx.theme,
-        bg_tex = background,
+        border_tex = art.border,
+        fills = get_box_fills(art.boxes),
         title_tex = TITLE_TEXTURE,
         wnd = ctx.wnd,
     })
@@ -715,11 +776,11 @@ function new_page(ctx, background, view)
 end
 
 function build(ctx)
-    local page = new_page(ctx, BACKGROUND, VIEW)
+    local page = new_page(ctx, { border = BORDER, boxes = baked.BOXES }, VIEW)
     local kit = page.chrome.kit
     page.kit = kit
     if kit then
-        page.silhouette = new_silhouette(kit, ctx.wnd, baked.PARTS, "wd_bio_part_", d_promin_config.SPRITES_TEXTURE)
+        page.silhouette = new_silhouette(kit, ctx.wnd, baked, "wd_bio_part_", d_promin_config.SPRITES_TEXTURE)
         page.effects, page.effect_by_booster = build_effects(kit)
         page.status = build_status(kit)
         page.mobility = build_mobility(kit)

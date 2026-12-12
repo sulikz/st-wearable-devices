@@ -1,0 +1,583 @@
+local PRESETS_LTX = "wd_colorscheme.ltx"
+local PRESETS_SECTION = "wd_screen_color_presets"
+local OPAQUE_ALPHA = 255
+local COLOR_STEP = 5
+local CHANNEL_FIELDS = { "color_red", "color_green", "color_blue" }
+local CHANNEL_LABELS = { "Red", "Green", "Blue" }
+local TWEAKED_MARK = " *"
+local EXPORT_SUFFIX = "_custom"
+local EXPORT_LABEL_SUFFIX = " Custom"
+local EXPORT_FILE = "mod_wd_colorscheme_%s.ltx"
+
+DEFAULT_SCHEME = "wd_default"
+DEFAULT_SCHEME_LABEL = "WD Default"
+PACK_SCHEME_PREFIX = "wd_color_preset_"
+TWEAKS_SECTION = "wd_screen_color_tweaks"
+NO_PACK_LABEL = "None"
+
+COLORS = {
+    { name = "background", label = "Screen - Background", key = "background_color", preset_key = "background" },
+    { name = "fill", label = "Panel - Fill", key = "fill_color", preset_key = "fill", alpha_key = "fill_alpha" },
+    {
+        name = "surface",
+        label = "Panel - Inner",
+        key = "surface_color",
+        preset_key = "inner",
+        alpha_key = "surface_alpha",
+    },
+    { name = "border", label = "Panel - Border", key = "border_color", preset_key = "border" },
+    { name = "primary", label = "Content - Primary", key = "text_primary_color", preset_key = "primary" },
+    { name = "secondary", label = "Content - Secondary", key = "text_secondary_color", preset_key = "secondary" },
+    { name = "inactive", label = "Content - Disabled", key = "inactive_color", preset_key = "disabled" },
+    { name = "warn", label = "Status - Warning", key = "warn_color", preset_key = "warning" },
+    { name = "crit", label = "Status - Critical", key = "crit_color", preset_key = "critical" },
+}
+
+DEFAULTS = {
+    background_color = { 8, 8, 8 },
+    fill_color = { 10, 10, 10 },
+    surface_color = { 18, 18, 18 },
+    border_color = { 45, 45, 45 },
+    text_primary_color = wd_face_tones.TEXT,
+    text_secondary_color = { 122, 122, 122 },
+    inactive_color = { 61, 61, 61 },
+    warn_color = wd_face_tones.WARN,
+    crit_color = wd_face_tones.CRIT,
+    fill_alpha = OPAQUE_ALPHA,
+    surface_alpha = OPAQUE_ALPHA,
+}
+
+local RGB_KEYS = {}
+local STORE_KEYS = {}
+local KEYS_BY_STORE = {}
+for _, color in ipairs(COLORS) do
+    RGB_KEYS[color.key] = true
+    STORE_KEYS[color.key] = color.preset_key
+    if color.alpha_key then
+        STORE_KEYS[color.alpha_key] = color.preset_key .. "_alpha"
+    end
+end
+for key, store_key in pairs(STORE_KEYS) do
+    KEYS_BY_STORE[store_key] = key
+end
+
+local DEFAULT_ENTRY = { id = DEFAULT_SCHEME, label = DEFAULT_SCHEME_LABEL, values = DEFAULTS }
+
+local screens = {}
+local schemes = nil
+local schemes_by_id = nil
+local tweaks = {}
+
+local function get_hex_rgb(text)
+    local hex = text and text:match("^#?(%x%x%x%x%x%x)$")
+    if not hex then
+        return nil
+    end
+    return { tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16) }
+end
+
+local function read_alpha(ini, section, key)
+    if not ini:line_exist(section, key) then
+        return OPAQUE_ALPHA
+    end
+    local alpha = tonumber(ini:r_string_ex(section, key))
+    if not alpha or alpha < 0 or alpha > OPAQUE_ALPHA or alpha % 1 ~= 0 then
+        printf(string.format("! wd_screen_colors: [%s] %s needs a whole number from 0 to 255", section, key))
+        return nil
+    end
+    return alpha
+end
+
+local function read_preset(ini, section, label)
+    if not ini:section_exist(section) then
+        printf(string.format("! wd_screen_colors: preset section [%s] is missing", section))
+        return nil
+    end
+    local values = {}
+    for _, color in ipairs(COLORS) do
+        local key = color.preset_key
+        values[color.key] = get_hex_rgb(ini:line_exist(section, key) and ini:r_string_ex(section, key))
+        if not values[color.key] then
+            printf(string.format("! wd_screen_colors: [%s] %s needs a hex colour like 1A2B3C", section, key))
+            return nil
+        end
+        if color.alpha_key then
+            values[color.alpha_key] = read_alpha(ini, section, key .. "_alpha")
+            if not values[color.alpha_key] then
+                return nil
+            end
+        end
+    end
+    return { id = section, label = game.translate_string(label:match('^"(.*)"$') or label), values = values }
+end
+
+function get_schemes()
+    if schemes then
+        return schemes
+    end
+    schemes = { DEFAULT_ENTRY }
+    schemes_by_id = { [DEFAULT_SCHEME] = DEFAULT_ENTRY }
+    local ini = ini_file(PRESETS_LTX)
+    if not ini:section_exist(PRESETS_SECTION) then
+        return schemes
+    end
+    for index = 0, ini:line_count(PRESETS_SECTION) - 1 do
+        local _, section, label = ini:r_line(PRESETS_SECTION, index, "", "")
+        local scheme = read_preset(ini, section:lower(), label ~= "" and label or section)
+        if scheme then
+            schemes[#schemes + 1] = scheme
+            schemes_by_id[scheme.id] = scheme
+        end
+    end
+    return schemes
+end
+
+function get_scheme(id)
+    if id == DEFAULT_SCHEME then
+        return DEFAULT_ENTRY
+    end
+    get_schemes()
+    return schemes_by_id[id] or DEFAULT_ENTRY
+end
+
+local function get_hex(rgb)
+    return string.format("%02X%02X%02X", rgb[1], rgb[2], rgb[3])
+end
+
+local function get_export_path(export_id)
+    return getFS():update_path("$game_config$", "") .. string.format(EXPORT_FILE, export_id)
+end
+
+local function has_export_file(export_id)
+    local file = io.open(get_export_path(export_id), "r")
+    if not file then
+        return false
+    end
+    file:close()
+    return true
+end
+
+local function get_base_id(id)
+    local base_id = id:gsub(EXPORT_SUFFIX .. "_%d+$", ""):gsub(EXPORT_SUFFIX .. "$", "")
+    return base_id
+end
+
+local function is_export_free(export_id)
+    return not schemes_by_id[export_id] and not has_export_file(export_id)
+end
+
+local function get_export_name(scheme)
+    get_schemes()
+    local base_id = get_base_id(scheme.id)
+    local base_label = scheme.label:gsub(EXPORT_LABEL_SUFFIX .. " %d+$", ""):gsub(EXPORT_LABEL_SUFFIX .. "$", "")
+    local export_id = base_id .. EXPORT_SUFFIX
+    local label = base_label .. EXPORT_LABEL_SUFFIX
+    local number = 1
+    while not is_export_free(export_id) do
+        number = number + 1
+        export_id = string.format("%s%s_%d", base_id, EXPORT_SUFFIX, number)
+        label = string.format("%s%s %d", base_label, EXPORT_LABEL_SUFFIX, number)
+    end
+    return export_id, label
+end
+
+local function new_export_text(scheme, export_id, label)
+    local lines = {
+        "![" .. PRESETS_SECTION .. "]",
+        string.format('%s = "%s"', export_id, label),
+        "",
+        "[" .. export_id .. "]",
+    }
+    for _, color in ipairs(COLORS) do
+        lines[#lines + 1] = color.preset_key .. " = " .. get_hex(get_value(scheme.id, color.key))
+        local alpha = color.alpha_key and get_value(scheme.id, color.alpha_key)
+        if alpha and alpha ~= OPAQUE_ALPHA then
+            lines[#lines + 1] = color.preset_key .. "_alpha = " .. alpha
+        end
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+function export_scheme(id)
+    local scheme = get_scheme(id)
+    local export_id, label = get_export_name(scheme)
+    local path = get_export_path(export_id)
+    local file = io.open(path, "w")
+    if not file then
+        return nil
+    end
+    file:write(new_export_text(scheme, export_id, label))
+    file:close()
+    return (path:gsub("/", "\\"))
+end
+
+function is_export(id)
+    if get_base_id(id) == id then
+        return false
+    end
+    return has_export_file(id)
+end
+
+function get_export_file(id)
+    return (get_export_path(id):gsub("/", "\\"))
+end
+
+function get_value(id, key)
+    local scheme = get_scheme(id)
+    local scheme_tweaks = tweaks[scheme.id]
+    local tweak = scheme_tweaks and scheme_tweaks[key]
+    if tweak ~= nil then
+        return tweak
+    end
+    return scheme.values[key]
+end
+
+local function is_same_value(left, right)
+    if type(left) ~= "table" then
+        return left == right
+    end
+    return left[1] == right[1] and left[2] == right[2] and left[3] == right[3]
+end
+
+function set_value(id, key, channel, value)
+    local scheme = get_scheme(id)
+    local current = get_value(scheme.id, key)
+    local previous = channel and current[channel] or current
+    value = value < previous and math.floor(value) or math.ceil(value)
+    if channel then
+        current = { current[1], current[2], current[3] }
+        current[channel] = value
+    else
+        current = value
+    end
+    local scheme_tweaks = tweaks[scheme.id] or {}
+    if is_same_value(current, scheme.values[key]) then
+        scheme_tweaks[key] = nil
+    else
+        scheme_tweaks[key] = current
+    end
+    tweaks[scheme.id] = next(scheme_tweaks) and scheme_tweaks or nil
+end
+
+function is_tweaked(id)
+    return tweaks[get_scheme(id).id] ~= nil
+end
+
+function reset_tweaks(id)
+    tweaks[get_scheme(id).id] = nil
+end
+
+local function is_color_tweaked(id, color)
+    local scheme_tweaks = tweaks[get_scheme(id).id]
+    return scheme_tweaks ~= nil and (scheme_tweaks[color.key] ~= nil or scheme_tweaks[color.alpha_key] ~= nil)
+end
+
+local function reset_color(id, color)
+    local scheme_id = get_scheme(id).id
+    local scheme_tweaks = tweaks[scheme_id]
+    if not scheme_tweaks then
+        return
+    end
+    scheme_tweaks[color.key] = nil
+    if color.alpha_key then
+        scheme_tweaks[color.alpha_key] = nil
+    end
+    tweaks[scheme_id] = next(scheme_tweaks) and scheme_tweaks or nil
+end
+
+function get_palette(id)
+    local palette = {}
+    for _, color in ipairs(COLORS) do
+        local rgb = get_value(id, color.key)
+        palette[color.name] = { rgb[1], rgb[2], rgb[3], color.alpha_key and get_value(id, color.alpha_key) }
+    end
+    return palette
+end
+
+local function read_tweak(key, text)
+    if RGB_KEYS[key] then
+        return get_hex_rgb(tostring(text))
+    end
+    return tonumber(text)
+end
+
+function load_tweaks()
+    tweaks = {}
+    for entry, text in pairs(wd_store.read()[TWEAKS_SECTION] or {}) do
+        local id, store_key = entry:match("^(.+)%.([%w_]+)$")
+        local key = KEYS_BY_STORE[store_key]
+        local value = key and read_tweak(key, text)
+        if value ~= nil then
+            tweaks[id] = tweaks[id] or {}
+            tweaks[id][key] = value
+        end
+    end
+end
+
+function save_tweaks()
+    local section = {}
+    for id, scheme_tweaks in pairs(tweaks) do
+        for key, value in pairs(scheme_tweaks) do
+            section[id .. "." .. STORE_KEYS[key]] = type(value) == "table" and get_hex(value) or tostring(value)
+        end
+    end
+    return wd_store.update({ [TWEAKS_SECTION] = section })
+end
+
+local function get_scheme_id(screen)
+    return get_scheme(screen.config.transforms.color_scheme).id
+end
+
+function add_screen(screen)
+    screens[screen.id] = screen
+end
+
+local function refresh_screen(screen)
+    screen.sync()
+    if screen.is_worn() then
+        screen.repaint()
+    end
+end
+
+local function drop_scheme(id)
+    local scheme = schemes_by_id[id]
+    schemes_by_id[id] = nil
+    for index, entry in ipairs(schemes) do
+        if entry == scheme then
+            table.remove(schemes, index)
+            return
+        end
+    end
+end
+
+function delete_export(id)
+    if not is_export(id) then
+        return false
+    end
+    getFS():file_delete("$game_config$", string.format(EXPORT_FILE, id))
+    if has_export_file(id) then
+        return false
+    end
+    local base_id = get_base_id(id)
+    tweaks[id] = nil
+    drop_scheme(id)
+    save_tweaks()
+    for _, screen in pairs(screens) do
+        if screen.config.transforms.color_scheme == id then
+            screen.config.transforms.color_scheme = base_id
+            refresh_screen(screen)
+            screen.config.save_global({ color_scheme = true })
+        end
+    end
+    return true
+end
+
+function repaint_scheme(id)
+    local scheme_id = get_scheme(id).id
+    for _, screen in pairs(screens) do
+        if get_scheme_id(screen) == scheme_id then
+            refresh_screen(screen)
+        end
+    end
+end
+
+local function apply_pack(screen)
+    if wd_themes.set_pack(screen.id, screen.config.transforms.pack) then
+        wd_attach.refresh_theme_textures()
+        screen.rebuild()
+    end
+end
+
+function load_screen(screen_id)
+    local screen = screens[screen_id]
+    if not screen then
+        return
+    end
+    apply_pack(screen)
+    screen.sync()
+end
+
+local function get_index_of(list, value)
+    for index, entry in ipairs(list) do
+        if entry == value then
+            return index
+        end
+    end
+    return 1
+end
+
+local function get_int_text(value)
+    return string.format("%d", math.floor(value + 0.5))
+end
+
+local function get_index_at(index)
+    return index
+end
+
+local function new_pack_field(screen)
+    local function get_names()
+        local names = { "" }
+        for _, name in ipairs(wd_themes.get_names()) do
+            names[#names + 1] = name
+        end
+        return names
+    end
+    local field = wd_gui.new_enum(function()
+        get_schemes()
+        local labels = { NO_PACK_LABEL }
+        for _, name in ipairs(wd_themes.get_names()) do
+            local scheme = schemes_by_id[PACK_SCHEME_PREFIX .. name]
+            labels[#labels + 1] = scheme and scheme.label or name
+        end
+        return labels
+    end, function()
+        return get_index_of(get_names(), wd_themes.get_pack(screen.id))
+    end, function(index)
+        return get_names()[index]
+    end, { no_apply = true })
+    field.get = field.current
+    field.set = function(name)
+        screen.config.transforms.pack = name
+    end
+    field.on_change = function()
+        apply_pack(screen)
+        refresh_screen(screen)
+    end
+    return field
+end
+
+local function new_scheme_field(screen, is_shown)
+    local function get_index()
+        local id = get_scheme_id(screen)
+        for index, scheme in ipairs(get_schemes()) do
+            if scheme.id == id then
+                return index
+            end
+        end
+        return 1
+    end
+    local field = wd_gui.new_enum(
+        function()
+            local labels = {}
+            for index, scheme in ipairs(get_schemes()) do
+                labels[index] = scheme.label .. (tweaks[scheme.id] and TWEAKED_MARK or "")
+            end
+            return labels
+        end,
+        get_index,
+        function(index)
+            return get_schemes()[index].id
+        end,
+        { no_apply = true, is_shown = is_shown }
+    )
+    field.get = get_index
+    field.set = function(id)
+        screen.config.transforms.color_scheme = id
+    end
+    field.on_change = function()
+        refresh_screen(screen)
+    end
+    field.can_revert = function()
+        return is_tweaked(get_scheme_id(screen))
+    end
+    field.can_export = field.can_revert
+    field.can_delete = function()
+        return is_export(get_scheme_id(screen))
+    end
+    field.confirm_delete = function()
+        return "Delete " .. get_export_file(get_scheme_id(screen)) .. "? Press again to delete."
+    end
+    field.delete = function()
+        local id = get_scheme_id(screen)
+        local path = get_export_file(id)
+        if not delete_export(id) then
+            return "Delete failed: " .. path
+        end
+        return "Deleted " .. path
+    end
+    field.export = function()
+        local path = export_scheme(get_scheme_id(screen))
+        return path and "Exported to " .. path or "Export failed: could not write the file"
+    end
+    field.revert = function()
+        local id = get_scheme_id(screen)
+        reset_tweaks(id)
+        repaint_scheme(id)
+    end
+    return field
+end
+
+function add_gui_rows(fields, rows, screen_id, opts)
+    local screen = screens[screen_id]
+    local is_shown = opts and opts.is_shown or function()
+        return true
+    end
+    local picked = 1
+    local function get_picked()
+        return picked
+    end
+    local function get_key()
+        return COLORS[picked].key
+    end
+    local function on_change()
+        repaint_scheme(get_scheme_id(screen))
+    end
+
+    fields.pack = new_pack_field(screen)
+    fields.color_scheme = new_scheme_field(screen, is_shown)
+    local labels = {}
+    for index, color in ipairs(COLORS) do
+        labels[index] = color.label
+    end
+    local element = wd_gui.new_enum(function()
+        return labels
+    end, get_picked, get_index_at, { no_apply = true, is_shown = is_shown })
+    element.get = get_picked
+    element.set = function(index)
+        picked = index
+    end
+    element.can_revert = function()
+        return is_color_tweaked(get_scheme_id(screen), COLORS[picked])
+    end
+    element.revert = function()
+        reset_color(get_scheme_id(screen), COLORS[picked])
+        on_change()
+    end
+    fields.color_element = element
+    rows[#rows + 1] = { "pack", nil, 1, "Textures" }
+    rows[#rows + 1] = { "color_scheme", nil, 1, "Colors" }
+    rows[#rows + 1] = { "color_element", nil, 1, "Element" }
+    for channel, field_name in ipairs(CHANNEL_FIELDS) do
+        local slider = wd_gui.new_slider(0, OPAQUE_ALPHA)
+        slider.no_apply, slider.text, slider.is_shown, slider.on_change = true, get_int_text, is_shown, on_change
+        slider.refresh_rows = true
+        slider.get = function()
+            return get_value(get_scheme_id(screen), get_key())[channel]
+        end
+        slider.set = function(value)
+            set_value(get_scheme_id(screen), get_key(), channel, value)
+        end
+        fields[field_name] = slider
+        rows[#rows + 1] = { field_name, nil, COLOR_STEP, CHANNEL_LABELS[channel] }
+    end
+    local alpha = wd_gui.new_slider(0, OPAQUE_ALPHA)
+    alpha.no_apply, alpha.text, alpha.on_change, alpha.refresh_rows = true, get_int_text, on_change, true
+    alpha.is_shown = function()
+        return is_shown() and COLORS[picked].alpha_key ~= nil
+    end
+    alpha.get = function()
+        return get_value(get_scheme_id(screen), COLORS[picked].alpha_key)
+    end
+    alpha.set = function(value)
+        set_value(get_scheme_id(screen), COLORS[picked].alpha_key, nil, value)
+    end
+    fields.color_alpha = alpha
+    rows[#rows + 1] = { "color_alpha", nil, COLOR_STEP, "Alpha" }
+end
+
+function register()
+    wd_core.register({
+        id = "wd_screen_colors",
+        on_start = load_tweaks,
+    })
+end

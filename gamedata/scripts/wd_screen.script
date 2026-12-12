@@ -4,6 +4,7 @@ local DDS_HEIGHT_OFFSET = 12
 local DDS_MIPS_OFFSET = 28
 local DDS_FOURCC_OFFSET = 84
 local DDS_BIT_COUNT_OFFSET = 88
+local DDS_RED_MASK_OFFSET = 92
 local DDS_ALPHA_MASK_OFFSET = 104
 local DDS_DATA_OFFSET = 128
 local DDS_DX10_DATA_OFFSET = 148
@@ -11,6 +12,7 @@ local FOURCC_DXT1 = 0x31545844
 local FOURCC_DXT5 = 0x35545844
 local FOURCC_DX10 = 0x30315844
 local ALPHA_MASK_HIGH = 0xFF000000
+local RED_MASK_LOW = 0xFF
 local DXGI_KINDS = {
     [28] = "rgba",
     [29] = "rgba",
@@ -21,13 +23,18 @@ local DXGI_KINDS = {
     [77] = "bc3",
     [78] = "bc3",
 }
+local DXGI_RED_LOW = { [28] = true, [29] = true }
 local BYTE = 256
 local ALPHA_WORD = 0x1000000
 
 PAINTED_ALPHA_MIN = 16
+COLOR_SCAN_COLUMNS = 256
+
+local MODERN_RENDERERS = { renderer_r3 = true, renderer_r4 = true }
 
 local headers = {}
 local layouts = {}
+local rounds_to_power_of_two = nil
 local scratch_rect = Frect()
 local scratch_pos = vector2()
 local scratch_size = vector2()
@@ -47,7 +54,23 @@ local function get_lod_skip()
     return 2
 end
 
-local function read_header(texture_name)
+local function is_rounded_to_power_of_two()
+    if rounds_to_power_of_two == nil then
+        rounds_to_power_of_two = not MODERN_RENDERERS[get_console():get_token("renderer")]
+    end
+    return rounds_to_power_of_two
+end
+
+local function get_power_of_two(size)
+    local rounded = 1
+    while rounded < size do
+        rounded = rounded * 2
+    end
+    return rounded
+end
+
+local function read_header(base_name)
+    local texture_name = wd_themes.resolve(base_name)
     local cached = headers[texture_name]
     if cached ~= nil then
         return cached
@@ -70,6 +93,9 @@ end
 
 local function get_reduced_size(header)
     local width, height, mips = header.width, header.height, header.mips
+    if is_rounded_to_power_of_two() then
+        width, height = get_power_of_two(width), get_power_of_two(height)
+    end
     local skip = get_lod_skip()
     while mips > 1 and skip > 0 do
         width = math.floor(width / 2)
@@ -91,13 +117,14 @@ end
 function get_lod_scale(texture_name)
     local header = read_header(texture_name)
     if not header then
-        return 1
+        return 1, 1
     end
-    local width = get_reduced_size(header)
-    return width / header.width
+    local width, height = get_reduced_size(header)
+    return width / header.width, height / header.height
 end
 
-local function read_layout(texture_name)
+local function read_layout(base_name)
+    local texture_name = wd_themes.resolve(base_name)
     local cached = layouts[texture_name]
     if cached ~= nil then
         return cached
@@ -108,17 +135,20 @@ local function read_layout(texture_name)
     if reader then
         reader:r_seek(DDS_FOURCC_OFFSET)
         local fourcc = reader:r_u32()
-        local kind, data = nil, DDS_DATA_OFFSET
+        local kind, data, red_low = nil, DDS_DATA_OFFSET, false
         if fourcc == FOURCC_DXT1 then
             kind = "bc1"
         elseif fourcc == FOURCC_DXT5 then
             kind = "bc3"
         elseif fourcc == FOURCC_DX10 then
             reader:r_seek(DDS_DATA_OFFSET)
-            kind, data = DXGI_KINDS[reader:r_u32()], DDS_DX10_DATA_OFFSET
+            local format = reader:r_u32()
+            kind, data, red_low = DXGI_KINDS[format], DDS_DX10_DATA_OFFSET, DXGI_RED_LOW[format] == true
         elseif fourcc == 0 then
             reader:r_seek(DDS_BIT_COUNT_OFFSET)
             local bits = reader:r_u32()
+            reader:r_seek(DDS_RED_MASK_OFFSET)
+            red_low = reader:r_u32() == RED_MASK_LOW
             reader:r_seek(DDS_ALPHA_MASK_OFFSET)
             if bits == 32 and reader:r_u32() == ALPHA_MASK_HIGH then
                 kind = "rgba"
@@ -130,7 +160,9 @@ local function read_layout(texture_name)
                 kind = kind,
                 data = data,
                 width = header.width,
+                height = header.height,
                 blocks = math.ceil(header.width / 4),
+                red_low = red_low,
             }
         end
     end
@@ -203,6 +235,48 @@ local function is_row_painted(layout, row, x1, x2)
     return is_block_row_painted(layout, row, x1, x2)
 end
 
+function get_color_rows(texture_name, get_code, min_share, first_share)
+    local layout = read_layout(texture_name)
+    if not layout or layout.kind ~= "rgba" then
+        return nil
+    end
+    local reader, width, height = layout.reader, layout.width, layout.height
+    local first_column = math.floor(width * (first_share or 0))
+    local scanned_width = width - first_column
+    local step = math.max(1, math.ceil(scanned_width / COLOR_SCAN_COLUMNS))
+    local min_hits = math.max(1, math.floor(scanned_width / step * min_share))
+    local red_scale = layout.red_low and 1 or BYTE * BYTE
+    local blue_scale = layout.red_low and BYTE * BYTE or 1
+    local rows = {}
+    for row = 0, height - 1, step do
+        local hits = {}
+        for column = first_column, width - 1, step do
+            if step > 1 or column == first_column then
+                reader:r_seek(layout.data + (row * width + column) * 4)
+            end
+            local pixel = reader:r_u32()
+            local red = math.floor(pixel / red_scale) % BYTE
+            local blue = math.floor(pixel / blue_scale) % BYTE
+            local code = get_code(red, math.floor(pixel / BYTE) % BYTE, blue)
+            if code then
+                hits[code] = (hits[code] or 0) + 1
+            end
+        end
+        for code, count in pairs(hits) do
+            if count >= min_hits then
+                local bottom = math.min(row + step, height)
+                local span = rows[code]
+                if span then
+                    span.bottom = bottom
+                else
+                    rows[code] = { top = row, bottom = bottom }
+                end
+            end
+        end
+    end
+    return rows, height
+end
+
 function get_painted_rows(texture_name, x1, y1, x2, y2)
     if y2 <= y1 or x2 <= x1 then
         return false
@@ -211,9 +285,9 @@ function get_painted_rows(texture_name, x1, y1, x2, y2)
     if not layout then
         return nil
     end
-    local scale = get_lod_scale(texture_name)
-    local left, right = math.floor(x1 / scale), math.ceil(x2 / scale)
-    local first, last = math.floor(y1 / scale), math.ceil(y2 / scale) - 1
+    local scale_x, scale_y = get_lod_scale(texture_name)
+    local left, right = math.floor(x1 / scale_x), math.ceil(x2 / scale_x)
+    local first, last = math.floor(y1 / scale_y), math.ceil(y2 / scale_y) - 1
     local top = first
     while top <= last and not is_row_painted(layout, top, left, right) do
         top = top + 1
@@ -225,7 +299,7 @@ function get_painted_rows(texture_name, x1, y1, x2, y2)
     while not is_row_painted(layout, bottom, left, right) do
         bottom = bottom - 1
     end
-    return top * scale - y1, (bottom + 1) * scale - y1
+    return top * scale_y - y1, (bottom + 1) * scale_y - y1
 end
 
 function rescale_texture_rect(wnd, texture_name)
@@ -300,9 +374,14 @@ function get_brightness_level(percent)
     return clamp(math.floor((percent or 0) * 255 / 100 + 0.5), 0, 255)
 end
 
-function get_dimmed_color(level, red, green, blue)
+function get_dimmed_color(level, red, green, blue, alpha)
     local scale = level / 255
-    return GetARGB(255, math.floor(red * scale + 0.5), math.floor(green * scale + 0.5), math.floor(blue * scale + 0.5))
+    return GetARGB(
+        alpha or 255,
+        math.floor(red * scale + 0.5),
+        math.floor(green * scale + 0.5),
+        math.floor(blue * scale + 0.5)
+    )
 end
 
 function set_windows_color(windows, color)
@@ -329,18 +408,52 @@ function tint_windows(windows, level)
     set_windows_color(windows, get_dimmed_color(level, 255, 255, 255))
 end
 
+local function bind_texture(wnd, tex, shader, texture_file)
+    local themed = wd_themes.bind(wnd, tex, shader)
+    local file = themed or texture_file
+    if not file and is_rounded_to_power_of_two() then
+        file = wd_themes.get_descr_file(tex)
+    end
+    if file then
+        rescale_texture_rect(wnd, file)
+    end
+end
+
 function new_binder(shader)
     local binder = {}
 
     function binder.set(wnd, tex, texture_file)
-        wnd:InitTextureEx(tex, shader)
-        if texture_file then
-            rescale_texture_rect(wnd, texture_file)
-        end
+        bind_texture(wnd, tex, shader, texture_file)
     end
 
     function binder.bind(wnd, tex, prev, texture_file)
         if prev ~= tex then
+            binder.set(wnd, tex, texture_file)
+        end
+        return tex
+    end
+
+    return binder
+end
+
+local WEAK_KEYS = { __mode = "k" }
+
+function new_shader_binder(get_shader)
+    local binder = {}
+    local bound = setmetatable({}, WEAK_KEYS)
+
+    function binder.is_current(wnd)
+        return bound[wnd] == get_shader()
+    end
+
+    function binder.set(wnd, tex, texture_file)
+        local shader = get_shader()
+        bound[wnd] = shader
+        bind_texture(wnd, tex, shader, texture_file)
+    end
+
+    function binder.bind(wnd, tex, prev, texture_file)
+        if prev ~= tex or not binder.is_current(wnd) then
             binder.set(wnd, tex, texture_file)
         end
         return tex
@@ -381,7 +494,11 @@ function new_hud(cfg)
 
     function hud.apply_brightness()
         if instance then
-            tint_windows(instance.tinted, get_brightness_level(cfg.get_brightness()))
+            local level = get_brightness_level(cfg.get_brightness())
+            tint_windows(instance.tinted, level)
+            if cfg.tint_roles then
+                cfg.tint_roles(instance, level)
+            end
         end
     end
 
@@ -416,15 +533,33 @@ function new_static_hud(cfg)
         local xml = CScriptXmlInit()
         xml:ParseFile(cfg.xml_file)
         xml:InitWindow(cfg.window, 0, self)
-        self.static = xml:InitStatic(cfg.node, self)
-        self.tinted = { self.static }
-        default_binder.set(self.static, cfg.texture, cfg.texture_file)
+        self.tinted, self.parts = {}, {}
+        for index, part in ipairs(cfg.parts or { cfg }) do
+            local static = xml:InitStatic(cfg.node, self)
+            default_binder.set(static, part.texture, part.texture_file)
+            self.parts[index] = static
+            if not part.role then
+                self.tinted[#self.tinted + 1] = static
+            end
+        end
+        self.static = self.parts[1]
     end
 
     function UICls:set_shown(shown)
         if self.static_shown ~= shown then
             self.static_shown = shown
-            self.static:Show(shown)
+            for _, static in ipairs(self.parts) do
+                static:Show(shown)
+            end
+        end
+    end
+
+    local function tint_roles(instance, level)
+        for index, part in ipairs(cfg.parts) do
+            if part.role then
+                local rgb = cfg.get_role_rgb(part.role)
+                instance.parts[index]:SetTextureColor(get_dimmed_color(level, rgb[1], rgb[2], rgb[3]))
+            end
         end
     end
 
@@ -434,5 +569,6 @@ function new_static_hud(cfg)
             return UICls()
         end,
         get_brightness = cfg.get_brightness,
+        tint_roles = cfg.parts and tint_roles,
     })
 end

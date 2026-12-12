@@ -1,15 +1,19 @@
 local px = d_promin_config.get_px()
-local map_binder = wd_screen.new_binder(d_promin_config.MAP_SHADER)
+local map_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
 
 local set_shown = wd_screen.set_shown
 local get_sender_icon = d_promin_comms_sidebar_ui.get_sender_icon
 local SMALL_GLYPH_IDS = d_promin_comms_sidebar_ui.SMALL_GLYPH_IDS
-local get_tone_role = d_promin_comms_sidebar_ui.get_tone_role
 local get_alert_role = d_promin_comms_sidebar_ui.get_alert_role
 local RADIO_ICON = SMALL_GLYPH_IDS[wd_comms.RADIO_GLYPH]
 
 local ACCENT = wd_text.mark(1)
 local NEW_RULE = "new"
+local RULE_ROLES = {
+    new = { line = "primary", label = "fill" },
+    start = { line = "primary", label = "primary" },
+    day = { line = "inactive", label = "secondary" },
+}
 local FONT_BASELINE = 30 / 35
 local PORTRAIT_ROLES = { border = "border" }
 
@@ -145,15 +149,15 @@ end
 local function build_pools(rows, kit, parent, row_chars, layout)
     local pools = layout.pools
     local text_h = px.h(layout.text.h)
-    rows.focus = { fill = kit.new_fill("focus"), bar = kit.new_soft_fill("text", wd_panel.SOFT_FILLS.line_v) }
-    rows.flash = kit.new_fill("text")
+    rows.focus = { fill = kit.new_fill("surface"), bar = kit.new_soft_fill("primary", wd_panel.SOFT_FILLS.line_v) }
+    rows.flash = kit.new_fill("primary")
     rows.rules = {}
     local label_h = px.h(layout.rule.label_h)
     for index = 1, pools.rules do
         rows.rules[index] = {
-            left = kit.new_soft_fill("dim", wd_panel.SOFT_FILLS.line_h),
-            right = kit.new_soft_fill("dim", wd_panel.SOFT_FILLS.line_h),
-            chip = kit.new_fill("text"),
+            left = kit.new_soft_fill("inactive", wd_panel.SOFT_FILLS.line_h),
+            right = kit.new_soft_fill("inactive", wd_panel.SOFT_FILLS.line_h),
+            chip = kit.new_fill("primary"),
             label = kit.new_text({ chars = layout.rule.chars, height = label_h }),
         }
     end
@@ -175,7 +179,7 @@ local function build_pools(rows, kit, parent, row_chars, layout)
     local text_w = px.w(layout.text.w)
     for index = 1, pools.heads do
         rows.heads[index] = {
-            square = kit.new_fill("text"),
+            square = kit.new_fill("primary"),
             name = kit.new_text({ chars = kit.get_max_chars(text_w, name_h), height = name_h }),
             faction = kit.new_text({ chars = kit.get_max_chars(text_w, meta_h), height = meta_h }),
             time = kit.new_text({ chars = time.chars, width = px.w(time.w), align = "right", height = meta_h }),
@@ -373,22 +377,22 @@ function new(kit, parent, row_chars, layout)
         local meta_y = px.y(row_y + head_cfg.meta_y)
         local time = d_promin_comms_feed.format_time(entry)
         head.time.place(px.x(text_cfg.right - time_cfg.w), meta_y)
-        head.time.show(time, inverted_role or "meta")
+        head.time.show(time, inverted_role or "secondary")
         local text_x = text_cfg.x
         local unread = block.unread
         if unread then
             local square = layout.unread
             px.place(head.square.widget, text_x, row_y + square.top, square.size, square.size)
-            kit.set_role(head.square, inverted_role or "text")
+            kit.set_role(head.square, inverted_role or "primary")
             text_x = text_x + square.shift
         end
         set_shown(head.square, unread)
         local room = text_cfg.right - text_x - wd_text.measure(font, time, head_cfg.meta_h) - time_cfg.gap
         local name = wd_text.ellipsize(font, wd_text.get_upper(entry.name or ""), head_cfg.h, room)
         head.name.place(px.x(text_x), px.y(row_y + head_cfg.inset))
-        head.name.show(name, inverted_role or get_tone_role(entry))
+        head.name.show(name, inverted_role or get_alert_role(entry) or "text")
         local name_w = wd_text.measure(font, name, head_cfg.h) + head_cfg.gap
-        show_faction(head, entry, text_x + name_w, room - name_w, meta_y, inverted_role or "meta")
+        show_faction(head, entry, text_x + name_w, room - name_w, meta_y, inverted_role or "secondary")
         local sender = layout.sender
         if sender and row_y + sender.h <= cursor.bottom then
             request_sender(entry, row_y)
@@ -409,8 +413,8 @@ function new(kit, parent, row_chars, layout)
             value = value .. ACCENT .. d_promin_comms_feed.format_more(more)
         end
         local inverted_role = invert and "fill"
-        local role = inverted_role or ((block.focus or block.unread) and "text" or "mid")
-        request_line(value, role, inverted_role or "meta", px.x(text_cfg.x), px.y(row_y + text_cfg.inset))
+        local role = inverted_role or ((block.focus or block.unread) and "text" or "secondary")
+        request_line(value, role, inverted_role or "secondary", px.x(text_cfg.x), px.y(row_y + text_cfg.inset))
     end
 
     local function draw_message(block, block_y)
@@ -462,14 +466,14 @@ function new(kit, parent, row_chars, layout)
             px.place(rule.chip.widget, left_x, block_y + (divider_h - chip.h) / 2, right_x - left_x, chip.h)
         end
         set_shown(rule.chip, is_new)
-        local line_role = is_new and "text" or "dim"
         local line_y = block_y + (divider_h - spec.line_h) / 2
         px.place_soft_fill(rule.left, spec.left, line_y, left_x - spec.gap - spec.left, spec.line_h)
         px.place_soft_fill(rule.right, right_x + spec.gap, line_y, spec.right - right_x - spec.gap, spec.line_h)
-        show_rule_line(rule.left, line_role)
-        show_rule_line(rule.right, line_role)
+        local roles = RULE_ROLES[block.rule]
+        show_rule_line(rule.left, roles.line)
+        show_rule_line(rule.right, roles.line)
         rule.label.place(px.x(label_x), px.y(block_y + (divider_h - spec.label_h) / 2))
-        rule.label.show(label, is_new and "fill" or "meta")
+        rule.label.show(label, roles.label)
     end
 
     local function draw_block(block, block_y)

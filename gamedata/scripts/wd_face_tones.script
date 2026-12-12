@@ -1,13 +1,40 @@
-BG = wd_face_baked.BG
-TEXT = wd_face_baked.TEXT
-LINE = wd_face_baked.LINE
+BG = { 10, 10, 10 }
+TEXT = { 198, 198, 198 }
+LINE = { 61, 61, 61 }
 WARN = { 255, 177, 89 }
 CRIT = { 255, 89, 89 }
 WARN_AT = 0.5
 CRIT_AT = 0.25
 FILL_STATE = { ok = 0, warn = 128, crit = 255 }
+STRIPED_ALPHA = 128
 
-local ALERT_RGB = { warn = WARN, crit = CRIT }
+local function copy_rgb(rgb)
+    return { rgb[1], rgb[2], rgb[3] }
+end
+
+PALETTE = {
+    background = copy_rgb(BG),
+    surface = { 18, 18, 18 },
+    border = copy_rgb(LINE),
+    primary = copy_rgb(TEXT),
+    secondary = { 97, 97, 97 },
+    inactive = copy_rgb(LINE),
+    warn = copy_rgb(WARN),
+    crit = copy_rgb(CRIT),
+}
+
+local palette_version = 0
+local ALERT_RGB = { warn = PALETTE.warn, crit = PALETTE.crit }
+
+function set_palette(colors)
+    palette_version = palette_version + 1
+    for name, target in pairs(PALETTE) do
+        local rgb = colors[name]
+        if rgb then
+            target[1], target[2], target[3] = rgb[1], rgb[2], rgb[3]
+        end
+    end
+end
 
 function get_state(value, rising, warn_at, crit_at)
     local reading = rising and 1 - value or value
@@ -21,7 +48,7 @@ function get_state(value, rising, warn_at, crit_at)
 end
 
 function get_rgb(state, ok_rgb)
-    return ALERT_RGB[state] or ok_rgb or TEXT
+    return ALERT_RGB[state] or ok_rgb or PALETTE.primary
 end
 
 function get_tint(state, level, ok_rgb)
@@ -29,22 +56,29 @@ function get_tint(state, level, ok_rgb)
     return wd_screen.get_dimmed_color(level, rgb[1], rgb[2], rgb[3])
 end
 
-function get_fill_color(level, ratio, state, green)
-    return GetARGB(level, math.floor(clamp(ratio, 0, 1) * 255 + 0.5), green or 0, FILL_STATE[state])
+function get_fill_color(level, ratio, state)
+    local rgb = get_rgb(state)
+    return wd_screen.get_dimmed_color(level, rgb[1], rgb[2], rgb[3], math.floor(clamp(ratio, 0, 1) * 255 + 0.5))
 end
 
-function get_body_color(level, state, striped)
-    return GetARGB(level, 0, striped and 255 or 0, FILL_STATE[state])
+function get_body_color(level, state, striped, alpha)
+    local rgb = get_rgb(state)
+    return wd_screen.get_dimmed_color(level, rgb[1], rgb[2], rgb[3], alpha or (striped and STRIPED_ALPHA or 255))
+end
+
+function get_ecg_color(level, offset, state, rate)
+    return GetARGB(level, math.floor(clamp(offset, 0, 1) * 255 + 0.5), rate or 0, FILL_STATE[state])
 end
 
 function new_tinter(get_brightness)
     local tinter = {}
-    local cache, bodies, cached_brightness, level = {}, { {}, {} }, nil, wd_screen.get_brightness_level(nil)
+    local cache, bodies, cached_brightness, cached_version = {}, { {}, {} }, nil, nil
+    local level = wd_screen.get_brightness_level(nil)
 
     local function refresh_level()
         local brightness = get_brightness()
-        if brightness ~= cached_brightness then
-            cache, bodies, cached_brightness = {}, { {}, {} }, brightness
+        if brightness ~= cached_brightness or palette_version ~= cached_version then
+            cache, bodies, cached_brightness, cached_version = {}, { {}, {} }, brightness, palette_version
             level = wd_screen.get_brightness_level(brightness)
         end
     end
@@ -64,13 +98,21 @@ function new_tinter(get_brightness)
         return tint
     end
 
-    function tinter.get_fill(ratio, state, green)
+    function tinter.get_fill(ratio, state)
         refresh_level()
-        return get_fill_color(level, ratio, state, green)
+        return get_fill_color(level, ratio, state)
     end
 
-    function tinter.get_body(state, striped)
+    function tinter.get_ecg(offset, state, rate)
         refresh_level()
+        return get_ecg_color(level, offset, state, rate)
+    end
+
+    function tinter.get_body(state, striped, alpha)
+        refresh_level()
+        if alpha then
+            return get_body_color(level, state, striped, alpha)
+        end
         local colors = bodies[striped and 2 or 1]
         local color = colors[state]
         if not color then

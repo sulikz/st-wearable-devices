@@ -1,3 +1,13 @@
+local function get_named_fields(all, names)
+    local named = {}
+    for _, field in ipairs(all) do
+        if names[field[1]] then
+            named[#named + 1] = field
+        end
+    end
+    return named
+end
+
 local function assign(dst, fields, src)
     local fresh = wd_transforms.copy(fields, src)
     for key in pairs(dst) do
@@ -250,6 +260,9 @@ function new(cfg)
     function self.load_from_store(store)
         assign(self.transforms, fields, self.resolve(store, active_tier.id))
         self.snapshot_saved()
+        if cfg.on_load then
+            cfg.on_load()
+        end
     end
 
     function self.load_transforms()
@@ -275,31 +288,43 @@ function new(cfg)
         end
     end
 
-    function self.save_global()
+    function self.save_global(names)
+        local function get_saved_fields(all)
+            return names and get_named_fields(all, names) or all
+        end
         local store = wd_store.read()
         local patch = {}
         patch[global_key] = wd_transforms.serialize(
             store[global_key] or {},
             self.transforms,
-            get_store_fields(active_variant and base_family_fields or family_fields)
+            get_saved_fields(get_store_fields(active_variant and base_family_fields or family_fields))
         )
         if active_variant then
             local variant_key = get_variant_store_key(active_tier)
-            patch[variant_key] =
-                wd_transforms.serialize(store[variant_key] or {}, self.transforms, get_store_fields(variant_fields))
+            patch[variant_key] = wd_transforms.serialize(
+                store[variant_key] or {},
+                self.transforms,
+                get_saved_fields(get_store_fields(variant_fields))
+            )
         end
         if #tier_fields > 0 then
             local tier_key = get_tier_store_key(active_tier)
             patch[tier_key] = wd_transforms.serialize(
                 patch[tier_key] or store[tier_key] or {},
                 self.transforms,
-                get_store_fields(tier_fields)
+                get_saved_fields(get_store_fields(tier_fields))
             )
         end
         if not wd_store.update(patch) then
             return false
         end
-        self.snapshot_saved()
+        if not names then
+            self.snapshot_saved()
+            return true
+        end
+        for name, value in pairs(wd_transforms.copy(get_named_fields(fields, names), self.transforms)) do
+            self.saved[name] = value
+        end
         return true
     end
 

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="windows-1251" ?>
 <w>
-	<back x="587" y="21" width="427" height="445" stretch="1">
-		<texture>wd_customize_main</texture>
-	</back>
+	<back x="587" y="21" width="427" height="445" stretch="1"/>
 
 	<bracer_open x="668" y="160" width="76" height="50" stretch="1">
 		<texture>wd_customize_slot_open</texture>

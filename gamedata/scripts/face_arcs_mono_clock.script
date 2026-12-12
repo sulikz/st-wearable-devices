@@ -1,6 +1,4 @@
-local DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial_clock"
 local CLOCK_FONT = "face_clock"
-local IDLE_ICON = { 97, 97, 97 }
 local NEEDS = { "food", "water", "sleep" }
 
 local WEATHER_ICONS = {
@@ -47,8 +45,9 @@ function UIFaceArcsMonochromatic:__init(ctx)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs_mono_clock.xml")
     xml:InitWindow("face_arcs_mono_clock", 0, self)
-    self.dial = xml:InitStatic("face_arcs_mono_clock:face", self)
-    self.arcs = wd_face_arcs.new(self, ctx)
+    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_clock:face")
+    self.rule = xml:InitStatic("face_arcs_mono_clock:rule", self)
+    self.binder.set(self.rule, wd_panel.SOFT_FILLS.line_h.id)
     self.weather = xml:InitStatic("face_arcs_mono_clock:weather", self)
     self.day_chip = xml:InitStatic("face_arcs_mono_clock:day_chip", self)
     local font = wd_fonts.get_font(CLOCK_FONT)
@@ -63,9 +62,10 @@ function UIFaceArcsMonochromatic:__init(ctx)
         wd_face_baked.ARCS_MONO_MONTH_YEAR_ROW,
         wd_face_baked.ARCS_MONO_MONTH_YEAR_CHARS
     )
-    self.tinted = { self.dial, self.weather, self.day_chip }
-    ctx.fit(self.tinted)
-    self.binder.set(self.dial, "face_dial_clock", DIAL_TEXTURE)
+    self.tinted = {}
+    ctx.fit({ self.rule, self.weather, self.day_chip })
+    self.rule_color = wd_screen.new_color_group({ self.rule })
+    self.primary_color = wd_screen.new_color_group({ self.weather, self.day_chip })
     self.binder.set(self.day_chip, "face_arcs_mono_clock_day_chip", wd_face_arcs.SPRITES_TEXTURE)
     self:build_needs(xml)
 end
@@ -75,11 +75,16 @@ function UIFaceArcsMonochromatic:build_needs(xml)
     local body_binder = wd_screen.new_binder(self.ctx.body_shader)
     local windows = {}
     self.needs, self.need_readings = {}, {}
+    local tracks = {}
     for index, key in ipairs(NEEDS) do
+        local track = xml:InitStatic("face_arcs_mono_clock:need_" .. key, self)
+        self.binder.set(track, "face_arcs_mono_clock_need", sprites)
+        tracks[index] = track
+        windows[#windows + 1] = track
         local bar = xml:InitStatic("face_arcs_mono_clock:need_" .. key, self)
         body_binder.set(bar, "face_arcs_mono_clock_need", sprites)
         local icon = xml:InitStatic("face_arcs_mono_clock:" .. key, self)
-        self.binder.set(icon, "wd_large_icon_" .. key, wd_face_arcs.PROMIN_ICONS_TEXTURE)
+        self.binder.set(icon, "wd_face_icon_" .. key, wd_face_arcs.ICONS_TEXTURE)
         windows[#windows + 1], windows[#windows + 2] = bar, icon
         self.needs[index] = {
             bar = bar,
@@ -88,6 +93,7 @@ function UIFaceArcsMonochromatic:build_needs(xml)
         }
     end
     self.ctx.fit(windows)
+    self.track_color = wd_screen.new_color_group(tracks)
     for _, need in ipairs(self.needs) do
         need.slot = wd_silhouette.new_fill(need.bar, wd_silhouette.get_cell(need.bar))
     end
@@ -95,13 +101,16 @@ end
 
 function UIFaceArcsMonochromatic:update_needs()
     local ctx = self.ctx
+    local palette = wd_face_tones.PALETTE
+    self.track_color.set(ctx.get_tint("ok", palette.inactive))
+    self.rule_color.set(ctx.get_tint("ok", palette.border))
     local readings = self.need_readings
     readings[1], readings[2], readings[3] = wd_vitals.get_needs(wd_vitals.get_conditions())
     for index, need in ipairs(self.needs) do
         local ratio = readings[index]
         local state = ratio and wd_face_tones.get_state(ratio) or "ok"
         need.fill_color.set(ctx.get_body(state))
-        need.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", IDLE_ICON))
+        need.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", palette.secondary))
         ratio = ratio or 0
         if need.ratio ~= ratio then
             need.ratio = ratio
@@ -124,7 +133,8 @@ function UIFaceArcsMonochromatic:update_values()
     self.time.set_tint(text_tint)
     self.weekday.set_tint(text_tint)
     self.month_year.set_tint(text_tint)
-    self.day.set_tint(self.ctx.get_tint("ok", wd_face_tones.BG))
+    self.day.set_tint(self.ctx.get_tint("ok", wd_face_tones.PALETTE.background))
+    self.primary_color.set(text_tint)
     self.arcs.update()
     self:update_needs()
     local icon = get_weather_icon(level.get_time_hours())
