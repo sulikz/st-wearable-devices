@@ -134,11 +134,13 @@ local function read_glyphs(ini)
     return glyph_height, glyphs
 end
 
-local function scale_glyphs(glyphs, scale)
+local function scale_glyphs(glyphs, scale_x, scale_y)
     for _, rect in pairs(glyphs) do
-        for index = 1, 5 do
-            rect[index] = rect[index] * scale
-        end
+        rect[1] = rect[1] * scale_x
+        rect[2] = rect[2] * scale_y
+        rect[3] = rect[3] * scale_x
+        rect[4] = rect[4] * scale_y
+        rect[5] = rect[5] * scale_y
     end
 end
 
@@ -164,26 +166,28 @@ local function fill_missing(glyphs)
 end
 
 function get_font(name)
-    local loaded = cache[name]
-    if loaded then
-        return loaded
-    end
     local font = FONTS[name]
     if not font then
         return nil
+    end
+    local file = wd_themes.resolve(font.texture)
+    local loaded = cache[name]
+    if loaded and loaded.file == file then
+        return loaded
     end
     local glyph_height, glyphs = read_glyphs(open_ini(font.texture))
     if not glyph_height then
         return nil
     end
-    local scale = wd_screen.get_lod_scale(font.texture)
-    scale_glyphs(glyphs, scale)
+    local scale_x, scale_y = wd_screen.get_lod_scale(font.texture)
+    scale_glyphs(glyphs, scale_x, scale_y)
     local ellipsis = glyphs[ELLIPSIS_BYTE] and string.char(ELLIPSIS_BYTE) or ELLIPSIS
     fill_missing(glyphs)
     loaded = {
         texture = font.texture,
+        file = file,
         id = font.id,
-        glyph_height = glyph_height * scale,
+        glyph_height = glyph_height * scale_y,
         glyphs = glyphs,
         ellipsis = ellipsis,
     }

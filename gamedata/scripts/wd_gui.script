@@ -1,4 +1,3 @@
-ROW_COUNT = 9
 local PICK_SLOTS = 6
 local GLOBAL_SLOTS = 12
 local BUTTON_ROWS = 3
@@ -13,10 +12,11 @@ local LAYOUTS = {
         xml = "ui_wd_gui.xml",
         device_slots = DEVICE_SLOTS,
         section_slots = 0,
+        row_slots = 17,
         pick_slots = PICK_SLOTS,
         width = 574,
         rows_y = 104,
-        rows_pitch = 42,
+        rows_pitch = 30,
         buttons_y = 256,
         buttons_pitch = 30,
         buttons_height = 26,
@@ -26,6 +26,7 @@ local LAYOUTS = {
         xml = "ui_wd_gui_dev.xml",
         device_slots = DEVICE_SLOTS,
         section_slots = SECTION_SLOTS,
+        row_slots = 9,
         pick_slots = PICK_SLOTS,
         width = 654,
         rows_y = 168,
@@ -207,9 +208,10 @@ function register_tab(spec)
         end
         slot_count = slot_count + 1 + widest
     end
+    local row_slots = LAYOUTS[spec.dev and "dev" or "player"].row_slots
     assert(
-        slot_count <= ROW_COUNT,
-        "wd_gui: tab '" .. tostring(spec.id) .. "' needs " .. slot_count .. " row slots, xml pool is " .. ROW_COUNT
+        slot_count <= row_slots,
+        "wd_gui: tab '" .. tostring(spec.id) .. "' needs " .. slot_count .. " row slots, xml pool is " .. row_slots
     )
     if not tabs[spec.id] then
         tab_order[#tab_order + 1] = spec.id
@@ -698,6 +700,7 @@ function UIWdGui:__init()
     self.slot_rows = EMPTY_ROWS
     self.refreshing = false
     self.swallow_toggle_key = false
+    self.autosave_tabs = {}
     self:init_controls()
 end
 
@@ -750,7 +753,7 @@ function UIWdGui:init_controls()
     end
 
     self.rows = {}
-    for row_index = 1, ROW_COUNT do
+    for row_index = 1, layout.row_slots do
         local row = {}
         row.cap = xml:InitStatic("cap_r" .. row_index, self.back)
         row.val = xml:InitStatic("val_r" .. row_index, self.back)
@@ -774,6 +777,28 @@ function UIWdGui:init_controls()
         self:AddCallback("track_r" .. row_index, ui_events.BUTTON_CLICKED, function()
             self:on_slide(row_index)
         end, self)
+        row.rv = xml:Init3tButton("btn_r" .. row_index .. "_rv", self.back)
+        xml:InitStatic("ico_revert", row.rv)
+        self:Register(row.rv, "btn_r" .. row_index .. "_rv")
+        self:AddCallback("btn_r" .. row_index .. "_rv", ui_events.BUTTON_CLICKED, function()
+            self:on_revert(row_index)
+        end, self)
+        row.ex = xml:Init3tButton("btn_r" .. row_index .. "_ex", self.back)
+        xml:InitStatic("ico_export", row.ex)
+        self:Register(row.ex, "btn_r" .. row_index .. "_ex")
+        self:AddCallback("btn_r" .. row_index .. "_ex", ui_events.BUTTON_CLICKED, function()
+            self:on_export(row_index)
+        end, self)
+        local revert_pos = row.rv:GetWndPos()
+        row.actions_x = revert_pos.x
+        row.actions_y = revert_pos.y
+        row.actions_pitch = row.ex:GetWndPos().x - row.actions_x
+        row.dl = xml:Init3tButton("btn_r" .. row_index .. "_dl", self.back)
+        xml:InitStatic("ico_delete", row.dl)
+        self:Register(row.dl, "btn_r" .. row_index .. "_dl")
+        self:AddCallback("btn_r" .. row_index .. "_dl", ui_events.BUTTON_CLICKED, function()
+            self:on_delete(row_index)
+        end, self)
         self:init_check(xml, row, row_index)
         self.rows[row_index] = row
     end
@@ -786,6 +811,8 @@ function UIWdGui:init_controls()
     self:AddCallback("btn_reset", ui_events.BUTTON_CLICKED, function()
         self:restore_tab_view("saved")
     end, self)
+    self.status = xml:InitStatic("status", self.back)
+    self.status:Show(false)
     self.btn_default = xml:Init3tButton("btn_default", self.back)
     self:Register(self.btn_default, "btn_default")
     self:AddCallback("btn_default", ui_events.BUTTON_CLICKED, function()
@@ -925,6 +952,7 @@ function UIWdGui:sync_pickers()
 end
 
 function UIWdGui:refresh_tab_view()
+    self.delete_armed = nil
     self:refresh_values()
     self:layout_footer()
 end
@@ -932,8 +960,13 @@ end
 function UIWdGui:set_tab(tab_id)
     self.refreshing = true
     self.tab = tab_id
+    self.status:Show(false)
     if tab_id then
         active_tab = tab_id
+    end
+    local tab_spec = tabs[tab_id]
+    if tab_spec and tab_spec.autosave then
+        self.autosave_tabs[tab_id] = true
     end
     self:sync_pickers()
     self:refresh_picks()
@@ -1000,7 +1033,7 @@ function UIWdGui:refresh_rows()
     self.refreshing = true
     local fields = get_slot_rows(self.tab)
     self.slot_rows = fields
-    for row_index = 1, ROW_COUNT do
+    for row_index = 1, #self.rows do
         local field = fields[row_index]
         local row = self.rows[row_index]
         if not field then
@@ -1012,6 +1045,9 @@ function UIWdGui:refresh_rows()
             row.cyc:Show(false)
             row.chk:Show(false)
             row.chk_cap:Show(false)
+            row.rv:Show(false)
+            row.ex:Show(false)
+            row.dl:Show(false)
         else
             local name, comp = field[1], field[2]
             local widget = get_field_widget(name)
@@ -1031,6 +1067,20 @@ function UIWdGui:refresh_rows()
             row.track:Show(is_slider)
             row.val:Show(is_slider)
             row.cyc:Show(is_cycle)
+            local definition = get_field_desc(name)
+            local can_revert = definition and definition.can_revert
+            row.rv:Show(can_revert and can_revert() or false)
+            local can_export = definition and definition.can_export
+            row.ex:Show(can_export and can_export() or false)
+            local can_delete = definition and definition.can_delete
+            row.dl:Show(can_delete and can_delete() or false)
+            local slot = 0
+            for _, button in ipairs({ row.rv, row.ex, row.dl }) do
+                if button:IsShown() then
+                    button:SetWndPos(vector2():set(row.actions_x + slot * row.actions_pitch, row.actions_y))
+                    slot = slot + 1
+                end
+            end
             if is_slider then
                 local low, high = get_field_range(name)
                 if low and high then
@@ -1068,8 +1118,64 @@ function UIWdGui:on_slide(row_index)
     if not field then
         return
     end
+    self.delete_armed = nil
     set_field(field[1], field[2], self.rows[row_index].track:GetFValue())
+    local definition = get_field_desc(field[1])
+    if definition and definition.refresh_rows then
+        self:refresh_tab_view()
+        return
+    end
     self.rows[row_index].val:TextControl():SetText(get_field_text(field[1], field[2]))
+end
+
+function UIWdGui:show_status(text)
+    self.status:TextControl():SetText(text)
+    self.status:Show(true)
+    self:layout_footer()
+end
+
+function UIWdGui:get_offered_field(row_index, can_name)
+    local field = self:get_row_field(row_index)
+    local definition = field and get_field_desc(field[1])
+    local can = definition and definition[can_name]
+    if not can or not can() then
+        return nil
+    end
+    return definition, field[1]
+end
+
+function UIWdGui:on_export(row_index)
+    local definition = self:get_offered_field(row_index, "can_export")
+    if not definition then
+        return
+    end
+    self:show_status(definition.export())
+end
+
+function UIWdGui:on_delete(row_index)
+    local definition, name = self:get_offered_field(row_index, "can_delete")
+    if not definition then
+        return
+    end
+    if self.delete_armed == name then
+        local text = definition.delete()
+        self:refresh_tab_view()
+        self:show_status(text)
+        return
+    end
+    local text = definition.confirm_delete()
+    self:refresh_tab_view()
+    self.delete_armed = name
+    self:show_status(text)
+end
+
+function UIWdGui:on_revert(row_index)
+    local definition = self:get_offered_field(row_index, "can_revert")
+    if not definition then
+        return
+    end
+    definition.revert()
+    self:refresh_tab_view()
 end
 
 function UIWdGui:on_check(row_index)
@@ -1093,24 +1199,39 @@ end
 function UIWdGui:layout_footer()
     local layout = get_layout()
     local globals = self:is_globals_tab()
-    local has_tab = self.tab ~= nil
-    self.btn_save:Show(has_tab and not globals and not self:is_save_blocked())
-    self.btn_reset:Show(has_tab and not globals)
-    self.btn_default:Show(has_tab and not globals)
+    local tab_spec = tabs[self.tab]
+    local has_buttons = tab_spec ~= nil and not globals and not tab_spec.autosave
+    self.btn_save:Show(has_buttons and not self:is_save_blocked())
+    self.btn_reset:Show(has_buttons)
+    self.btn_default:Show(has_buttons)
     local rows_bottom = layout.rows_y + layout.rows_pitch * (#self.slot_rows - 1) + 26
-    local buttons_bottom = layout.buttons_y + layout.buttons_pitch * (BUTTON_ROWS - 1) + layout.buttons_height
+    local buttons_bottom = has_buttons
+            and layout.buttons_y + layout.buttons_pitch * (BUTTON_ROWS - 1) + layout.buttons_height
+        or rows_bottom
     local content_bottom = globals and layout.globals_bottom or math.max(rows_bottom, buttons_bottom)
+    if self.status:IsShown() then
+        self.status:SetWndPos(vector2():set(self.status:GetWndPos().x, rows_bottom + 8))
+        content_bottom = math.max(content_bottom, rows_bottom + 8 + self.status:GetHeight())
+    end
     self.back:SetWndSize(vector2():set(layout.width, content_bottom + 14))
 end
 
-function save_tab(tab_id)
+local function get_row_names(tab_id)
+    local names = {}
+    for _, row in ipairs(get_restore_rows(tab_id)) do
+        names[row[1]] = true
+    end
+    return names
+end
+
+function save_tab(tab_id, rows_only)
     local tab_spec = tabs[tab_id]
     local device = tab_spec and devices[tab_spec.device]
     if not device then
         return
     end
     if device.save_global then
-        device.save_global()
+        device.save_global(rows_only and get_row_names(tab_id) or nil)
     elseif device.save then
         device.save()
     end
@@ -1129,6 +1250,9 @@ end
 
 function UIWdGui:on_close()
     save_anm_speed()
+    for tab_id in pairs(self.autosave_tabs) do
+        save_tab(tab_id, true)
+    end
     if self:IsShown() then
         self:HideDialog()
     end

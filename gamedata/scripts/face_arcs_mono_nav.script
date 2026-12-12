@@ -1,4 +1,3 @@
-local DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial_nav"
 local TEXT_FONT = "face_text"
 local NO_SUFFIX = ""
 local MAX_KILOMETERS = 9.9
@@ -17,8 +16,23 @@ FACE = {
             xml_file = "ui_face_arcs_mono_nav_compass.xml",
             window = "face_arcs_mono_nav_compass",
             node = "face_arcs_mono_nav_compass:ring",
-            texture = "face_arcs_mono_nav_compass",
-            texture_file = "wd\\ui\\faces\\arcs_mono\\compass",
+            parts = {
+                {
+                    texture = "face_arcs_mono_nav_compass",
+                    texture_file = "wd\\ui\\faces\\arcs_mono\\compass",
+                    role = "border",
+                },
+                {
+                    texture = "face_arcs_mono_nav_compass_letters",
+                    texture_file = "wd\\ui\\faces\\arcs_mono\\compass_letters",
+                    role = "primary",
+                },
+                {
+                    texture = "face_arcs_mono_nav_compass_north",
+                    texture_file = "wd\\ui\\faces\\arcs_mono\\compass_north",
+                    role = "background",
+                },
+            },
             pivot = { 0, 0 },
             scale = 1,
             lift = 0.0002,
@@ -30,8 +44,13 @@ FACE = {
             xml_file = "ui_face_arcs_mono_nav_arrow.xml",
             window = "face_arcs_mono_nav_arrow",
             node = "face_arcs_mono_nav_arrow:arrow",
-            texture = "face_arcs_mono_nav_arrow",
-            texture_file = wd_face_arcs.SPRITES_TEXTURE,
+            parts = {
+                {
+                    texture = "face_arcs_mono_nav_arrow",
+                    texture_file = wd_face_arcs.SPRITES_TEXTURE,
+                    role = "background",
+                },
+            },
             pivot = wd_face_baked.NAV_ARROW_PIVOT,
             scale = 1,
             lift = 0.0002,
@@ -52,8 +71,7 @@ function UIFaceNav:__init(ctx)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs_mono_nav.xml")
     xml:InitWindow("face_arcs_mono_nav", 0, self)
-    self.dial = xml:InitStatic("face_arcs_mono_nav:face", self)
-    self.arcs = wd_face_arcs.new(self, ctx)
+    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_nav:face")
     local font = wd_fonts.get_font(TEXT_FONT)
     self.last_title = false
     self.title = ctx.new_text_block({
@@ -86,9 +104,10 @@ function UIFaceNav:__init(ctx)
         max_chars = wd_face_baked.NAV_RISE_CHARS,
         row = wd_face_baked.NAV_RISE_ROW,
     })
-    self.tinted = { self.dial, self.pill, self.chevrons.rise, self.chevrons.fall }
-    ctx.fit(self.tinted)
-    binder.set(self.dial, "face_dial_nav", DIAL_TEXTURE)
+    self.tinted = {}
+    local primary = { self.pill, self.chevrons.rise, self.chevrons.fall }
+    ctx.fit(primary)
+    self.primary_color = wd_screen.new_color_group(primary)
     binder.set(self.pill, "face_arcs_mono_nav_pill", wd_face_arcs.SPRITES_TEXTURE)
     for direction, chevron in pairs(self.chevrons) do
         binder.set(chevron, "face_arcs_mono_nav_" .. direction, wd_face_arcs.SPRITES_TEXTURE)
@@ -160,7 +179,8 @@ function UIFaceNav:update_values()
     self:update_rise()
     self.title.set_tint(self.ctx.get_tint("ok"))
     self.rise.set_tint(self.ctx.get_tint("ok"))
-    self.distance.set_tint(self.ctx.get_tint("ok", wd_face_tones.BG))
+    self.distance.set_tint(self.ctx.get_tint("ok", wd_face_tones.PALETTE.background))
+    self.primary_color.set(self.ctx.get_tint("ok"))
     self.arcs.update()
 end
 

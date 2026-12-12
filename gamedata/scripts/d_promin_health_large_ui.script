@@ -6,12 +6,13 @@ local set_shown = wd_screen.set_shown
 local place_widget = wd_screen.place_widget
 local SOFT_FILLS = wd_panel.SOFT_FILLS
 
-BACKGROUND = "wd_promin_page_bio_large"
+BORDER = "wd_promin_border_bio_large"
 
 local NONE = "\151"
 local NO_TIMER = "--:--"
 local NEED_TEXT = "%d%%"
 local GEIGER_UNIT = "wd_large_geiger_unit"
+local GEIGER_SCALE = "wd_large_geiger"
 local LABEL_PREFIX = "wd_large_label_"
 local ICON_PREFIX = "wd_large_icon_"
 local MODULE_REQUIRED = { "MODULE", "REQUIRED" }
@@ -62,8 +63,8 @@ local function new_cell(kit, page, opts, x, y, w)
     return cell
 end
 
-local function new_soft(kit, page, role, profile)
-    local slot = kit.new_soft_fill(role, profile)
+local function new_level(kit, page, profile, role)
+    local slot = kit.new_soft_fill(role or "text", profile)
     page.slots[#page.slots + 1] = slot
     return slot
 end
@@ -94,8 +95,8 @@ local function build_effects(kit, page)
             width = px.w(rect[3]),
             align = "center",
         }, rect[1], rect[2] + spec.timer_y)
-        tile.track = new_soft(kit, page, "border", SOFT_FILLS.bar)
-        tile.level = new_soft(kit, page, "text", SOFT_FILLS.bar)
+        tile.track = new_level(kit, page, SOFT_FILLS.bar, "dim")
+        tile.level = new_level(kit, page, SOFT_FILLS.bar)
         tile.rect = { rect[1] + track.x, rect[2] + track.y, track.w, track.h }
         px.place_soft_fill(tile.track, tile.rect[1], tile.rect[2], tile.rect[3], tile.rect[4])
         for _, booster in ipairs(effect.boosters) do
@@ -143,7 +144,7 @@ local function build_vitals(kit, digits_kit, page)
         local vital = VITALS[key]
         local rect = get_tile_rect(baked.VITALS, index, 2)
         local label =
-            new_label(kit, page, vital.label, rect[1] + spec.label.x, rect[2] + spec.label.y, spec.label.h, "meta")
+            new_label(kit, page, vital.label, rect[1] + spec.label.x, rect[2] + spec.label.y, spec.label.h, "secondary")
         local tile = {
             key = key,
             vital = vital,
@@ -185,8 +186,8 @@ local function build_vitals(kit, digits_kit, page)
     local stamina = tiles.stamina
     local track, tick = spec.track, spec.tick
     local rect = stamina.rect
-    stamina.cap = new_soft(kit, page, "border", SOFT_FILLS.bar)
-    stamina.tick = new_soft(kit, page, "text", SOFT_FILLS.line_v)
+    stamina.cap = new_level(kit, page, SOFT_FILLS.bar, "inactive")
+    stamina.tick = new_level(kit, page, SOFT_FILLS.line_v)
     stamina.cap_rect = {
         x = px.x(rect[1] + track.x + track.inset),
         w = px.w(VITAL_STEPS),
@@ -201,6 +202,9 @@ end
 
 local function build_geiger(kit, page)
     local spec = baked.GEIGER
+    local scale = kit.new_image(GEIGER_SCALE, "art")
+    px.place(scale.widget, spec.block.x, spec.block.y, spec.block.w, spec.block.h)
+    page.slots[#page.slots + 1] = scale
     local function new_row(icon, label, row_y)
         local unit = kit.new_image(GEIGER_UNIT, "art")
         px.place(unit.widget, spec.x + spec.unit.x, row_y + spec.unit.y, spec.unit.w, spec.unit.h)
@@ -228,6 +232,7 @@ local function build_geiger(kit, page)
     local track, marker = spec.track, spec.marker
     local steps = track.w - 2 * track.inset
     local geiger = {
+        scale = scale,
         reading = new_row("rad", health.GEIGER_OFF.reading.text, rows.reading),
         shield = new_row("prot_rad", health.GEIGER_OFF.shield.text, rows.shield),
         bar = new_bar(kit, page, { spec.x, rows.scale }, track),
@@ -254,7 +259,6 @@ local function show_booster(kit, tile)
     local active = tile.seconds > 0
     local role = active and "text" or "dim"
     show_role(kit, tile.icon, role)
-    show_role(kit, tile.track, active and "dim" or "border")
     set_shown(tile.level, active)
     if not active then
         tile.duration, tile.whole = nil, nil
@@ -363,7 +367,7 @@ local function set_dose_readable(kit, tile, readable)
     end
     tile.shown_readable = readable
     kit.set_role(tile.icon, readable and "text" or "dim")
-    kit.set_role(tile.label, readable and "meta" or "dim")
+    kit.set_role(tile.label, readable and "secondary" or "dim")
     set_notice_shown(tile, not readable)
     if not readable then
         tile.number.set_visible(false)
@@ -441,7 +445,7 @@ local VIEW = {
 }
 
 function build(ctx)
-    local page = health.new_page(ctx, BACKGROUND, VIEW)
+    local page = health.new_page(ctx, { border = BORDER, boxes = baked.BOXES }, VIEW)
     page.slots, page.texts, page.cells, page.bars = {}, {}, {}, {}
     local kit = page.chrome.page_kit
     local digits_kit = kit
@@ -452,7 +456,7 @@ function build(ctx)
     page.kit, page.digits_kit = kit, digits_kit
     if kit then
         page.silhouette =
-            health.new_silhouette(kit, ctx.wnd, baked.PARTS, "wd_large_part_", d_promin_config.SPRITES_LARGE_TEXTURE)
+            health.new_silhouette(kit, ctx.wnd, baked, "wd_large_part_", d_promin_config.SPRITES_LARGE_TEXTURE)
         page.effects, page.effect_by_booster = build_effects(kit, page)
         page.needs = build_needs(kit, page)
         page.vitals = build_vitals(kit, digits_kit, page)

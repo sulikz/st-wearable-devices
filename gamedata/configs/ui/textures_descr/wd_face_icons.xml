@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<w>
+  <file name="wd\ui\faces\arcs_mono\icons">
+    <texture id="wd_face_icon_food" x="0" y="0" width="56" height="56" />
+    <texture id="wd_face_icon_water" x="64" y="0" width="56" height="56" />
+    <texture id="wd_face_icon_sleep" x="128" y="0" width="56" height="56" />
+    <texture id="wd_face_icon_weight" x="192" y="0" width="56" height="56" />
+  </file>
+</w>

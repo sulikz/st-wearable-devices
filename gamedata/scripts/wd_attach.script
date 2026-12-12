@@ -315,15 +315,49 @@ function is_screen_hidden(name)
     return screens_hidden_by_name[name] == true
 end
 
+local function read_shaders(attachment)
+    local shaders = attachment:get_shaders()
+    if shaders and not shaders.error then
+        return shaders
+    end
+end
+
 local function collect_child_ids(shaders, texture)
     local ids = {}
     for child_id, entry in pairs(shaders) do
-        if entry.texture == texture then
+        if entry.texture and wd_themes.get_base(entry.texture) == texture then
             ids[#ids + 1] = child_id
         end
     end
     table.sort(ids)
     return ids
+end
+
+local function set_texture(attachment, child_id, shader, texture)
+    attachment:set_shader(child_id, shader, wd_themes.resolve(texture))
+end
+
+local function apply_theme_textures(attachment)
+    local shaders = read_shaders(attachment)
+    if not shaders then
+        return
+    end
+    for child_id, entry in pairs(shaders) do
+        local texture = entry.texture
+        local themed = texture and wd_themes.resolve(wd_themes.get_base(texture))
+        if themed and themed ~= texture then
+            attachment:set_shader(child_id, "", themed)
+        end
+    end
+end
+
+function refresh_theme_textures()
+    for name in pairs(textures) do
+        local attachment = get(name)
+        if attachment then
+            apply_theme_textures(attachment)
+        end
+    end
 end
 
 function apply_skin_texture(name, texture, base_texture)
@@ -336,8 +370,8 @@ function apply_skin_texture(name, texture, base_texture)
     if current == texture then
         return true
     end
-    local shaders = attachment:get_shaders()
-    if not shaders or shaders.error then
+    local shaders = read_shaders(attachment)
+    if not shaders then
         return false
     end
     local ids = collect_child_ids(shaders, current)
@@ -345,7 +379,7 @@ function apply_skin_texture(name, texture, base_texture)
         return false
     end
     for _, child_id in ipairs(ids) do
-        attachment:set_shader(child_id, "", texture)
+        set_texture(attachment, child_id, "", texture)
     end
     applied[base_texture] = texture
     return true
@@ -353,27 +387,21 @@ end
 
 function apply_child_shader(name, texture, shader)
     local attachment = get(name)
-    if not attachment then
-        return false
-    end
-    local shaders = attachment:get_shaders()
-    if not shaders or shaders.error then
+    local shaders = attachment and read_shaders(attachment)
+    if not shaders then
         return false
     end
     local ids = collect_child_ids(shaders, texture)
     for _, child_id in ipairs(ids) do
-        attachment:set_shader(child_id, shader, texture)
+        set_texture(attachment, child_id, shader, texture)
     end
     return #ids > 0
 end
 
 function get_child_ids(name, texture)
     local attachment = get(name)
-    if not attachment then
-        return {}
-    end
-    local shaders = attachment:get_shaders()
-    if not shaders or shaders.error then
+    local shaders = attachment and read_shaders(attachment)
+    if not shaders then
         return {}
     end
     return collect_child_ids(shaders, texture)
@@ -387,7 +415,7 @@ function set_child_material(name, child_id, shader, texture)
     if not attachment then
         return false
     end
-    attachment:set_shader(child_id, shader, texture)
+    set_texture(attachment, child_id, shader, texture)
     return true
 end
 
@@ -402,12 +430,13 @@ local function pin_material(shader, texture)
         pins = {}
         pinned_materials[shader] = pins
     end
-    if pins[texture] then
+    local themed = wd_themes.resolve(texture)
+    if pins[themed] then
         return
     end
     local wnd = CUIStatic()
-    wnd:InitTextureEx(texture, shader)
-    pins[texture] = wnd
+    wnd:InitTextureEx(themed, shader)
+    pins[themed] = wnd
 end
 
 function new_bulb(cfg)
@@ -490,6 +519,9 @@ function attach(desc)
         return nil
     end
     textures[desc.name] = {}
+    if wd_themes.is_themed() then
+        apply_theme_textures(attachment)
+    end
     local transform = desc.transforms
     mounts[desc.name] = desc.mount
     transforms[desc.name] = transform

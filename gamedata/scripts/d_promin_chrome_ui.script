@@ -5,11 +5,12 @@ local PANEL_RGB = d_promin_config.PANEL_RGB
 local COMMS_PAGE = d_promin_config.COMMS_PAGE
 
 local TM_NODES = { "tm_h1", "tm_h2", "tm_m1", "tm_m2" }
+local COLON_ID = "wd_promin_clock_colon"
 local SIGNAL = { x = 766, bottom = 59, bar_w = 4, pitch = 20 / 3, heights = { 4, 8, 12, 16 } }
 local CROSS_ID = "wd_comms_icon_cross"
 local KEY = { top = 35, size = 30, gap = 6 }
 local UNREAD = { dx = 25, dy = -5, size = 8 }
-local FRAME_ID = "wd_promin_frame"
+local BACKGROUND_ID = "wd_promin_background"
 local TITLE_H = 29
 local TITLE = { x = 125, y = KEY.top + (KEY.size - TITLE_H) / 2, h = TITLE_H }
 local BAR = { left = 74, right = 1025, middle = 50 }
@@ -19,7 +20,6 @@ local BARS = {
         right = BAR.right,
         middle = BAR.middle,
         scale = 1,
-        frame = FRAME_ID,
     },
     [d_promin_config.LARGE_THEME] = {
         left = 24,
@@ -31,8 +31,8 @@ local BARS = {
     },
 }
 local KEY_ROLES = {
-    [true] = { fill = "text", border = "text", digit = "fill" },
-    [false] = { fill = "fill", border = "dim", digit = "meta" },
+    [true] = { fill = "primary", border = "primary", digit = "fill" },
+    [false] = { fill = "fill", border = "border", digit = "secondary" },
 }
 
 DIGITS = {}
@@ -66,7 +66,6 @@ local function new_layout(bar)
         return bar.middle + (y - BAR.middle) * title_scale
     end
     local layout = {
-        frame = bar.frame,
         style = get_scaled_style(scale),
         page_style = bar.page_style,
         bg = px.box(0, 0, d_promin_config.ART_W, d_promin_config.ART_H),
@@ -75,6 +74,7 @@ local function new_layout(bar)
         signal_bars = {},
         signal_cross = px.box(get_right_x(760), get_y(37), 11 * scale, 11 * scale),
         bat_icon = px.box(get_right_x(804), get_y(42), 32 * scale, 17 * scale),
+        colon = px.box(get_right_x(876), get_y(45), 4 * scale, 12 * scale),
         tm = {
             x = {},
             y = px.y(get_y(43)),
@@ -134,8 +134,10 @@ function get_battery_tex(power_ratio)
     end
 end
 
+local BATTERY_ROLES = { ok = "primary", warn = "warn", crit = "crit" }
+
 function get_battery_role(power_ratio)
-    return d_promin_config.get_state_role(power_ratio, false, BAT_WARN_RATIO, BAT_CRIT_RATIO)
+    return BATTERY_ROLES[wd_face_tones.get_state(power_ratio, false, BAT_WARN_RATIO, BAT_CRIT_RATIO)]
 end
 
 local set_shown = wd_screen.set_shown
@@ -174,13 +176,9 @@ end
 
 function tint_elements(elements)
     local white = d_promin_config.get_dimmed_tint(255, 255, 255)
-    local tints = {}
-    for _, group in ipairs(d_promin_config.COLOR_GROUPS) do
-        tints[group.key] = d_promin_config.get_group_tint(group.key)
-    end
     for _, element in ipairs(elements) do
         local role = element.role
-        element.wnd:SetTextureColor(role and get_role_tint(role) or tints[element.group] or white)
+        element.wnd:SetTextureColor(role and get_role_tint(role) or white)
     end
 end
 
@@ -288,7 +286,7 @@ local function apply_signal(chrome)
     local visible = chrome.visible
     local lost = not chrome.signal_ok
     for _, bar in ipairs(signal.bars) do
-        chrome.kit.set_role(bar, lost and "dim" or "text")
+        chrome.kit.set_role(bar, lost and "inactive" or "primary")
         set_shown(bar, visible)
     end
     set_shown(signal.cross, visible and lost)
@@ -302,10 +300,15 @@ end
 local function set_chrome_visible(chrome, visible)
     chrome.visible = visible
     chrome.bg:Show(visible)
-    if chrome.page then
-        chrome.page:Show(visible)
+    for _, slot in ipairs(chrome.background) do
+        wd_screen.set_shown(slot, visible)
     end
+    for _, slot in ipairs(chrome.fills) do
+        wd_screen.set_shown(slot, visible)
+    end
+    chrome.border:Show(visible)
     chrome.title:Show(visible)
+    chrome.colon:Show(visible)
     for _, slot in ipairs(chrome.tm) do
         slot.widget:Show(visible)
     end
@@ -328,10 +331,10 @@ local function update_chrome(chrome)
     update_header(chrome)
 end
 
-local function add_chrome_element(chrome, node, box, group)
+local function add_chrome_element(chrome, node, box)
     local wnd = chrome.init(node)
     wnd:SetStretchTexture(true)
-    local element = { wnd = wnd, bx = box[1], by = box[2], bw = box[3], bh = box[4], is_bar = false, group = group }
+    local element = { wnd = wnd, bx = box[1], by = box[2], bw = box[3], bh = box[4], is_bar = false }
     chrome.elements[#chrome.elements + 1] = element
     seat_element(element)
     return wnd, element
@@ -339,6 +342,7 @@ end
 
 local function add_title(chrome, texture_id)
     local wnd, element = add_chrome_element(chrome, "title", chrome.layout.title)
+    element.role = "primary"
     binder.set(wnd, texture_id)
     local aspect = wd_screen.get_texture_aspect(wnd)
     if aspect then
@@ -361,7 +365,7 @@ end
 local function new_signal(kit, layout)
     local signal = { bars = {} }
     for index, box in ipairs(layout.signal_bars) do
-        signal.bars[index] = kit.new_fill("text")
+        signal.bars[index] = kit.new_fill("primary")
         place_box(signal.bars[index].widget, box)
     end
     signal.cross = kit.new_image(CROSS_ID, "warn")
@@ -384,37 +388,61 @@ function new_kit(parent, style, font_name)
     })
 end
 
+local function new_fills(kit, boxes)
+    local slots = {}
+    if not kit then
+        return slots
+    end
+    for index, box in ipairs(boxes) do
+        local slot = kit.new_fill(box.role)
+        wd_screen.place_widget(slot.widget, box.x, box.y, box.w, box.h)
+        slots[index] = slot
+    end
+    return slots
+end
+
 function build(cfg)
     local layout = LAYOUTS[cfg.theme]
     local tm = layout.tm
     local chrome = { init = cfg.init, layout = layout, elements = {}, tm = {} }
+    chrome.kit = new_kit(cfg.wnd, layout.style)
+    local screen = layout.bg
+    chrome.background =
+        new_fills(chrome.kit, { { role = "background", x = screen[1], y = screen[2], w = screen[3], h = screen[4] } })
 
     chrome.bg = add_chrome_element(chrome, "bg", layout.bg)
-    if layout.frame then
-        binder.set(chrome.bg, layout.frame)
-        chrome.page = add_chrome_element(chrome, "page", layout.bg)
-        binder.set(chrome.page, cfg.bg_tex)
-    else
-        binder.set(chrome.bg, cfg.bg_tex)
-    end
+    binder.set(chrome.bg, BACKGROUND_ID)
+    chrome.fills = new_fills(chrome.kit, cfg.fills)
+    local border, border_element = add_chrome_element(chrome, "border", layout.bg)
+    border_element.role = "border"
+    binder.set(border, cfg.border_tex)
+    chrome.border = border
     chrome.title = add_title(chrome, cfg.title_tex)
 
-    chrome.emblem = add_chrome_element(chrome, "emblem", layout.emblem, "faction_color")
+    local emblem, emblem_element = add_chrome_element(chrome, "emblem", layout.emblem)
+    emblem_element.role = "primary"
+    chrome.emblem = emblem
     chrome.emblem_slot = { widget = chrome.emblem }
 
+    local colon, colon_element = add_chrome_element(chrome, "tm_colon", layout.colon)
+    colon_element.role = "primary"
+    binder.set(colon, COLON_ID)
+    chrome.colon = colon
+
     for index, node in ipairs(TM_NODES) do
-        chrome.tm[index] = { widget = add_chrome_element(chrome, node, { tm.x[index], tm.y, tm.w, tm.h }) }
+        local wnd, element = add_chrome_element(chrome, node, { tm.x[index], tm.y, tm.w, tm.h })
+        element.role = "primary"
+        chrome.tm[index] = { widget = wnd }
     end
 
     local bat_wnd, bat_element = add_chrome_element(chrome, "bat_icon", layout.bat_icon)
-    bat_element.role = "text"
+    bat_element.role = "primary"
     chrome.bat_icon = { widget = bat_wnd, element = bat_element }
 
     chrome.keys = {}
     chrome.key_ids = {}
     chrome.allow_page_refresh = wd_core.throttle(PAGE_REFRESH_MS)
     chrome.allow_signal_refresh = wd_core.throttle(SIGNAL_REFRESH_MS)
-    chrome.kit = new_kit(cfg.wnd, layout.style)
     chrome.page_kit = chrome.kit
     if chrome.kit then
         if layout.page_style then
@@ -423,7 +451,7 @@ function build(cfg)
         for index = 1, MAX_KEYS do
             chrome.keys[index] = new_key(chrome.kit, index)
         end
-        chrome.unread = chrome.kit.new_fill("text")
+        chrome.unread = chrome.kit.new_fill("primary")
         chrome.signal = new_signal(chrome.kit, layout)
     end
 

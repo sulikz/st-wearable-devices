@@ -8,7 +8,7 @@ local scratch_size = vector2()
 local scratch_rect = Frect()
 
 local binder = wd_screen.new_binder(d_promin_config.SCREEN_SHADER)
-local map_binder = wd_screen.new_binder(d_promin_config.MAP_SHADER)
+local map_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
 
 local px = d_promin_config.get_px()
 
@@ -17,12 +17,12 @@ local WHEEL_ZOOM_FACTOR = 1.15
 
 LAYOUTS = {
     [d_promin_config.DEFAULT_THEME] = {
-        background = "wd_promin_page_nav",
+        border = "wd_promin_border_nav",
         view = { x = px.x(78), y = px.y(76), w = px.w(621), h = px.h(498) },
         icon_scale = 1,
     },
     [d_promin_config.LARGE_THEME] = {
-        background = "wd_promin_page_nav_large",
+        border = "wd_promin_border_nav_large",
         view = { x = px.x(26), y = px.y(76), w = px.w(623), h = px.h(498) },
         icon_scale = 1.36,
     },
@@ -52,12 +52,16 @@ local function new_tile_icon(id, scale, rgb)
     return { id = id, px_w = 1, px_h = 1, scale = scale, r = rgb[1], g = rgb[2], b = rgb[3] }
 end
 
+local function new_role_icon(id, scale, role)
+    return { id = id, px_w = 1, px_h = 1, scale = scale, role = role }
+end
+
 ICONS = {
     arrow = { id = "wd_map_arrow_frames", scale = ARROW_CELL / ARROW_ART_H },
-    quest_pointer = new_tile_icon("wd_nav_quest_pointer", POINTER_SPAN * MARK_SCALE, PANEL_RGB.tracked),
+    quest_pointer = new_role_icon("wd_nav_quest_pointer", POINTER_SPAN * MARK_SCALE, "primary"),
 }
-local TRACKED_RGB = { r = PANEL_RGB.tracked[1], g = PANEL_RGB.tracked[2], b = PANEL_RGB.tracked[3] }
-ICONS.quest_secondary = new_tile_icon("wd_nav_icon_quest", MARK_SCALE, PANEL_RGB.text)
+local TRACKED_ICON = { role = "primary" }
+ICONS.quest_secondary = new_role_icon("wd_nav_icon_quest", MARK_SCALE, "secondary")
 ICONS.quest_secondary.above = "wd_nav_icon_quest_above"
 ICONS.quest_secondary.below = "wd_nav_icon_quest_below"
 ICONS.quest = ICONS.quest_secondary
@@ -75,13 +79,14 @@ local MARK_TILES = {
     quest_npc = { tile = "special", rgb = SERVICE_RGB },
     bed = { tile = "bed", rgb = SERVICE_RGB },
     campfire = { tile = "campfire_lit", rgb = FIRE_RGB },
-    campfire_unlit = { tile = "campfire_unlit", rgb = PANEL_RGB.text },
+    campfire_unlit = { tile = "campfire_unlit", role = "inactive" },
 }
 for _, direction in ipairs(wd_map_marks.TRANSITION_DIRECTIONS) do
     MARK_TILES["transition_" .. direction] = { tile = "transition_" .. direction, rgb = EXIT_RGB }
 end
 for category, mark in pairs(MARK_TILES) do
-    ICONS[category] = new_tile_icon("wd_nav_icon_mark_" .. mark.tile, MARK_SCALE, mark.rgb)
+    local id = "wd_nav_icon_mark_" .. mark.tile
+    ICONS[category] = mark.role and new_role_icon(id, MARK_SCALE, mark.role) or new_tile_icon(id, MARK_SCALE, mark.rgb)
 end
 
 function get_arrow_frame(offset_x, offset_y)
@@ -89,10 +94,13 @@ function get_arrow_frame(offset_x, offset_y)
     return math.floor(math.atan2(offset_x, -offset_y) / step + 0.5) % FRAME_COUNT
 end
 
-local function set_frame(widget, frame, cell)
+local function set_frame(widget, frame, cell, id)
+    local scale_x, scale_y = wd_screen.get_lod_scale(wd_themes.get_descr_file(id))
     local cell_x = frame % FRAME_GRID * cell
     local cell_y = math.floor(frame / FRAME_GRID) * cell
-    widget:SetTextureRect(scratch_rect:set(cell_x, cell_y, cell_x + cell, cell_y + cell))
+    widget:SetTextureRect(
+        scratch_rect:set(cell_x * scale_x, cell_y * scale_y, (cell_x + cell) * scale_x, (cell_y + cell) * scale_y)
+    )
 end
 
 local frame_level = 0
@@ -108,9 +116,14 @@ local function get_arrow_tint()
 end
 
 local function get_icon_tint(icon)
-    if icon.tint_level ~= frame_level then
-        icon.tint_level = frame_level
-        icon.tint = d_promin_config.get_dimmed_tint(icon.r or 255, icon.g or 255, icon.b or 255)
+    local red, green, blue = icon.r or 255, icon.g or 255, icon.b or 255
+    local rgb = icon.role and PANEL_RGB[icon.role]
+    if rgb then
+        red, green, blue = rgb[1], rgb[2], rgb[3]
+    end
+    if icon.tint_level ~= frame_level or icon.tint_r ~= red or icon.tint_g ~= green or icon.tint_b ~= blue then
+        icon.tint_level, icon.tint_r, icon.tint_g, icon.tint_b = frame_level, red, green, blue
+        icon.tint = d_promin_config.get_dimmed_tint(red, green, blue)
     end
     return icon.tint
 end
@@ -221,8 +234,9 @@ local function place_icon_inside(page, slot, icon, scale, center_x, center_y, dy
 end
 
 local function apply_map_layer(slot, layer, screen)
-    local tex_id = map_binder.bind(slot.widget, layer.texture_id, slot.tex_id)
-    if tex_id ~= slot.tex_id then
+    local tex_id = layer.texture_id
+    if tex_id ~= slot.tex_id or not map_binder.is_current(slot.widget) then
+        map_binder.set(slot.widget, tex_id)
         slot.tex_id = tex_id
         reset_texture_rect(slot)
     end
@@ -334,10 +348,10 @@ local function update_quest(page, quest, obstacle)
         center_y = math.max(screen.y1 + icon_h / 2, math.min(screen.y2 - icon_h / 2, page.center.y + quest.y))
     end
     local shown =
-        place_icon_inside(page, page.quest, icon, scale, center_x, center_y, quest.dy, get_icon_tint(TRACKED_RGB))
+        place_icon_inside(page, page.quest, icon, scale, center_x, center_y, quest.dy, get_icon_tint(TRACKED_ICON))
     if frame and page.quest_frame ~= frame then
         page.quest_frame = frame
-        set_frame(page.quest.widget, frame, POINTER_CELL)
+        set_frame(page.quest.widget, frame, POINTER_CELL, ICONS.quest_pointer.id)
     end
     set_shown(page.quest, shown)
     if not shown then
@@ -367,7 +381,8 @@ function build(ctx)
     page.chrome = d_promin_chrome_ui.build({
         init = ctx.init,
         theme = ctx.theme,
-        bg_tex = layout.background,
+        border_tex = layout.border,
+        fills = { { role = "fill", x = layout.view.x, y = layout.view.y, w = layout.view.w, h = layout.view.h } },
         title_tex = TITLE_TEXTURE,
         wnd = ctx.wnd,
     })
@@ -401,7 +416,7 @@ function build(ctx)
     page.arrow:SetWndSize(scratch_size:set(arrow_side, arrow_side))
     page.arrow:SetStretchTexture(true)
     binder.set(page.arrow, arrow_icon.id)
-    set_frame(page.arrow, 0, ARROW_CELL)
+    set_frame(page.arrow, 0, ARROW_CELL, arrow_icon.id)
     page.arrow_frame = 0
     page.arrow_tint = get_arrow_tint()
     page.arrow:SetTextureColor(page.arrow_tint)
@@ -522,7 +537,7 @@ function build(ctx)
         local arrow_frame = get_arrow_frame(math.sin(player_heading), -math.cos(player_heading))
         if page.arrow_frame ~= arrow_frame then
             page.arrow_frame = arrow_frame
-            set_frame(page.arrow, arrow_frame, ARROW_CELL)
+            set_frame(page.arrow, arrow_frame, ARROW_CELL, ICONS.arrow.id)
         end
         local arrow_tint = get_arrow_tint()
         if page.arrow_tint ~= arrow_tint then
@@ -543,7 +558,7 @@ function build(ctx)
                     local center_x = page.center.x + mark.x
                     local center_y = page.center.y + mark.y
                     local is_routed_exit = exit_mark_id ~= nil and mark.id == exit_mark_id
-                    local tint = is_routed_exit and get_icon_tint(TRACKED_RGB) or nil
+                    local tint = is_routed_exit and get_icon_tint(TRACKED_ICON) or nil
                     shown = place_icon_inside(page, slot, icon, scale, center_x, center_y, mark.dy, tint)
                     local title = shown and page.task_titles[mark.id]
                     local is_exit = shown and is_routed_exit

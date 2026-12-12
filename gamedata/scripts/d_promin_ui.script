@@ -51,14 +51,16 @@ end
 
 function UIPromin:select_theme(theme)
     self.theme = theme
-    self.pages = self.themes[theme] or {}
-    self.themes[theme] = self.pages
+    self.art_theme = wd_themes.get_pack("promin")
+    local key = theme .. "|" .. self.art_theme
+    self.pages = self.themes[key] or {}
+    self.themes[key] = self.pages
     self.ctx = { wnd = self, init = self.init, theme = theme }
 end
 
 function UIPromin:apply_theme()
     local theme = d_promin_config.get_theme()
-    if theme == self.theme then
+    if theme == self.theme and self.art_theme == wd_themes.get_pack("promin") then
         return
     end
     for _, handle in pairs(self.pages) do

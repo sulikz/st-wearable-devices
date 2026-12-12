@@ -21,24 +21,24 @@
     </file>
 
     <file name="wd\ui\wd_customize_slot_open">
-        <texture id="wd_customize_slot_open" x="0" y="0" width="104" height="104" />
+        <texture id="wd_customize_slot_open" x="0" y="0" width="128" height="128" />
     </file>
 
     <file name="wd\ui\wd_customize_slot_restricted">
-        <texture id="wd_customize_slot_restricted" x="0" y="0" width="105" height="104" />
+        <texture id="wd_customize_slot_restricted" x="0" y="0" width="128" height="128" />
     </file>
 
     <file name="wd\ui\wd_customize_settings">
-        <texture id="wd_customize_settings_e" x="0" y="0" width="87" height="87" />
-        <texture id="wd_customize_settings_h" x="0" y="0" width="87" height="87" />
-        <texture id="wd_customize_settings_t" x="0" y="0" width="87" height="87" />
-        <texture id="wd_customize_settings_d" x="0" y="0" width="87" height="87" />
+        <texture id="wd_customize_settings_e" x="0" y="0" width="128" height="128" />
+        <texture id="wd_customize_settings_h" x="0" y="0" width="128" height="128" />
+        <texture id="wd_customize_settings_t" x="0" y="0" width="128" height="128" />
+        <texture id="wd_customize_settings_d" x="0" y="0" width="128" height="128" />
     </file>
 
     <file name="wd\ui\wd_customize_close">
-        <texture id="wd_customize_close_e" x="0" y="0" width="87" height="87" />
-        <texture id="wd_customize_close_h" x="0" y="0" width="87" height="87" />
-        <texture id="wd_customize_close_t" x="0" y="0" width="87" height="87" />
-        <texture id="wd_customize_close_d" x="0" y="0" width="87" height="87" />
+        <texture id="wd_customize_close_e" x="0" y="0" width="128" height="128" />
+        <texture id="wd_customize_close_h" x="0" y="0" width="128" height="128" />
+        <texture id="wd_customize_close_t" x="0" y="0" width="128" height="128" />
+        <texture id="wd_customize_close_d" x="0" y="0" width="128" height="128" />
     </file>
 </w>

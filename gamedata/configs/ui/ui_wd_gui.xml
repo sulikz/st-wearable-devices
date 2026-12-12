@@ -86,6 +86,15 @@
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r1_gt>
+	<btn_r1_rv x="408" y="104" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r1_rv>
+	<btn_r1_ex x="438" y="104" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r1_ex>
+	<btn_r1_dl x="468" y="104" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r1_dl>
 	<val_r1 x="408" y="108" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r1>
@@ -93,157 +102,454 @@
 		<text align="l" font="letterica16"></text>
 	</cyc_r1>
 
-	<cap_r2 x="144" y="150" width="84" height="22">
+	<cap_r2 x="144" y="138" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r2>
-	<btn_r2_lt x="230" y="146" width="26" height="26" stretch="1">
+	<btn_r2_lt x="230" y="134" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r2_lt>
-	<track_r2 x="260" y="150" width="112" height="18" stretch="1"/>
-	<btn_r2_gt x="376" y="146" width="26" height="26" stretch="1">
+	<track_r2 x="260" y="138" width="112" height="18" stretch="1"/>
+	<btn_r2_gt x="376" y="134" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r2_gt>
-	<val_r2 x="408" y="150" width="58" height="22">
+	<btn_r2_rv x="408" y="134" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r2_rv>
+	<btn_r2_ex x="438" y="134" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r2_ex>
+	<btn_r2_dl x="468" y="134" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r2_dl>
+	<val_r2 x="408" y="138" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r2>
-	<cyc_r2 x="260" y="150" width="112" height="22">
+	<cyc_r2 x="260" y="138" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r2>
 
-	<cap_r3 x="144" y="192" width="84" height="22">
+	<cap_r3 x="144" y="168" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r3>
-	<btn_r3_lt x="230" y="188" width="26" height="26" stretch="1">
+	<btn_r3_lt x="230" y="164" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r3_lt>
-	<track_r3 x="260" y="192" width="112" height="18" stretch="1"/>
-	<btn_r3_gt x="376" y="188" width="26" height="26" stretch="1">
+	<track_r3 x="260" y="168" width="112" height="18" stretch="1"/>
+	<btn_r3_gt x="376" y="164" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r3_gt>
-	<val_r3 x="408" y="192" width="58" height="22">
+	<btn_r3_rv x="408" y="164" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r3_rv>
+	<btn_r3_ex x="438" y="164" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r3_ex>
+	<btn_r3_dl x="468" y="164" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r3_dl>
+	<val_r3 x="408" y="168" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r3>
-	<cyc_r3 x="260" y="192" width="112" height="22">
+	<cyc_r3 x="260" y="168" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r3>
 
-	<cap_r4 x="144" y="234" width="84" height="22">
+	<cap_r4 x="144" y="198" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r4>
-	<btn_r4_lt x="230" y="230" width="26" height="26" stretch="1">
+	<btn_r4_lt x="230" y="194" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r4_lt>
-	<track_r4 x="260" y="234" width="112" height="18" stretch="1"/>
-	<btn_r4_gt x="376" y="230" width="26" height="26" stretch="1">
+	<track_r4 x="260" y="198" width="112" height="18" stretch="1"/>
+	<btn_r4_gt x="376" y="194" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r4_gt>
-	<val_r4 x="408" y="234" width="58" height="22">
+	<btn_r4_rv x="408" y="194" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r4_rv>
+	<btn_r4_ex x="438" y="194" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r4_ex>
+	<btn_r4_dl x="468" y="194" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r4_dl>
+	<val_r4 x="408" y="198" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r4>
-	<cyc_r4 x="260" y="234" width="112" height="22">
+	<cyc_r4 x="260" y="198" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r4>
 
-	<cap_r5 x="144" y="276" width="84" height="22">
+	<cap_r5 x="144" y="228" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r5>
-	<btn_r5_lt x="230" y="272" width="26" height="26" stretch="1">
+	<btn_r5_lt x="230" y="224" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r5_lt>
-	<track_r5 x="260" y="276" width="112" height="18" stretch="1"/>
-	<btn_r5_gt x="376" y="272" width="26" height="26" stretch="1">
+	<track_r5 x="260" y="228" width="112" height="18" stretch="1"/>
+	<btn_r5_gt x="376" y="224" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r5_gt>
-	<val_r5 x="408" y="276" width="58" height="22">
+	<btn_r5_rv x="408" y="224" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r5_rv>
+	<btn_r5_ex x="438" y="224" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r5_ex>
+	<btn_r5_dl x="468" y="224" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r5_dl>
+	<val_r5 x="408" y="228" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r5>
-	<cyc_r5 x="260" y="276" width="112" height="22">
+	<cyc_r5 x="260" y="228" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r5>
 
-	<cap_r6 x="144" y="318" width="84" height="22">
+	<cap_r6 x="144" y="258" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r6>
-	<btn_r6_lt x="230" y="314" width="26" height="26" stretch="1">
+	<btn_r6_lt x="230" y="254" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r6_lt>
-	<track_r6 x="260" y="318" width="112" height="18" stretch="1"/>
-	<btn_r6_gt x="376" y="314" width="26" height="26" stretch="1">
+	<track_r6 x="260" y="258" width="112" height="18" stretch="1"/>
+	<btn_r6_gt x="376" y="254" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r6_gt>
-	<val_r6 x="408" y="318" width="58" height="22">
+	<btn_r6_rv x="408" y="254" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r6_rv>
+	<btn_r6_ex x="438" y="254" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r6_ex>
+	<btn_r6_dl x="468" y="254" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r6_dl>
+	<val_r6 x="408" y="258" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r6>
-	<cyc_r6 x="260" y="318" width="112" height="22">
+	<cyc_r6 x="260" y="258" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r6>
 
-	<cap_r7 x="144" y="360" width="84" height="22">
+	<cap_r7 x="144" y="288" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r7>
-	<btn_r7_lt x="230" y="356" width="26" height="26" stretch="1">
+	<btn_r7_lt x="230" y="284" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r7_lt>
-	<track_r7 x="260" y="360" width="112" height="18" stretch="1"/>
-	<btn_r7_gt x="376" y="356" width="26" height="26" stretch="1">
+	<track_r7 x="260" y="288" width="112" height="18" stretch="1"/>
+	<btn_r7_gt x="376" y="284" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r7_gt>
-	<val_r7 x="408" y="360" width="58" height="22">
+	<btn_r7_rv x="408" y="284" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r7_rv>
+	<btn_r7_ex x="438" y="284" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r7_ex>
+	<btn_r7_dl x="468" y="284" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r7_dl>
+	<val_r7 x="408" y="288" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r7>
-	<cyc_r7 x="260" y="360" width="112" height="22">
+	<cyc_r7 x="260" y="288" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r7>
 
-	<cap_r8 x="144" y="402" width="84" height="22">
+	<cap_r8 x="144" y="318" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r8>
-	<btn_r8_lt x="230" y="398" width="26" height="26" stretch="1">
+	<btn_r8_lt x="230" y="314" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r8_lt>
-	<track_r8 x="260" y="402" width="112" height="18" stretch="1"/>
-	<btn_r8_gt x="376" y="398" width="26" height="26" stretch="1">
+	<track_r8 x="260" y="318" width="112" height="18" stretch="1"/>
+	<btn_r8_gt x="376" y="314" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r8_gt>
-	<val_r8 x="408" y="402" width="58" height="22">
+	<btn_r8_rv x="408" y="314" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r8_rv>
+	<btn_r8_ex x="438" y="314" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r8_ex>
+	<btn_r8_dl x="468" y="314" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r8_dl>
+	<val_r8 x="408" y="318" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r8>
-	<cyc_r8 x="260" y="402" width="112" height="22">
+	<cyc_r8 x="260" y="318" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r8>
 
-	<cap_r9 x="144" y="444" width="84" height="22">
+	<cap_r9 x="144" y="348" width="84" height="22">
 		<text align="l" font="letterica16"></text>
 	</cap_r9>
-	<btn_r9_lt x="230" y="440" width="26" height="26" stretch="1">
+	<btn_r9_lt x="230" y="344" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r9_lt>
-	<track_r9 x="260" y="444" width="112" height="18" stretch="1"/>
-	<btn_r9_gt x="376" y="440" width="26" height="26" stretch="1">
+	<track_r9 x="260" y="348" width="112" height="18" stretch="1"/>
+	<btn_r9_gt x="376" y="344" width="26" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
 		<texture>ui_button_ordinary</texture>
 	</btn_r9_gt>
-	<val_r9 x="408" y="444" width="58" height="22">
+	<btn_r9_rv x="408" y="344" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r9_rv>
+	<btn_r9_ex x="438" y="344" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r9_ex>
+	<btn_r9_dl x="468" y="344" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r9_dl>
+	<val_r9 x="408" y="348" width="58" height="22">
 		<text align="l" font="letterica16"></text>
 	</val_r9>
-	<cyc_r9 x="260" y="444" width="112" height="22">
+	<cyc_r9 x="260" y="348" width="112" height="22">
 		<text align="l" font="letterica16"></text>
 	</cyc_r9>
+
+	<cap_r10 x="144" y="378" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r10>
+	<btn_r10_lt x="230" y="374" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r10_lt>
+	<track_r10 x="260" y="378" width="112" height="18" stretch="1"/>
+	<btn_r10_gt x="376" y="374" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r10_gt>
+	<btn_r10_rv x="408" y="374" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r10_rv>
+	<btn_r10_ex x="438" y="374" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r10_ex>
+	<btn_r10_dl x="468" y="374" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r10_dl>
+	<val_r10 x="408" y="378" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r10>
+	<cyc_r10 x="260" y="378" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r10>
+
+	<cap_r11 x="144" y="408" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r11>
+	<btn_r11_lt x="230" y="404" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r11_lt>
+	<track_r11 x="260" y="408" width="112" height="18" stretch="1"/>
+	<btn_r11_gt x="376" y="404" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r11_gt>
+	<btn_r11_rv x="408" y="404" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r11_rv>
+	<btn_r11_ex x="438" y="404" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r11_ex>
+	<btn_r11_dl x="468" y="404" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r11_dl>
+	<val_r11 x="408" y="408" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r11>
+	<cyc_r11 x="260" y="408" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r11>
+
+	<cap_r12 x="144" y="438" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r12>
+	<btn_r12_lt x="230" y="434" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r12_lt>
+	<track_r12 x="260" y="438" width="112" height="18" stretch="1"/>
+	<btn_r12_gt x="376" y="434" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r12_gt>
+	<btn_r12_rv x="408" y="434" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r12_rv>
+	<btn_r12_ex x="438" y="434" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r12_ex>
+	<btn_r12_dl x="468" y="434" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r12_dl>
+	<val_r12 x="408" y="438" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r12>
+	<cyc_r12 x="260" y="438" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r12>
+
+	<cap_r13 x="144" y="468" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r13>
+	<btn_r13_lt x="230" y="464" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r13_lt>
+	<track_r13 x="260" y="468" width="112" height="18" stretch="1"/>
+	<btn_r13_gt x="376" y="464" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r13_gt>
+	<btn_r13_rv x="408" y="464" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r13_rv>
+	<btn_r13_ex x="438" y="464" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r13_ex>
+	<btn_r13_dl x="468" y="464" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r13_dl>
+	<val_r13 x="408" y="468" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r13>
+	<cyc_r13 x="260" y="468" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r13>
+
+	<cap_r14 x="144" y="498" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r14>
+	<btn_r14_lt x="230" y="494" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r14_lt>
+	<track_r14 x="260" y="498" width="112" height="18" stretch="1"/>
+	<btn_r14_gt x="376" y="494" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r14_gt>
+	<btn_r14_rv x="408" y="494" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r14_rv>
+	<btn_r14_ex x="438" y="494" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r14_ex>
+	<btn_r14_dl x="468" y="494" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r14_dl>
+	<val_r14 x="408" y="498" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r14>
+	<cyc_r14 x="260" y="498" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r14>
+
+	<cap_r15 x="144" y="528" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r15>
+	<btn_r15_lt x="230" y="524" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r15_lt>
+	<track_r15 x="260" y="528" width="112" height="18" stretch="1"/>
+	<btn_r15_gt x="376" y="524" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r15_gt>
+	<btn_r15_rv x="408" y="524" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r15_rv>
+	<btn_r15_ex x="438" y="524" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r15_ex>
+	<btn_r15_dl x="468" y="524" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r15_dl>
+	<val_r15 x="408" y="528" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r15>
+	<cyc_r15 x="260" y="528" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r15>
+
+	<cap_r16 x="144" y="558" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r16>
+	<btn_r16_lt x="230" y="554" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r16_lt>
+	<track_r16 x="260" y="558" width="112" height="18" stretch="1"/>
+	<btn_r16_gt x="376" y="554" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r16_gt>
+	<btn_r16_rv x="408" y="554" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r16_rv>
+	<btn_r16_ex x="438" y="554" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r16_ex>
+	<btn_r16_dl x="468" y="554" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r16_dl>
+	<val_r16 x="408" y="558" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r16>
+	<cyc_r16 x="260" y="558" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r16>
+
+	<cap_r17 x="144" y="588" width="84" height="22">
+		<text align="l" font="letterica16"></text>
+	</cap_r17>
+	<btn_r17_lt x="230" y="584" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r17_lt>
+	<track_r17 x="260" y="588" width="112" height="18" stretch="1"/>
+	<btn_r17_gt x="376" y="584" width="26" height="26" stretch="1">
+		<text align="c" font="letterica16"></text>
+		<texture>ui_button_ordinary</texture>
+	</btn_r17_gt>
+	<btn_r17_rv x="408" y="584" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r17_rv>
+	<btn_r17_ex x="438" y="584" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r17_ex>
+	<btn_r17_dl x="468" y="584" width="26" height="26" stretch="1">
+		<texture>ui_button_ordinary</texture>
+	</btn_r17_dl>
+	<val_r17 x="408" y="588" width="58" height="22">
+		<text align="l" font="letterica16"></text>
+	</val_r17>
+	<cyc_r17 x="260" y="588" width="112" height="22">
+		<text align="l" font="letterica16"></text>
+	</cyc_r17>
+
 
 	<chk_global1 x="144" y="104" width="26" height="24" stretch="1">
 		<texture>ui_inGame2_checkbox</texture>
@@ -334,6 +640,18 @@
 		<texture>ui_button_ordinary</texture>
 	</btn_pose3>
 
+	<ico_revert x="3" y="3" width="20" height="20" stretch="1">
+		<texture>wd\ui\gui_revert</texture>
+	</ico_revert>
+	<ico_export x="3" y="3" width="20" height="20" stretch="1">
+		<texture>wd\ui\gui_export</texture>
+	</ico_export>
+	<ico_delete x="3" y="3" width="20" height="20" stretch="1">
+		<texture>wd\ui\gui_delete</texture>
+	</ico_delete>
+	<status x="144" y="0" width="416" height="40" complex_mode="1">
+		<text align="l" font="letterica16" complex_mode="1"></text>
+	</status>
 	<btn_save x="476" y="256" width="84" height="26" stretch="1">
 		<text align="c" font="letterica16">Save</text>
 		<texture>ui_button_ordinary</texture>

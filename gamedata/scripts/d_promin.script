@@ -791,34 +791,7 @@ function resync_attachment()
     end
 end
 
-local COLOR_STEP = 5
-local COLOR_CHANNELS = { "Red", "Green", "Blue" }
-local color_group_index = 1
-
-local function get_color_group_index()
-    return color_group_index
-end
-
-local function set_color_group_index(index)
-    color_group_index = index
-end
-
-local color_rows = nil
-
-local function get_color_rows(group_index)
-    if not color_rows then
-        color_rows = {}
-        for index, group in ipairs(d_promin_config.COLOR_GROUPS) do
-            local rows = {}
-            for channel = 1, #COLOR_CHANNELS do
-                rows[channel] = { group.key, channel, COLOR_STEP, COLOR_CHANNELS[channel] }
-            end
-            color_rows[index] = rows
-        end
-    end
-    return color_rows[group_index]
-end
-
+local GRAYSCALE_LABEL = "Grayscale Map/Portraits"
 local function register_gui()
     local function repaint()
         wd_inspect.repaint_active(SECTION, function()
@@ -832,21 +805,9 @@ local function register_gui()
     theme.on_change = function()
         get_ui().apply_theme()
     end
-    local function get_int_text(value)
-        return string.format("%d", math.floor(value + 0.5))
-    end
-    local function bind_repaint(slider)
-        slider.no_apply = true
-        slider.on_change = repaint
-        return slider
-    end
-    local function new_repaint_slider(min, max)
-        local slider = bind_repaint(wd_gui.new_slider(min or 0, max or 255))
-        slider.text = get_int_text
-        return slider
-    end
-    local color = new_repaint_slider()
-    local brightness = bind_repaint(wd_gui.new_percent_slider())
+    local brightness = wd_gui.new_percent_slider()
+    brightness.no_apply = true
+    brightness.on_change = repaint
     local hand = wd_gui.new_slider(-d_promin_config.HAND_RANGE, d_promin_config.HAND_RANGE)
     local device_spec = {
         is_worn = is_worn,
@@ -881,9 +842,6 @@ local function register_gui()
             map_scale = wd_gui.new_slider(0.1, 3),
         },
     }
-    for _, group in ipairs(d_promin_config.COLOR_GROUPS) do
-        device_spec.fields[group.key] = color
-    end
     device_spec.id = SECTION
     device_spec.label = "Promin"
     wd_gui.register_device(device_spec)
@@ -926,20 +884,30 @@ local function register_gui()
         },
     }
     wd_gui.register_device(hand_spec)
+    wd_screen_colors.add_screen({
+        id = "promin",
+        config = d_promin_config,
+        is_worn = is_worn,
+        sync = d_promin_config.sync_screen_colors,
+        repaint = repaint,
+        rebuild = d_promin_ui.apply_theme,
+    })
+    device_spec.fields.grayscale = wd_gui.new_check(d_promin_config.is_grayscale, function(on)
+        d_promin_config.set_grayscale(on)
+        repaint()
+    end)
+    local skin_rows = {
+        { "theme", nil, 1, "Layout" },
+        { "brightness", nil, 5, "Brightness" },
+        { "grayscale", nil, 1, GRAYSCALE_LABEL },
+    }
+    wd_screen_colors.add_gui_rows(device_spec.fields, skin_rows, "promin")
     wd_gui.register_tab({
         device = SECTION,
         id = "promin_skin",
+        autosave = true,
         label = "Promin",
-        rows = {
-            { "theme", nil, 1, "Theme" },
-            { "brightness", nil, 5, "Brightness" },
-        },
-        picker = {
-            options = d_promin_config.COLOR_GROUPS,
-            get = get_color_group_index,
-            set = set_color_group_index,
-            rows = get_color_rows,
-        },
+        rows = skin_rows,
     })
     local function get_hand_rows(pos_field, rot_field)
         return {

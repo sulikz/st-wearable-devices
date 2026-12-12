@@ -1,9 +1,9 @@
-local DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial_limbs"
 local TEXT_FONT = "face_text"
-local IDLE_ICON = { 97, 97, 97 }
 
 local LIMBS = wd_vitals.LIMB_PARTS
+local WHITE = { 255, 255, 255 }
 
+FIGURE_TEXTURE = "wd\\ui\\faces\\figure"
 AIR_WARN_SECONDS = 180
 AIR_CRIT_SECONDS = 60
 BLEED_WARN_SHARE = 0.5
@@ -71,9 +71,7 @@ function UIFaceLimbs:__init(ctx)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs_mono_limbs.xml")
     xml:InitWindow("face_arcs_mono_limbs", 0, self)
-    self.dial = xml:InitStatic("face_arcs_mono_limbs:face", self)
-    binder.set(self.dial, "face_dial_limbs", DIAL_TEXTURE)
-    self.arcs = wd_face_arcs.new(self, ctx)
+    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_limbs:face")
     local windows = {}
     local function new_window(node, texture_id, layer_binder, texture_file)
         local window = xml:InitStatic("face_arcs_mono_limbs:" .. node, self)
@@ -81,19 +79,41 @@ function UIFaceLimbs:__init(ctx)
         windows[#windows + 1] = window
         return window
     end
+    local has_figure = wd_silhouette.has_figure(FIGURE_TEXTURE)
     local tracks = {}
-    for _, spec in ipairs(LIMBS) do
+    for _, spec in ipairs(has_figure and {} or LIMBS) do
         for _, part in ipairs(spec.parts) do
             tracks[#tracks + 1] = new_window("part_" .. part, "face_arcs_mono_limbs_fill_" .. part, binder)
         end
     end
+    tracks[#tracks + 1] = new_window("bleed", "face_arcs_mono_limbs_bleed", binder)
+    tracks[#tracks + 1] = new_window("gauge", "face_arcs_mono_limbs_gauge", binder)
     self.track_color = wd_screen.new_color_group(tracks)
+    local new_part_window
+    if has_figure then
+        self.figure = xml:InitStatic("face_arcs_mono_limbs:figure", self)
+        binder.set(self.figure, FIGURE_TEXTURE)
+        wd_silhouette.set_figure_rect(self.figure, FIGURE_TEXTURE, 0, 1)
+        windows[#windows + 1] = self.figure
+        self.figure_color = wd_screen.new_color_group({ self.figure })
+        local mask_binder = wd_screen.new_binder(ctx.body_mask_shader)
+        function new_part_window()
+            local window = xml:InitStatic("face_arcs_mono_limbs:figure", self)
+            mask_binder.set(window, FIGURE_TEXTURE)
+            windows[#windows + 1] = window
+            return window
+        end
+    else
+        function new_part_window(part)
+            return new_window("part_" .. part, "face_arcs_mono_limbs_fill_" .. part, body_binder)
+        end
+    end
     self.parts = {}
-    for _, layer in ipairs(wd_silhouette.LAYERS) do
+    for _, layer in ipairs(has_figure and wd_silhouette.FIGURE_LAYERS or wd_silhouette.LAYERS) do
         for _, spec in ipairs(LIMBS) do
-            for _, part in ipairs(spec.parts) do
+            for _, part in ipairs(has_figure and { spec.limb } or spec.parts) do
                 local windows_by_layer = self.parts[part] or {}
-                windows_by_layer[layer] = new_window("part_" .. part, "face_arcs_mono_limbs_fill_" .. part, body_binder)
+                windows_by_layer[layer] = new_part_window(part)
                 self.parts[part] = windows_by_layer
             end
         end
@@ -108,13 +128,12 @@ function UIFaceLimbs:__init(ctx)
     if has_air then
         self.icon = new_window(icon_node, "face_arcs_mono_limbs_helmet", binder)
     else
-        self.icon = new_window(icon_node, "wd_large_icon_weight", binder, wd_face_arcs.PROMIN_ICONS_TEXTURE)
+        self.icon = new_window(icon_node, "wd_face_icon_weight", binder, wd_face_arcs.ICONS_TEXTURE)
     end
     self.icon_color = wd_screen.new_color_group({ self.icon })
     local ecg = new_window("ecg", "face_vital_hp", wd_screen.new_binder(ctx.ecg_shader))
-    self.tinted = { self.dial }
+    self.tinted = {}
     ctx.fit(windows)
-    ctx.fit({ self.dial })
     self.ecg_color = wd_screen.new_color_group({ ecg })
     self.bpm = ctx.new_text_line({
         parent = self,
@@ -130,7 +149,13 @@ function UIFaceLimbs:__init(ctx)
     end
     self.limbs = {}
     for index, spec in ipairs(LIMBS) do
-        self.limbs[index] = wd_silhouette.new_limb(spec, get_part_window, sprites)
+        if has_figure then
+            self.limbs[index] = wd_silhouette.new_figure_limb(spec.limb, function(layer)
+                return self.parts[spec.limb][layer]
+            end, wd_silhouette.get_cell(self.figure), FIGURE_TEXTURE)
+        else
+            self.limbs[index] = wd_silhouette.new_limb(spec, get_part_window, sprites)
+        end
     end
     self.gauge = new_gauge(gauge, sprites)
     self.bleed = new_gauge(bleed, sprites)
@@ -140,7 +165,7 @@ function UIFaceLimbs:update_gauge(conditions)
     local ctx = self.ctx
     local ratio, state = self.read_gauge(conditions)
     set_gauge(self.gauge, ctx.get_body(state), ratio or 0)
-    self.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", IDLE_ICON))
+    self.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", wd_face_tones.PALETTE.secondary))
 end
 
 function UIFaceLimbs:update_bleed()
@@ -148,20 +173,30 @@ function UIFaceLimbs:update_bleed()
     local share = wd_heart.get_bleed_share()
     local state = share and get_bleed_state(share) or "ok"
     set_gauge(self.bleed, ctx.get_body(state), share or 0)
-    self.drop_color.set(share and ctx.get_tint(state) or ctx.get_tint("ok", IDLE_ICON))
+    self.drop_color.set(share and ctx.get_tint(state) or ctx.get_tint("ok", wd_face_tones.PALETTE.secondary))
 end
 
 function UIFaceLimbs:update_values()
     local ctx = self.ctx
     local limbs = wd_vitals.get_limbs()
-    self.track_color.set(ctx.get_tint("ok", wd_face_tones.LINE))
+    self.track_color.set(ctx.get_tint("ok", wd_face_tones.PALETTE.inactive))
     for _, limb in ipairs(self.limbs) do
         local state = limbs[limb.limb]
         local perm = state.perm
         local tone = wd_face_tones.get_state(perm)
-        limb.perm.set(ctx.get_body(tone))
-        limb.temp.set(ctx.get_body(tone, true))
-        wd_silhouette.set_limb(limb, perm, state.total)
+        limb.perm.set(ctx.get_body(tone, false, wd_silhouette.get_fill_alpha(limb, false)))
+        limb.temp.set(ctx.get_body(tone, true, wd_silhouette.get_fill_alpha(limb, true)))
+        if limb.track then
+            local rgb = wd_face_tones.PALETTE.inactive
+            local level = wd_screen.get_brightness_level(ctx.get_brightness())
+            limb.track.set(
+                wd_screen.get_dimmed_color(level, rgb[1], rgb[2], rgb[3], wd_silhouette.get_fill_alpha(limb, false))
+            )
+        end
+        wd_silhouette.show_limb(limb, tone, perm, state.total)
+    end
+    if self.figure then
+        self.figure_color.set(ctx.get_tint("ok", WHITE))
     end
     self.arcs.update()
     local conditions = wd_vitals.get_conditions()
@@ -174,7 +209,7 @@ function UIFaceLimbs:update_heart()
     local ctx = self.ctx
     local tone = wd_heart.get_tone()
     local rate = wd_heart.get_shown_rate()
-    self.ecg_color.set(ctx.get_fill(wd_heart.get_offset(), tone, rate))
+    self.ecg_color.set(ctx.get_ecg(wd_heart.get_offset(), tone, rate))
     self.bpm.set_tint(ctx.get_tint(tone))
     if rate ~= self.bpm_rate then
         self.bpm_rate = rate

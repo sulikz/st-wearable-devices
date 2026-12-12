@@ -270,6 +270,7 @@ function apply_decision(win, decision, obj)
 end
 
 local GUI = nil
+local BACK_TEXTURE = "wd_customize_main"
 
 class("UIWdCustomize")(CUIScriptWnd)
 
@@ -292,6 +293,8 @@ function UIWdCustomize:InitControls()
     xml:ParseFile("ui_wd_customize.xml")
     self.xml = xml
     self.back = xml:InitStatic("back", self)
+    self.back:InitTextureEx(BACK_TEXTURE, "hud\\default")
+    wd_screen.rescale_texture_rect(self.back, wd_themes.get_descr_file(BACK_TEXTURE))
     xml:InitStatic("bracer_open", self)
     for index = 1, #SLOT_BY_INDEX do
         xml:InitStatic("device_open_" .. index, self)

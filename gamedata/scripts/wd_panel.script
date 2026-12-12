@@ -64,7 +64,12 @@ function new(cfg)
     end
 
     local function new_slot(widget, role, texture_id)
-        local slot = { widget = widget, shown = false, role = role, tex_id = texture_id }
+        local slot = {
+            widget = widget,
+            shown = false,
+            role = role,
+            tex_id = texture_id,
+        }
         set_tint(slot, tints[role])
         slots[#slots + 1] = slot
         return slot

@@ -1,13 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <w>
-  <file name="wd\ui\faces\arcs_mono\dial_clock">
-    <texture id="face_dial_clock" x="0" y="0" width="512" height="512" />
-  </file>
-  <file name="wd\ui\faces\arcs_mono\dial_nav">
-    <texture id="face_dial_nav" x="0" y="0" width="512" height="512" />
-  </file>
-  <file name="wd\ui\faces\arcs_mono\dial_limbs">
-    <texture id="face_dial_limbs" x="0" y="0" width="512" height="512" />
+  <file name="wd\ui\faces\arcs_mono\dial">
+    <texture id="face_arcs_mono_dial" x="0" y="0" width="512" height="512" />
   </file>
   <file name="wd\ui\faces\arcs_mono\compass">
     <texture id="face_arcs_mono_nav_compass" x="0" y="0" width="512" height="512" />
@@ -45,5 +39,17 @@
     <texture id="face_arcs_mono_nav_arrow" x="608" y="10" width="64" height="64" />
     <texture id="face_arcs_mono_nav_pill" x="692" y="10" width="193" height="65" />
     <texture id="face_arcs_mono_clock_day_chip" x="905" y="10" width="69" height="54" />
+  </file>
+  <file name="wd\ui\faces\arcs_mono\disc">
+    <texture id="face_arcs_mono_disc" x="0" y="0" width="512" height="512" />
+  </file>
+  <file name="wd\ui\faces\arcs_mono\background">
+    <texture id="face_arcs_mono_background" x="0" y="0" width="512" height="512" />
+  </file>
+  <file name="wd\ui\faces\arcs_mono\compass_letters">
+    <texture id="face_arcs_mono_nav_compass_letters" x="0" y="0" width="512" height="512" />
+  </file>
+  <file name="wd\ui\faces\arcs_mono\compass_north">
+    <texture id="face_arcs_mono_nav_compass_north" x="0" y="0" width="512" height="512" />
   </file>
 </w>

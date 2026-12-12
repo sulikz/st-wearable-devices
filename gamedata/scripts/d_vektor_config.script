@@ -15,6 +15,7 @@ SCREEN = {
     shader = "wd\\crt_vektor",
     arc_shader = "wd\\crt_vektor_arc",
     body_shader = "wd\\crt_vektor_body",
+    body_mask_shader = "wd\\crt_vektor_body_mask",
     ecg_shader = "wd\\crt_vektor_ecg",
 }
 
@@ -61,6 +62,8 @@ local FAMILY_FIELDS = {
     { "time_source", false },
     { "time_format", false },
     { "face_id", false },
+    { "pack", false },
+    { "color_scheme", false },
     { "bare_scale", false },
 }
 
@@ -70,6 +73,8 @@ local USER_FIELDS = {
     "time_source",
     "time_format",
     "face_id",
+    "pack",
+    "color_scheme",
     "bare_scale",
 }
 
@@ -85,6 +90,8 @@ DEFAULTS = {
     time_source = "game",
     time_format = "24h",
     face_id = 2,
+    pack = "",
+    color_scheme = wd_screen_colors.DEFAULT_SCHEME,
     bare_scale = 1.5600000314713,
 }
 
@@ -100,13 +107,18 @@ local cfg = wd_config.new({
     user_fields = USER_FIELDS,
     defaults = DEFAULTS,
     limits = LIMITS,
+    on_load = function()
+        wd_screen_colors.load_screen("vektor")
+    end,
 })
 
 transforms = cfg.transforms
 saved = cfg.saved
-reset_transforms = cfg.reset_transforms
 load_transforms = cfg.load_transforms
-save_global = cfg.save_global
+reset_transforms = cfg.reset_transforms
+function save_global(names)
+    return cfg.save_global(names) and wd_screen_colors.save_tweaks()
+end
 get_active_tier = cfg.get_active_tier
 get_tier_of = cfg.get_tier_of
 set_active_tier = cfg.set_active_tier
@@ -114,6 +126,10 @@ reset_active_tier = cfg.reset_active_tier
 get_model = cfg.get_model
 has_sensor = cfg.has_sensor
 resolve = cfg.resolve
+
+function sync_screen_colors()
+    wd_face_tones.set_palette(wd_screen_colors.get_palette(transforms.color_scheme))
+end
 
 function get_status_bar_index()
     return wd_appearance.get_index(transforms, STATUS_BARS, "status_bar")

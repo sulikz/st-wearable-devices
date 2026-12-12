@@ -152,6 +152,10 @@ function new(spec)
 
     local tinter = wd_face_tones.new_tinter(get_brightness)
 
+    local function get_role_rgb(role)
+        return wd_face_tones.PALETTE[role]
+    end
+
     local function fit_text(fit, cfg)
         local row = cfg.row
         cfg.x, cfg.y = fit.get_point(row[1], row[2])
@@ -167,10 +171,12 @@ function new(spec)
             shader = config.SCREEN.shader,
             arc_shader = config.SCREEN.arc_shader,
             body_shader = config.SCREEN.body_shader,
+            body_mask_shader = config.SCREEN.body_mask_shader,
             ecg_shader = config.SCREEN.ecg_shader,
             get_brightness = get_brightness,
             get_tint = tinter.get_tint,
             get_fill = tinter.get_fill,
+            get_ecg = tinter.get_ecg,
             get_body = tinter.get_body,
             get_target_distance = function()
                 return target_distance
@@ -228,6 +234,8 @@ function new(spec)
                 node = layer.node,
                 texture = layer.texture,
                 texture_file = layer.texture_file,
+                parts = layer.parts,
+                get_role_rgb = get_role_rgb,
                 get_brightness = get_brightness,
             })
             layers[#layers + 1] = {
@@ -505,6 +513,15 @@ function new(spec)
         for _, entry in ipairs(layers) do
             entry.hud.apply_brightness()
         end
+    end
+
+    function host.rebuild()
+        wd_attach.set_ui(anchor.body, "")
+        for _, entry in ipairs(layers) do
+            wd_attach.detach(entry.name)
+        end
+        host.close()
+        host.apply_face()
     end
 
     function host.close()

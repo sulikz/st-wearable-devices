@@ -29,6 +29,7 @@ function on_game_start()
     wd_screen_fx.register()
     wd_screen_r1.register()
     wd_arc_field.register()
+    wd_screen_colors.register()
     local devices = {
         d_bracer,
         d_glowstick,
