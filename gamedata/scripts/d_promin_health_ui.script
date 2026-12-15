@@ -12,9 +12,10 @@ local place_widget = wd_screen.place_widget
 local place_soft_fill = wd_panel.place_soft_fill
 local SOFT_FILLS = wd_panel.SOFT_FILLS
 
-BORDER = "wd_promin_border_bio"
-BOX_ROLES = { cell = "fill", track = "inactive" }
+BORDER_STATIC_TEXTURE = "wd_promin_border_bio"
+local BOX_KIND_ROLES = { cell = "fill", track = "disabled" }
 TITLE_TEXTURE = "wd_promin_title_bio"
+local BACKGROUND_TEXTURE = "wd_promin_background_bio"
 SLOW_REFRESH_MS = 250
 GEIGER_SLIDE_MS = 300
 
@@ -71,19 +72,19 @@ EFFECTS = {
 }
 
 STATUS = {
-    health = { icon = "heart", icon_role = "text", format = PERCENT_TEXT },
-    psy = { icon = "psy", icon_role = "text", format = PERCENT_TEXT },
-    radiation = { icon = "rad", icon_role = "text", format = MSV_TEXT },
-    stamina = { icon = "stamina", icon_role = "text", format = PERCENT_TEXT },
+    health = { icon = "heart", icon_role = "primary", format = PERCENT_TEXT },
+    psy = { icon = "psy", icon_role = "primary", format = PERCENT_TEXT },
+    radiation = { icon = "rad", icon_role = "primary", format = MSV_TEXT },
+    stamina = { icon = "stamina", icon_role = "primary", format = PERCENT_TEXT },
     bleeding = { icon = "bleed", name = "BLEEDING" },
     food = { icon = "food", format = PERCENT_TEXT },
     water = { icon = "water", format = PERCENT_TEXT },
     sleep = { icon = "sleep", format = PERCENT_TEXT },
-    weight = { icon = "weight", icon_role = "text", name = "WEIGHT" },
+    weight = { icon = "weight", icon_role = "primary", name = "WEIGHT" },
 }
 
 MOBILITY = {
-    ok = { text = "MOBILITY \183 OK", role = "dim" },
+    ok = { text = "MOBILITY \183 OK", role = "disabled" },
     cant_walk_stamina = { text = "CAN'T WALK \183 STAMINA", role = "crit" },
     cant_walk_weight = { text = "CAN'T WALK \183 WEIGHT", role = "crit" },
     cant_walk_legs = { text = "CAN'T WALK \183 LEGS", role = "crit" },
@@ -92,17 +93,17 @@ MOBILITY = {
     cant_sprint = { text = "CAN'T SPRINT", role = "warn" },
 }
 
-BLEEDING_TIERS = { { text = "I", role = "text" }, { text = "II", role = "warn" }, { text = "III", role = "crit" } }
+BLEEDING_TIERS = { { text = "I", role = "primary" }, { text = "II", role = "warn" }, { text = "III", role = "crit" } }
 
 GEIGER_STATES = {
-    clear = { reading = { text = "CLEAR", role = "text" }, shield = { text = "PROTECTION", role = "text" } },
-    held = { reading = { text = "ELEVATED", role = "warn" }, shield = { text = "PROTECTED", role = "text" } },
+    clear = { reading = { text = "CLEAR", role = "primary" }, shield = { text = "PROTECTION", role = "primary" } },
+    held = { reading = { text = "ELEVATED", role = "warn" }, shield = { text = "PROTECTED", role = "primary" } },
     leaking = { reading = { text = "DANGER", role = "crit" }, shield = { text = "EXPOSED", role = "crit" } },
 }
 
 GEIGER_OFF = {
-    reading = { text = "GEIGER", role = "dim", value = d_promin_config.OFF_TEXT },
-    shield = { text = d_promin_config.UNAVAILABLE_TEXT, role = "dim", value = "--" },
+    reading = { text = "GEIGER", role = "disabled", value = d_promin_config.OFF_TEXT },
+    shield = { text = d_promin_config.UNAVAILABLE_TEXT, role = "disabled", value = "--" },
 }
 
 local label_ids = {}
@@ -197,8 +198,8 @@ local function build_effects(kit)
         local top = px.y(art_top)
         local row = new_sidebar_row(kit, effect.icon, effect.name, top, columns)
         row.effect = effect
-        row.track = kit.new_soft_fill("dim", SOFT_FILLS.line_h)
-        row.level = kit.new_soft_fill("text", SOFT_FILLS.line_h)
+        row.track = kit.new_soft_fill("disabled", SOFT_FILLS.line_h)
+        row.level = kit.new_soft_fill("primary", SOFT_FILLS.line_h)
         row.underline = { x = underline_x, y = px.y(art_top + baked.UNDERLINE.y), w = underline_w, h = underline_h }
         row.seconds = 0
         place_soft_fill(row.track, underline_x, row.underline.y, underline_w, underline_h)
@@ -229,7 +230,7 @@ local function build_status(kit)
         end
         if spec.bar then
             row.track_top = px.y(spec.y + track.y)
-            row.bar = kit.new_bar({ level = "text", inset = inset })
+            row.bar = kit.new_bar({ level = "primary", inset = inset })
             row.bar.place(track_x, row.track_top, track_w, track_h)
         else
             row.name = new_label(kit, status.name, columns.name, top, px.w(baked.NAME_W))
@@ -239,8 +240,8 @@ local function build_status(kit)
     local stamina = rows.stamina
     local tick_h = px.h(baked.TICK.h)
     local track_top = stamina.track_top
-    stamina.cap = kit.new_soft_fill("inactive", SOFT_FILLS.bar)
-    stamina.tick = kit.new_soft_fill("text", SOFT_FILLS.line_v)
+    stamina.cap = kit.new_soft_fill("disabled", SOFT_FILLS.bar)
+    stamina.tick = kit.new_soft_fill("primary", SOFT_FILLS.line_v)
     stamina.cap_rect = {
         x = track_x + inset,
         w = track_w - 2 * inset,
@@ -257,11 +258,11 @@ local function build_mobility(kit)
     local style = kit.style
     local left, top = px.x(baked.STATUS_X), px.y(baked.MOBILITY_Y)
     local width = px.w(baked.ICON_W + baked.NAME_W + baked.VALUE_W)
+    local box = kit.new_box({ fill = "fill", border = "border_dynamic" })
+    box.place(left, top, width, style.row_h)
     local cell = kit.new_cell({ label = get_label_id(MOBILITY.ok.text), icon = get_icon("walk"), box = false })
     cell.place(left, top, width, style.row_h)
-    local border = kit.new_box({ border = "warn" })
-    border.place(left, top, width, style.row_h)
-    return { cell = cell, border = border }
+    return { cell = cell, box = box }
 end
 
 local function new_geiger_unit(kit, row_y)
@@ -282,16 +283,16 @@ local function build_geiger(kit)
         fills[index] = kit.new_fill(box.role)
         place_widget(fills[index].widget, box.x, box.y, box.w, box.h)
     end
-    local edges = kit.new_image(GEIGER_FRAME .. "_border", "border")
+    local edges = kit.new_image(GEIGER_FRAME .. "_border", "border_static")
     local frame = kit.new_image(GEIGER_FRAME, "art")
     for _, image in ipairs({ edges, frame }) do
         place_widget(image.widget, px.x(block.x), px.y(block.y), px.w(block.w), px.h(block.h))
     end
     local reading = new_sidebar_row(kit, "rad", GEIGER_OFF.reading.text, px.y(GEIGER.reading_y), columns)
     local shield = new_sidebar_row(kit, "prot_rad", GEIGER_OFF.shield.text, px.y(GEIGER.shield_y), columns)
-    local bar = kit.new_bar({ level = "text", inset = inset })
+    local bar = kit.new_bar({ level = "primary", inset = inset })
     bar.place(track_x, px.y(GEIGER.scale_y + track.y), track_w, px.h(track.h))
-    local marker = kit.new_soft_fill("text", SOFT_FILLS.line_v)
+    local marker = kit.new_soft_fill("primary", SOFT_FILLS.line_v)
     return {
         frame = frame,
         edges = edges,
@@ -339,7 +340,7 @@ function new_silhouette(kit, parent, baked, id_prefix, texture_file)
     for _, entry in ipairs(wd_vitals.LIMB_PARTS) do
         for _, part in ipairs(entry.parts) do
             local cell = get_px_cell(baked.PARTS[part])
-            local track = kit.new_image(id_prefix .. part, "inactive")
+            local track = kit.new_image(id_prefix .. part, "disabled")
             place_widget(track.widget, cell.x, cell.y, cell.w, cell.h)
             silhouette.tracks[#silhouette.tracks + 1] = track
         end
@@ -370,7 +371,7 @@ end
 
 local function show_effect(kit, row)
     local active = row.seconds > 0
-    local role = active and "text" or "dim"
+    local role = active and "primary" or "disabled"
     row.icon.set_role(role)
     row.name.set_role(role)
     row.value.set_role(role)
@@ -421,10 +422,10 @@ function place_stamina_cap(row, cap, steps)
 end
 
 local function show_unknown_row(row, text)
-    row.icon.set_role("dim")
+    row.icon.set_role("disabled")
     row.bar.set_ratio(0)
     row.shown_value = nil
-    show_text(row.value, text, "dim")
+    show_text(row.value, text, "disabled")
 end
 
 local function show_dose_row(kit, row, radiation, msv, readable)
@@ -438,7 +439,7 @@ end
 
 local function show_bleeding(row)
     local tier = BLEEDING_TIERS[wd_vitals.get_bleeding_tier()]
-    local role = tier and tier.role or "dim"
+    local role = tier and tier.role or "disabled"
     row.icon.set_role(role)
     row.name.set_role(role)
     show_text(row.value, tier and tier.text or NONE, role)
@@ -477,17 +478,13 @@ local function show_weight(kit, row, conditions)
     local total, max = wd_vitals.get_carry_weight(conditions)
     local width = row.value.width - 2 * kit.style.pad
     local text = get_weight_text(kit, math.floor(total + 0.5), math.floor(max + 0.5), width)
-    show_text(row.value, text, total > max and "crit" or "text")
+    show_text(row.value, text, total > max and "crit" or "primary")
 end
 
 local function show_mobility(mobility, conditions)
     local state = MOBILITY[wd_vitals.get_mobility(conditions)]
     show_label(mobility.cell, state.text, state.role)
-    local alert = state.role ~= "dim"
-    if alert then
-        mobility.border.set_role(state.role)
-    end
-    mobility.border.set_visible(alert)
+    mobility.box.set_role(state.role == "disabled" and "border_dynamic" or state.role)
 end
 
 local function get_geiger_scale_ratio(reading)
@@ -601,7 +598,7 @@ local function show_silhouette(silhouette)
             limb.temp.set(get_body_tint("ok", wd_silhouette.get_fill_alpha(limb, true, BODY_STRIPE_ALPHA)))
             limb.perm.set(get_body_tint(tone, wd_silhouette.get_fill_alpha(limb, false)))
             if limb.track then
-                local rgb = d_promin_config.PANEL_RGB.inactive
+                local rgb = d_promin_config.PANEL_RGB.disabled
                 limb.track.set(
                     d_promin_config.get_dimmed_tint(rgb[1], rgb[2], rgb[3], wd_silhouette.get_fill_alpha(limb, false))
                 )
@@ -627,8 +624,8 @@ local function set_sidebars_shown(page, flag)
             set_shown(row.track, false)
             set_shown(row.level, false)
         end
-        page.mobility.border.set_visible(false)
     end
+    page.mobility.box.set_visible(flag)
     for _, widget in ipairs(page.silhouette.fills) do
         widget:Show(flag)
     end
@@ -736,8 +733,14 @@ end
 function get_box_fills(boxes)
     local fills = {}
     for index, box in ipairs(boxes) do
-        fills[index] =
-            { role = BOX_ROLES[box.kind], x = px.x(box.x), y = px.y(box.y), w = px.w(box.w), h = px.h(box.h) }
+        local left, top, width, height = wd_panel.get_fill_rect(box.x, box.y, box.w, box.h, box.border_w)
+        fills[index] = {
+            role = BOX_KIND_ROLES[box.kind],
+            x = px.x(left),
+            y = px.y(top),
+            w = px.w(width),
+            h = px.h(height),
+        }
     end
     return fills
 end
@@ -747,7 +750,8 @@ function new_page(ctx, art, view)
     page.chrome = d_promin_chrome_ui.build({
         init = ctx.init,
         theme = ctx.theme,
-        border_tex = art.border,
+        background_tex = BACKGROUND_TEXTURE,
+        border_static_tex = art.border_static_tex,
         fills = get_box_fills(art.boxes),
         title_tex = TITLE_TEXTURE,
         wnd = ctx.wnd,
@@ -776,7 +780,7 @@ function new_page(ctx, art, view)
 end
 
 function build(ctx)
-    local page = new_page(ctx, { border = BORDER, boxes = baked.BOXES }, VIEW)
+    local page = new_page(ctx, { border_static_tex = BORDER_STATIC_TEXTURE, boxes = baked.BOXES }, VIEW)
     local kit = page.chrome.kit
     page.kit = kit
     if kit then

@@ -46,9 +46,9 @@ FACE = {
     },
 }
 
-class("UIFaceDefault")(CUIScriptWnd)
+class("UIFaceClassic")(CUIScriptWnd)
 
-function UIFaceDefault:__init(ctx)
+function UIFaceClassic:__init(ctx)
     super()
     self.ctx = ctx
     self.binder = wd_screen.new_binder(ctx.shader)
@@ -75,16 +75,16 @@ function UIFaceDefault:__init(ctx)
         xml:InitStatic("face_classic:d2", self),
     }
 
-    self.tinted = { self.bg, self.bar_fill, self.colon }
+    self.dimmed = { self.bg, self.bar_fill, self.colon }
     for _, segment in ipairs(self.t_segs) do
-        self.tinted[#self.tinted + 1] = segment
+        self.dimmed[#self.dimmed + 1] = segment
     end
     for _, segment in ipairs(self.d_segs) do
-        self.tinted[#self.tinted + 1] = segment
+        self.dimmed[#self.dimmed + 1] = segment
     end
-    ctx.fit(self.tinted)
+    ctx.fit(self.dimmed)
 
-    self.gauge = self.binder.bind(self.bg, GAUGE_TEX.stamina, nil)
+    self.gauge_tex = self.binder.bind(self.bg, GAUGE_TEX.stamina, nil)
     self.binder.set(self.bar_fill, "face_classic_bar_fill")
     self.binder.set(self.colon, "face_classic_t_colon")
     self.bar_fill_w = self.bar_fill:GetWidth()
@@ -94,13 +94,13 @@ function UIFaceDefault:__init(ctx)
     self.stamina_low = false
 end
 
-function UIFaceDefault:set_status_bar(gauge, ratio)
-    self.gauge = self.binder.bind(self.bg, GAUGE_TEX[gauge], self.gauge)
+function UIFaceClassic:set_status_bar(gauge, ratio)
+    self.gauge_tex = self.binder.bind(self.bg, GAUGE_TEX[gauge], self.gauge_tex)
     local fill = clamp(ratio, 0, 1)
     self.bar_fill:SetWndSize(scratch_size:set(self.bar_fill_w * fill, self.bar_fill_h))
 end
 
-function UIFaceDefault:update_status_bar()
+function UIFaceClassic:update_status_bar()
     local mode = self.ctx.get_status_bar()
     if mode == "toxic" or (mode == "dynamic" and wd_toxic.is_draining()) then
         self:set_status_bar("toxic", wd_toxic.get_filter_capacity() or 0)
@@ -119,7 +119,7 @@ function UIFaceDefault:update_status_bar()
     self:set_status_bar("stamina", power)
 end
 
-function UIFaceDefault:update_timer()
+function UIFaceClassic:update_time()
     local hours, minutes = self.ctx.get_time()
     local digits = { math.floor(hours / 10), hours % 10, math.floor(minutes / 10), minutes % 10 }
     for index = 1, 4 do
@@ -130,7 +130,7 @@ function UIFaceDefault:update_timer()
     end
 end
 
-function UIFaceDefault:set_distance(meters)
+function UIFaceClassic:set_distance(meters)
     local value = clamp(math.floor((meters or 0) + 0.5), 0, 999)
     local digits = { math.floor(value / 100), math.floor(value / 10) % 10, value % 10 }
     for index = 1, 3 do
@@ -141,12 +141,12 @@ function UIFaceDefault:set_distance(meters)
     end
 end
 
-function UIFaceDefault:update_values()
-    self:update_timer()
+function UIFaceClassic:update_values()
+    self:update_time()
     self:set_distance(self.ctx.get_target_distance())
     self:update_status_bar()
 end
 
 function new_screen(ctx)
-    return UIFaceDefault(ctx)
+    return UIFaceClassic(ctx)
 end

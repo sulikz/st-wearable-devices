@@ -9,11 +9,12 @@ LAYOUTS = {
         x = px.x(725),
         top = px.y(75),
         w = px.w(300),
+        panel_h = px.h(500),
         icon_w = px.w(32),
         gaps = { px.h(26), px.h(26) },
         shared_rows = 10,
-        art_pad = { x = px.w(1), y = px.h(1) },
-        block_id = "wd_nav_block_%s",
+        block_pad = { x = px.w(1), y = px.h(1) },
+        border_id = "wd_nav_block_%s_border",
         route = {
             rows = 8,
             min_line_rows = 2,
@@ -24,7 +25,7 @@ LAYOUTS = {
         package = { value_w = px.w(90) },
         artifacts = { slots = 8 },
         text_h = {},
-        roles = { value = "text", header = "text" },
+        roles = { value = "primary", header = "primary" },
         icons = {
             artifact = new_icon("wd_nav_icon_artifact", 16),
             package = new_icon("wd_nav_icon_package", 15.36, 16.81),
@@ -41,17 +42,18 @@ LAYOUTS = {
         x = px.x(675),
         top = px.y(75),
         w = px.w(400),
+        panel_h = px.h(500),
         icon_w = px.w(44),
-        gaps = { px.h(13), px.h(13) },
+        gaps = { px.h(24), px.h(24) },
         shared_rows = 6,
-        art_pad = { x = px.w(1), y = px.h(1) },
-        block_id = "wd_large_nav_block_%s",
+        block_pad = { x = px.w(1), y = px.h(1) },
+        border_id = "wd_large_nav_block_%s_border",
         task = { lines = 2, pitch = px.h(40), text_h = px.h(35), row_h = px.h(56), wrap_rows = 1 },
         route = {
             rows = 5,
             min_line_rows = 2,
             distance_w = px.w(98),
-            line_w = px.w(2.5),
+            line_w = px.w(2),
             dash = { count = 3, h = px.h(5), step = px.h(10), inset = px.h(8) },
         },
         package = { value_w = px.w(98) },
@@ -106,7 +108,7 @@ local NO_PACKAGE_LEVEL = "----"
 local NO_PACKAGE_FREQ = "---"
 local NONE = "-"
 local BOX_ROLES = {
-    cell = { fill = "fill", border = "border" },
+    cell = { fill = "inner", border = "border_dynamic" },
 }
 local NO_ROWS = {}
 
@@ -137,8 +139,8 @@ local function get_task_height(layout, lines, row_h)
     return (task.row_h or row_h) + (lines - 1) * task.pitch
 end
 
-local function get_art_height(layout, rows, row_h)
-    return rows * row_h + 2 * layout.art_pad.y
+local function get_block_height(layout, rows, row_h)
+    return rows * row_h + 2 * layout.block_pad.y
 end
 
 local function build_sidebar(kit, layout)
@@ -156,19 +158,15 @@ local function build_sidebar(kit, layout)
     local function start_block(name)
         local holder = kit.new_holder()
         local fill_holder = kit.new_holder(holder)
-        local id = string.format(layout.block_id, name)
-        local art = keep(kit.new_image(id, "art", holder))
-        local rect = art.widget:GetTextureRect()
-        local edges = keep(kit.new_image(id .. "_border", "border", holder))
-        local edge_rect = edges.widget:GetTextureRect()
+        local border_id = string.format(layout.border_id, name)
+        local border_sprite = keep(kit.new_image(border_id, "border_dynamic", holder))
+        local border_rect = border_sprite.widget:GetTextureRect()
         block = {
             holder = holder,
             fill_holder = fill_holder,
-            art = art,
-            edges = edges,
-            edge_rect = { edge_rect.x1, edge_rect.y1, edge_rect.x2, edge_rect.y2 },
-            art_rect = { rect.x1, rect.y1, rect.x2, rect.y2 },
-            full_h = get_art_height(layout, layout.block_rows[name], row_h),
+            border_sprite = border_sprite,
+            border_rect = { border_rect.x1, border_rect.y1, border_rect.x2, border_rect.y2 },
+            full_h = get_block_height(layout, layout.block_rows[name], row_h),
             boxes = {},
         }
         blocks[name] = block
@@ -177,7 +175,7 @@ local function build_sidebar(kit, layout)
         local boxes = block.boxes
         local roles = BOX_ROLES[kind]
         local fill = keep(kit.new_fill(roles.fill, block.fill_holder))
-        place_widget(fill.widget, rect[1], rect[2], rect[3], rect[4])
+        place_widget(fill.widget, wd_panel.get_fill_rect(rect[1], rect[2], rect[3], rect[4], border_w))
         boxes[#boxes + 1] = { kind = kind, rect = rect, border_w = border_w, roles = roles, fill = fill }
     end
     local function add_row_box(left, row, width)
@@ -207,7 +205,7 @@ local function build_sidebar(kit, layout)
     end
     local function new_dot(row, kind)
         add_row_box(0, row, layout.icon_w)
-        local dot = { image = keep(kit.new_image(layout.stops[kind].id, "text", block.holder)), row = row }
+        local dot = { image = keep(kit.new_image(layout.stops[kind].id, "primary", block.holder)), row = row }
         place_dot(layout, dot, kind, row_h)
         return dot
     end
@@ -230,7 +228,7 @@ local function build_sidebar(kit, layout)
         local chars = kit.get_max_chars(text_w, title_h)
         local task = {
             holder = holder,
-            box = kit.new_box(nil, holder),
+            fill = kit.new_fill("inner", holder),
             titles = {},
             text_w = text_w,
             text_h = title_h,
@@ -250,10 +248,10 @@ local function build_sidebar(kit, layout)
     local route_spec = layout.route
     local title_rows = route_spec.title_rows
     start_block("route")
-    local route = { line = new_line("inactive"), leg = new_line("primary"), dashes = {}, stops = {} }
+    local route = { line = new_line("disabled"), leg = new_line("primary"), dashes = {}, stops = {} }
     place_segment(layout, route.leg, get_here_y(layout, row_h), row_h)
     for index = 1, route_spec.dash.count do
-        route.dashes[index] = new_line("inactive")
+        route.dashes[index] = new_line("disabled")
     end
     if title_rows == 1 then
         route.title = new_text(0, 1, layout.w, nil, nil, TITLE_ROLE)
@@ -293,7 +291,7 @@ local function build_sidebar(kit, layout)
 end
 
 local function show_cell(cell, dim)
-    cell.set_role(dim and "dim" or cell.lit_role or "text")
+    cell.set_role(dim and "disabled" or cell.lit_role or "primary")
     cell.set_visible(true)
 end
 
@@ -383,24 +381,30 @@ local function get_artifact_lines(kit, names, slots, width, height)
     return lines, false
 end
 
-local function cut_block_art(layout, widget, rect, ratio, height)
-    local pad = layout.art_pad
-    widget:SetTextureRect(scratch_rect:set(rect[1], rect[2], rect[3], rect[2] + (rect[4] - rect[2]) * ratio))
+local function crop_block_border(layout, block, height)
+    local pad = layout.block_pad
+    local rect = block.border_rect
+    local widget = block.border_sprite.widget
+    widget:SetTextureRect(
+        scratch_rect:set(rect[1], rect[2], rect[3], rect[2] + (rect[4] - rect[2]) * height / block.full_h)
+    )
     place_widget(widget, -pad.x, -pad.y, layout.w + 2 * pad.x, height)
 end
 
-local function move_block(layout, block, top, rows, row_h)
+local function move_block(layout, block, top, rows, row_h, border_w)
+    if block.top == top and block.rows == rows then
+        return
+    end
     if block.top ~= top then
         block.top = top
         block.holder:SetWndPos(scratch_pos:set(layout.x, top))
     end
-    if block.rows == rows then
-        return
-    end
     block.rows = rows
-    local height = get_art_height(layout, rows, row_h)
-    cut_block_art(layout, block.art.widget, block.art_rect, height / block.full_h, height)
-    cut_block_art(layout, block.edges.widget, block.edge_rect, height / block.full_h, height)
+    local height = get_block_height(layout, rows, row_h)
+    if top + rows * row_h >= layout.top + layout.panel_h - 1e-6 then
+        height = height - layout.block_pad.y - border_w / 2
+    end
+    crop_block_border(layout, block, height)
 end
 
 local function show_block_fills(block, row_h)
@@ -411,9 +415,10 @@ local function show_block_fills(block, row_h)
     end
 end
 
-local function move_task(layout, task, top, lines, row_h)
+local function move_task(layout, task, top, lines, row_h, border_w)
     task.holder:SetWndPos(scratch_pos:set(layout.x, top))
-    task.box.place(0, 0, layout.w, get_task_height(layout, lines, row_h))
+    local height = get_task_height(layout, lines, row_h)
+    place_widget(task.fill.widget, wd_panel.get_fill_rect(0, 0, layout.w, height, border_w))
 end
 
 local function place_blocks(kit, sidebar, title_lines, route_rows, artifact_rows)
@@ -433,12 +438,12 @@ local function place_blocks(kit, sidebar, title_lines, route_rows, artifact_rows
     local top = layout.top
     local task = sidebar.task
     if task then
-        move_task(layout, task, top, title_lines, row_h)
+        move_task(layout, task, top, title_lines, row_h, kit.style.border_w)
         top = top + get_task_height(layout, title_lines, row_h)
     end
     for index, spec in ipairs(layout.blocks) do
         local rows = rows_by_name[spec.name] or spec.rows
-        move_block(layout, sidebar.blocks[spec.name], top, rows, row_h)
+        move_block(layout, sidebar.blocks[spec.name], top, rows, row_h, kit.style.border_w)
         top = top + rows * row_h + (layout.gaps[index] or 0)
     end
 end
@@ -570,7 +575,7 @@ end
 
 local function get_package_tint(package, kit)
     if not package then
-        return kit.tints.inactive
+        return kit.tints.disabled
     end
     if package.is_local then
         return get_pulse_tint(kit, time_global())
@@ -602,12 +607,11 @@ function new(kit, layout)
         show_title(kit, sidebar.titles, title_lines, tracked_colors, tracked_title == nil)
         place_blocks(kit, sidebar, #title_lines, title_rows + 1 + #rows, 1 + #lines)
         for _, block in pairs(sidebar.blocks) do
-            set_shown(block.art, true)
-            set_shown(block.edges, true)
+            set_shown(block.border_sprite, true)
             show_block_fills(block, kit.style.row_h)
         end
         if sidebar.task then
-            sidebar.task.box.set_visible(true)
+            set_shown(sidebar.task.fill, true)
         end
         show_route(kit, layout, sidebar.route, wd_intel.get_level_name(), rows, dashed)
         show_package(kit, sidebar, wd_intel.get_rf_package())
@@ -631,7 +635,7 @@ function new(kit, layout)
             set_shown(image, false)
         end
         if sidebar.task then
-            sidebar.task.box.set_visible(false)
+            set_shown(sidebar.task.fill, false)
         end
     end
 

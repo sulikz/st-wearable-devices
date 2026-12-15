@@ -39,9 +39,9 @@ local LINK_RISE = "wd_nav_icon_link_rise"
 local LINK_FALL = "wd_nav_icon_link_fall"
 local FOLD_PASSES = 2
 local TRACKED_LABEL_LINES = 2
-local OVERLAY_ROLES = { fill = "fill_solid", border = "secondary" }
-local ZOOM_ROLES = { fill = "fill_solid", border = "border" }
-local TRACKED_ROLES = { fill = "fill_solid", border = "primary" }
+local OVERLAY_ROLES = { fill = "fill_opaque", border = "secondary" }
+local ZOOM_ROLES = { fill = "fill_opaque", border = "border_dynamic" }
+local TRACKED_ROLES = { fill = "fill_opaque", border = "primary" }
 local CLUSTER_SUFFIX = " +%d"
 local SCALE_STEPS = { 1, 2, 5 }
 local DIST_TEXT = "%d M"
@@ -198,9 +198,9 @@ end
 local function build_zoom(kit, layout)
     local zoom = {
         cell = kit.new_cell({ chars = layout.zoom.chars, roles = ZOOM_ROLES, text_h = layout.zoom.text_h }),
-        bar = kit.new_soft_fill("border", SOFT_FILLS.line_h),
-        left_tick = kit.new_soft_fill("border", SOFT_FILLS.line_v),
-        right_tick = kit.new_soft_fill("border", SOFT_FILLS.line_v),
+        bar = kit.new_soft_fill("border_dynamic", SOFT_FILLS.line_h),
+        left_tick = kit.new_soft_fill("border_dynamic", SOFT_FILLS.line_v),
+        right_tick = kit.new_soft_fill("border_dynamic", SOFT_FILLS.line_v),
         shown = false,
         rect = { x1 = 0, y1 = 0, x2 = 0, y2 = 0 },
     }
@@ -222,17 +222,18 @@ local function set_zoom_distance(zoom, style, zoom_m, screen_h, layout)
     local row_h = layout.row_h or style.row_h
     local units_per_m = screen_h / zoom_m
     local distance = get_scale_distance(layout.max_bar_w / units_per_m)
-    local bar_w = distance * units_per_m
+    local bar_w = px.w(math.floor(px.get_art_w(distance * units_per_m) + 0.5))
     local cell = zoom.cell
     cell.set_text(string.format(DIST_TEXT, distance))
-    local width = style.pad + cell.text_width + style.gap + bar_w + style.pad
+    local width = px.w(math.ceil(px.get_art_w(style.pad + cell.text_width + style.gap + bar_w + style.pad)))
     local left = layout.x2 - width
     cell.place(left, layout.y, width, row_h)
-    local bar_x = left + style.pad + cell.text_width + style.gap
+    local bar_x = layout.x2 - style.pad - bar_w
     local tick_y = layout.y + (row_h - layout.tick_h) / 2
     place_soft_fill(zoom.bar, bar_x, tick_y + layout.tick_h - layout.bar_h, bar_w, layout.bar_h)
-    place_soft_fill(zoom.left_tick, bar_x, tick_y, layout.bar_h, layout.tick_h)
-    place_soft_fill(zoom.right_tick, bar_x + bar_w - layout.bar_h, tick_y, layout.bar_h, layout.tick_h)
+    local tick_h = layout.tick_h - layout.bar_h
+    place_soft_fill(zoom.left_tick, bar_x, tick_y, layout.bar_h, tick_h)
+    place_soft_fill(zoom.right_tick, bar_x + bar_w - layout.bar_h, tick_y, layout.bar_h, tick_h)
     local half = style.border_w / 2
     local rect = zoom.rect
     rect.x1 = left - half
@@ -260,6 +261,7 @@ function new(kit, screen, link_layer, layout)
     overlay.label = build_label(kit, layout, TRACKED_LABEL_LINES, overlay.links[MARK_LABELS + 1], TRACKED_ROLES)
     overlay.labels[MARK_LABELS + 1] = overlay.label
     overlay.zoom = build_zoom(kit, layout)
+    local bounds = {}
     local mark_cache = new_layout_cache(overlay.labels[1].block, kit.font, layout)
     local tracked_cache = new_layout_cache(overlay.label.block, kit.font, layout)
 
@@ -285,10 +287,13 @@ function new(kit, screen, link_layer, layout)
     end
 
     function overlay.layout(items, obstacles)
+        local inset = kit.style.border_w / 2 + layout.label_spacing
+        bounds.x1, bounds.y1 = screen.x1 + inset, screen.y1 + inset
+        bounds.x2, bounds.y2 = screen.x2 - inset, screen.y2 - inset
         local layouter = overlay.layouter
         local clusters = layouter.cluster(items)
         size_clusters(clusters)
-        layouter.place(clusters, obstacles, screen)
+        layouter.place(clusters, obstacles, bounds)
         for _ = 1, FOLD_PASSES do
             local folded
             clusters, folded = layouter.fold(clusters)
@@ -296,7 +301,7 @@ function new(kit, screen, link_layer, layout)
                 break
             end
             size_clusters(clusters)
-            layouter.place(clusters, obstacles, screen)
+            layouter.place(clusters, obstacles, bounds)
         end
         for _, cluster in ipairs(clusters) do
             if cluster.rect then

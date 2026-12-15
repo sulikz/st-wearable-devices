@@ -13,16 +13,17 @@ local map_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
 local px = d_promin_config.get_px()
 
 local TITLE_TEXTURE = "wd_promin_title_nav"
+local BACKGROUND_TEXTURE = "wd_promin_background_nav"
 local WHEEL_ZOOM_FACTOR = 1.15
 
 LAYOUTS = {
     [d_promin_config.DEFAULT_THEME] = {
-        border = "wd_promin_border_nav",
+        border_static_tex = "wd_promin_border_nav",
         view = { x = px.x(78), y = px.y(76), w = px.w(621), h = px.h(498) },
         icon_scale = 1,
     },
     [d_promin_config.LARGE_THEME] = {
-        border = "wd_promin_border_nav_large",
+        border_static_tex = "wd_promin_border_nav_large",
         view = { x = px.x(26), y = px.y(76), w = px.w(623), h = px.h(498) },
         icon_scale = 1.36,
     },
@@ -32,7 +33,7 @@ for _, layout in pairs(LAYOUTS) do
     layout.arrow_h = ARROW_H * layout.icon_scale
 end
 LAYOUT = LAYOUTS[d_promin_config.DEFAULT_THEME]
-QUEST_DOT = px.h(22)
+MARK_TILE_H = px.h(22)
 
 local PANEL_RGB = d_promin_config.PANEL_RGB
 local WHITE_RGB = { r = 255, g = 255, b = 255 }
@@ -46,7 +47,7 @@ local ARROW_ART_H = 29
 local POINTER_CELL = 64
 local POINTER_SPAN = 2
 
-local MARK_SCALE = QUEST_DOT / ICON_H
+local MARK_SCALE = MARK_TILE_H / ICON_H
 
 local function new_tile_icon(id, scale, rgb)
     return { id = id, px_w = 1, px_h = 1, scale = scale, r = rgb[1], g = rgb[2], b = rgb[3] }
@@ -79,7 +80,7 @@ local MARK_TILES = {
     quest_npc = { tile = "special", rgb = SERVICE_RGB },
     bed = { tile = "bed", rgb = SERVICE_RGB },
     campfire = { tile = "campfire_lit", rgb = FIRE_RGB },
-    campfire_unlit = { tile = "campfire_unlit", role = "inactive" },
+    campfire_unlit = { tile = "campfire_unlit", role = "disabled" },
 }
 for _, direction in ipairs(wd_map_marks.TRANSITION_DIRECTIONS) do
     MARK_TILES["transition_" .. direction] = { tile = "transition_" .. direction, rgb = EXIT_RGB }
@@ -103,13 +104,13 @@ local function set_frame(widget, frame, cell, id)
     )
 end
 
-local frame_level = 0
+local ui_level = 0
 
-local cached_arrow_tint, arrow_tint_level = nil, nil
+local cached_arrow_tint, arrow_tint_ui_level = nil, nil
 
 local function get_arrow_tint()
-    if arrow_tint_level ~= frame_level then
-        arrow_tint_level = frame_level
+    if arrow_tint_ui_level ~= ui_level then
+        arrow_tint_ui_level = ui_level
         cached_arrow_tint = d_promin_config.get_tint(PANEL_RGB.pulse)
     end
     return cached_arrow_tint
@@ -121,27 +122,27 @@ local function get_icon_tint(icon)
     if rgb then
         red, green, blue = rgb[1], rgb[2], rgb[3]
     end
-    if icon.tint_level ~= frame_level or icon.tint_r ~= red or icon.tint_g ~= green or icon.tint_b ~= blue then
-        icon.tint_level, icon.tint_r, icon.tint_g, icon.tint_b = frame_level, red, green, blue
+    if icon.tint_ui_level ~= ui_level or icon.tint_r ~= red or icon.tint_g ~= green or icon.tint_b ~= blue then
+        icon.tint_ui_level, icon.tint_r, icon.tint_g, icon.tint_b = ui_level, red, green, blue
         icon.tint = d_promin_config.get_dimmed_tint(red, green, blue)
     end
     return icon.tint
 end
 
-local map_frames = {}
+local map_placements = {}
 
-function get_map_frame(theme)
+function get_map_placement(theme)
     local transforms = d_promin_config.transforms
     local scale, x, y = transforms.map_scale, transforms.map_x, transforms.map_y
-    local map_frame = map_frames[theme]
-    if map_frame and map_frame.scale == scale and map_frame.x == x and map_frame.y == y then
-        return map_frame
+    local map_placement = map_placements[theme]
+    if map_placement and map_placement.scale == scale and map_placement.x == x and map_placement.y == y then
+        return map_placement
     end
     local layout = LAYOUTS[theme]
     local view = layout.view
     local width = view.w * scale
     local height = view.h * scale
-    map_frame = {
+    map_placement = {
         scale = scale,
         x = x,
         y = y,
@@ -155,8 +156,8 @@ function get_map_frame(theme)
         arrow_h = layout.arrow_h,
         max_marks = MAX_MARKS,
     }
-    map_frames[theme] = map_frame
-    return map_frame
+    map_placements[theme] = map_placement
+    return map_placement
 end
 
 local set_tint = wd_screen.set_tint
@@ -374,15 +375,25 @@ function build(ctx)
         obstacles = {},
         screen = { x1 = 0, y1 = 0, x2 = 0, y2 = 0 },
     }
-    frame_level = d_promin_config.get_ui_level()
+    ui_level = d_promin_config.get_ui_level()
     local icon_tint = get_icon_tint(WHITE_RGB)
     local allow_refresh = wd_core.throttle(REFRESH_MS)
 
+    local sidebar_layout = d_promin_nav_sidebar_ui.LAYOUTS[ctx.theme]
     page.chrome = d_promin_chrome_ui.build({
         init = ctx.init,
         theme = ctx.theme,
-        border_tex = layout.border,
-        fills = { { role = "fill", x = layout.view.x, y = layout.view.y, w = layout.view.w, h = layout.view.h } },
+        background_tex = BACKGROUND_TEXTURE,
+        border_static_tex = layout.border_static_tex,
+        fills = {
+            { role = "fill", x = layout.view.x, y = layout.view.y, w = layout.view.w, h = layout.view.h },
+            d_promin_chrome_ui.get_panel_fill(
+                sidebar_layout.x,
+                sidebar_layout.top,
+                sidebar_layout.w,
+                sidebar_layout.panel_h
+            ),
+        },
         title_tex = TITLE_TEXTURE,
         wnd = ctx.wnd,
     })
@@ -423,11 +434,11 @@ function build(ctx)
     if kit then
         page.overlay =
             d_promin_nav_overlay_ui.new(kit, page.screen, link_layer, d_promin_nav_overlay_ui.LAYOUTS[ctx.theme])
-        page.sidebar = d_promin_nav_sidebar_ui.new(kit, d_promin_nav_sidebar_ui.LAYOUTS[ctx.theme])
+        page.sidebar = d_promin_nav_sidebar_ui.new(kit, sidebar_layout)
     end
 
     local function reposition()
-        local screen = get_map_frame(ctx.theme).screen
+        local screen = get_map_placement(ctx.theme).screen
         local x2 = screen.x + screen.w
         local y2 = screen.y + screen.h
         if
@@ -522,7 +533,7 @@ function build(ctx)
         if not page.visible then
             return
         end
-        frame_level = d_promin_config.get_ui_level()
+        ui_level = d_promin_config.get_ui_level()
         reposition()
         local map_layers = (state and state.has_map and state.layers) or NONE_LIST
         for index, slot in ipairs(page.map_slots) do

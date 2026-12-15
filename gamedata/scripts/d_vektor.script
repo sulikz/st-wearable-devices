@@ -239,8 +239,8 @@ local function get_exo_names()
     return names
 end
 
-local function is_classic_theme()
-    return wd_faces.get_theme(d_vektor_config).id == wd_faces.CLASSIC_THEME
+local function is_classic_layout()
+    return wd_faces.get_layout(d_vektor_config).id == wd_faces.CLASSIC_LAYOUT
 end
 
 local function register_gui()
@@ -255,15 +255,15 @@ local function register_gui()
         status_bar = wd_gui.new_catalog_enum(
             d_vektor_config.STATUS_BARS,
             d_vektor_config.get_status_bar_index,
-            { no_apply = true, is_shown = is_classic_theme }
+            { no_apply = true, is_shown = is_classic_layout }
         ),
-        face_id = wd_faces.new_theme_field(d_vektor_config, host.refresh_face),
+        face_id = wd_faces.new_layout_field(d_vektor_config, host.refresh_face),
     }
     wd_screen_colors.add_screen({
         id = "vektor",
         config = d_vektor_config,
         is_worn = function()
-            return is_attachment_present() and not is_classic_theme()
+            return is_attachment_present() and not is_classic_layout()
         end,
         sync = d_vektor_config.sync_screen_colors,
         repaint = host.apply_brightness,
@@ -279,7 +279,7 @@ local function register_gui()
     wd_wrist_roll.add_gui_rows(fields, screen_rows)
     wd_screen_colors.add_gui_rows(fields, screen_rows, "vektor", {
         is_shown = function()
-            return not is_classic_theme()
+            return not is_classic_layout()
         end,
     })
 

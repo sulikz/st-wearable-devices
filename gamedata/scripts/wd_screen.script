@@ -404,7 +404,7 @@ function new_color_group(windows)
     return group
 end
 
-function tint_windows(windows, level)
+function dim_windows(windows, level)
     set_windows_color(windows, get_dimmed_color(level, 255, 255, 255))
 end
 
@@ -495,7 +495,7 @@ function new_hud(cfg)
     function hud.apply_brightness()
         if instance then
             local level = get_brightness_level(cfg.get_brightness())
-            tint_windows(instance.tinted, level)
+            dim_windows(instance.dimmed, level)
             if cfg.tint_roles then
                 cfg.tint_roles(instance, level)
             end
@@ -533,13 +533,13 @@ function new_static_hud(cfg)
         local xml = CScriptXmlInit()
         xml:ParseFile(cfg.xml_file)
         xml:InitWindow(cfg.window, 0, self)
-        self.tinted, self.parts = {}, {}
+        self.dimmed, self.parts = {}, {}
         for index, part in ipairs(cfg.parts or { cfg }) do
             local static = xml:InitStatic(cfg.node, self)
             default_binder.set(static, part.texture, part.texture_file)
             self.parts[index] = static
             if not part.role then
-                self.tinted[#self.tinted + 1] = static
+                self.dimmed[#self.dimmed + 1] = static
             end
         end
         self.static = self.parts[1]
@@ -558,7 +558,7 @@ function new_static_hud(cfg)
         for index, part in ipairs(cfg.parts) do
             if part.role then
                 local rgb = cfg.get_role_rgb(part.role)
-                instance.parts[index]:SetTextureColor(get_dimmed_color(level, rgb[1], rgb[2], rgb[3]))
+                instance.parts[index]:SetTextureColor(get_dimmed_color(level, rgb[1], rgb[2], rgb[3], rgb[4]))
             end
         end
     end

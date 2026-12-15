@@ -443,13 +443,13 @@ local function project_same_level_mark(player_pos, mark, zoom, screen, out)
     return wd_map_minimap.project_mark_into(out, player_pos, mark_pos_scratch, zoom, screen.w, screen.h)
 end
 
-local function collect_marks(zoom, map_frame, player_pos, actor_level, range, tracked_id)
+local function collect_marks(zoom, map_placement, player_pos, actor_level, range, tracked_id)
     local count = 0
     map_view_scratch.pos = player_pos
     map_view_scratch.level_id = actor_level
     map_view_scratch.range = range
     for _, mark in ipairs(get_marks_collector().get_marks(map_view_scratch)) do
-        if count >= map_frame.max_marks then
+        if count >= map_placement.max_marks then
             break
         end
         if mark.id ~= tracked_id then
@@ -458,7 +458,7 @@ local function collect_marks(zoom, map_frame, player_pos, actor_level, range, tr
                 slot = {}
                 mark_pool[count + 1] = slot
             end
-            local projected = project_same_level_mark(player_pos, mark, zoom, map_frame.screen, slot)
+            local projected = project_same_level_mark(player_pos, mark, zoom, map_placement.screen, slot)
             if projected and projected.inside then
                 projected.id = mark.id
                 projected.category = mark.category
@@ -476,16 +476,16 @@ local function collect_marks(zoom, map_frame, player_pos, actor_level, range, tr
 end
 
 local function get_zoom_frame()
-    local frame = d_promin_map_ui.get_map_frame(get_ui().get_theme())
+    local placement = d_promin_map_ui.get_map_placement(get_ui().get_theme())
     local zoom = clamp(d_promin_config.transforms.map_zoom, d_promin_config.MAP_ZOOM_MIN, d_promin_config.MAP_ZOOM_MAX)
-    if zoom_frame and zoom_frame.frame == frame and zoom_frame.zoom == zoom then
+    if zoom_frame and zoom_frame.placement == placement and zoom_frame.zoom == zoom then
         return zoom_frame
     end
-    local screen = frame.screen
+    local screen = placement.screen
     local span_y = zoom
     local span_x = zoom * screen.w / screen.h
     zoom_frame = {
-        frame = frame,
+        placement = placement,
         screen = screen,
         zoom = zoom,
         span_x = span_x,
@@ -641,10 +641,10 @@ function update_screen()
     if player_pos then
         local actor_level = wd_compass.get_level_id_of(actor_gvid)
         local target, category = refresh_quest_target()
-        state.marks = collect_marks(zoom, frame.frame, player_pos, actor_level, frame.range, target and target.id)
+        state.marks = collect_marks(zoom, frame.placement, player_pos, actor_level, frame.range, target and target.id)
         state.quest = collect_quest(target, category, zoom, screen, player_pos, actor_level)
     else
-        state.marks = collect_marks(zoom, frame.frame, nil, nil, 0, nil)
+        state.marks = collect_marks(zoom, frame.placement, nil, nil, 0, nil)
     end
     get_ui().update_map(state)
 end

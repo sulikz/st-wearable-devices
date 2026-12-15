@@ -6,17 +6,16 @@ local COMMS_PAGE = d_promin_config.COMMS_PAGE
 
 local TM_NODES = { "tm_h1", "tm_h2", "tm_m1", "tm_m2" }
 local COLON_ID = "wd_promin_clock_colon"
-local SIGNAL = { x = 766, bottom = 59, bar_w = 4, pitch = 20 / 3, heights = { 4, 8, 12, 16 } }
+local SIGNAL = { x = 766, bottom = 59, bar_w = 4, pitch = 7, heights = { 4, 8, 12, 16 } }
 local CROSS_ID = "wd_comms_icon_cross"
 local KEY = { top = 35, size = 30, gap = 6 }
 local UNREAD = { dx = 25, dy = -5, size = 8 }
-local BACKGROUND_ID = "wd_promin_background"
 local TITLE_H = 29
 local TITLE = { x = 125, y = KEY.top + (KEY.size - TITLE_H) / 2, h = TITLE_H }
 local BAR = { left = 74, right = 1025, middle = 50 }
 local BARS = {
     [d_promin_config.DEFAULT_THEME] = {
-        left = BAR.left,
+        left = 76,
         right = BAR.right,
         middle = BAR.middle,
         scale = 1,
@@ -32,7 +31,7 @@ local BARS = {
 }
 local KEY_ROLES = {
     [true] = { fill = "primary", border = "primary", digit = "fill" },
-    [false] = { fill = "fill", border = "border", digit = "secondary" },
+    [false] = { fill = "fill", border = "border_static", digit = "secondary" },
 }
 
 DIGITS = {}
@@ -48,6 +47,10 @@ local function get_scaled_style(scale)
         gap = style.gap * scale,
         row_h = style.row_h * scale,
     })
+end
+
+local function round(value)
+    return math.floor(value + 0.5)
 end
 
 local function new_layout(bar)
@@ -83,10 +86,10 @@ local function new_layout(bar)
         },
         keys = {
             right = px.x(bar.right),
-            top = px.y(get_y(KEY.top)),
-            w = px.w(KEY.size * scale),
-            h = px.h(KEY.size * scale),
-            gap = px.w(KEY.gap * scale),
+            top = px.y(round(get_y(KEY.top))),
+            w = px.w(round(KEY.size * scale)),
+            h = px.h(round(KEY.size * scale)),
+            gap = px.w(round(KEY.gap * scale)),
         },
         unread = {
             dx = px.w(UNREAD.dx * scale),
@@ -99,9 +102,10 @@ local function new_layout(bar)
         layout.tm.x[index] = px.x(get_right_x(left))
     end
     for index, height in ipairs(SIGNAL.heights) do
-        local bar_left = get_right_x(SIGNAL.x + (index - 1) * SIGNAL.pitch)
-        layout.signal_bars[index] =
-            px.box(bar_left, get_y(SIGNAL.bottom - height), SIGNAL.bar_w * scale, height * scale)
+        local bar_left = round(get_right_x(SIGNAL.x + (index - 1) * SIGNAL.pitch))
+        local bar_bottom = round(get_y(SIGNAL.bottom))
+        local bar_h = round(height * scale)
+        layout.signal_bars[index] = px.box(bar_left, bar_bottom - bar_h, round(SIGNAL.bar_w * scale), bar_h)
     end
     return layout
 end
@@ -183,6 +187,11 @@ function tint_elements(elements)
 end
 
 local emblem_ids = {}
+
+function get_panel_fill(x, y, w, h)
+    local left, top, width, height = wd_panel.get_fill_rect(x, y, w, h, d_promin_config.PANEL_STYLE.border_w)
+    return { role = "fill", x = left, y = top, w = width, h = height }
+end
 
 function get_emblem_id(faction)
     local id = emblem_ids[faction]
@@ -286,7 +295,7 @@ local function apply_signal(chrome)
     local visible = chrome.visible
     local lost = not chrome.signal_ok
     for _, bar in ipairs(signal.bars) do
-        chrome.kit.set_role(bar, lost and "inactive" or "primary")
+        chrome.kit.set_role(bar, lost and "disabled" or "primary")
         set_shown(bar, visible)
     end
     set_shown(signal.cross, visible and lost)
@@ -299,14 +308,14 @@ end
 
 local function set_chrome_visible(chrome, visible)
     chrome.visible = visible
-    chrome.bg:Show(visible)
-    for _, slot in ipairs(chrome.background) do
+    chrome.background_art:Show(visible)
+    for _, slot in ipairs(chrome.background_fills) do
         wd_screen.set_shown(slot, visible)
     end
     for _, slot in ipairs(chrome.fills) do
         wd_screen.set_shown(slot, visible)
     end
-    chrome.border:Show(visible)
+    chrome.border_static:Show(visible)
     chrome.title:Show(visible)
     chrome.colon:Show(visible)
     for _, slot in ipairs(chrome.tm) do
@@ -407,16 +416,16 @@ function build(cfg)
     local chrome = { init = cfg.init, layout = layout, elements = {}, tm = {} }
     chrome.kit = new_kit(cfg.wnd, layout.style)
     local screen = layout.bg
-    chrome.background =
+    chrome.background_fills =
         new_fills(chrome.kit, { { role = "background", x = screen[1], y = screen[2], w = screen[3], h = screen[4] } })
 
-    chrome.bg = add_chrome_element(chrome, "bg", layout.bg)
-    binder.set(chrome.bg, BACKGROUND_ID)
+    chrome.background_art = add_chrome_element(chrome, "bg", layout.bg)
+    binder.set(chrome.background_art, cfg.background_tex)
     chrome.fills = new_fills(chrome.kit, cfg.fills)
-    local border, border_element = add_chrome_element(chrome, "border", layout.bg)
-    border_element.role = "border"
-    binder.set(border, cfg.border_tex)
-    chrome.border = border
+    local border_static, border_element = add_chrome_element(chrome, "border", layout.bg)
+    border_element.role = "border_static"
+    binder.set(border_static, cfg.border_static_tex)
+    chrome.border_static = border_static
     chrome.title = add_title(chrome, cfg.title_tex)
 
     local emblem, emblem_element = add_chrome_element(chrome, "emblem", layout.emblem)

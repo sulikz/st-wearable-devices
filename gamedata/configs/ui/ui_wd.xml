@@ -5,7 +5,7 @@
     <wd>
 
         <bg stretch="1">
-            <texture shader="wd\crt">wd_promin_background</texture>
+            <texture shader="wd\crt">wd_promin_background_bio</texture>
         </bg>
         <border stretch="1">
             <texture shader="wd\crt">wd_promin_border_bio</texture>
