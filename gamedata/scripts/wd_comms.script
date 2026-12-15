@@ -436,6 +436,9 @@ local function add_match(match, obj, community)
 end
 
 local function is_speaker(obj, name, icon)
+    if not obj.character_name then
+        return false
+    end
     return obj:character_name() == name and obj:alive() and (icon == nil or obj:character_icon() == icon)
 end
 
