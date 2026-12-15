@@ -1,5 +1,5 @@
 local FILL_ID = wd_screen.FILL_ID
-local BOX_ROLES = { fill = "fill", border = "border" }
+local BOX_ROLES = { fill = "fill", border = "border_static" }
 
 SOFT_FILLS = {
     bar = { id = "wd_soft_bar", texels = 16, visible = 13 },
@@ -21,6 +21,11 @@ function new_widget(parent, texture_id, binder)
     widget:Show(false)
     parent:AttachChild(widget)
     return widget
+end
+
+function get_fill_rect(left, top, width, height, border_w)
+    local half = border_w / 2
+    return left + half, top + half, width - border_w, height - border_w
 end
 
 function place_soft_fill(slot, left, top, width, height)
@@ -116,7 +121,7 @@ function new(cfg)
     end
 
     function kit.new_block(block_cfg)
-        local role = block_cfg.role or "text"
+        local role = block_cfg.role or "primary"
         local entry = { role = role, accents = {} }
         block_cfg.binder = binder
         block_cfg.font = font
@@ -140,7 +145,7 @@ function new(cfg)
 
     function kit.new_text(opts)
         local accents = {}
-        local text = { holder = kit.new_holder(opts.parent), shown = false, role = "text" }
+        local text = { holder = kit.new_holder(opts.parent), shown = false, role = "primary" }
         text.line = wd_text.new_line({
             parent = text.holder,
             binder = binder,
@@ -151,7 +156,7 @@ function new(cfg)
             width = opts.width,
             height = opts.height or style.text_h,
             align = opts.align,
-            tint = tints.text,
+            tint = tints.primary,
             tints = accents,
         })
         text.line.set_visible(false)
@@ -232,12 +237,12 @@ function new(cfg)
         function box.place(left, top, width, height)
             local half = border_w / 2
             if box.fill then
-                place_widget(box.fill.widget, left, top, width, height)
+                place_widget(box.fill.widget, get_fill_rect(left, top, width, height, border_w))
             end
             place_soft_fill(box.edges[1], left - half, top - half, width + border_w, border_w)
             place_soft_fill(box.edges[2], left - half, top + height - half, width + border_w, border_w)
-            place_soft_fill(box.edges[3], left - half, top - half, border_w, height + border_w)
-            place_soft_fill(box.edges[4], left + width - half, top - half, border_w, height + border_w)
+            place_soft_fill(box.edges[3], left - half, top + half, border_w, height - border_w)
+            place_soft_fill(box.edges[4], left + width - half, top + half, border_w, height - border_w)
         end
 
         function box.set_visible(flag)
@@ -260,7 +265,7 @@ function new(cfg)
 
     function kit.new_cell(opts)
         local text_h = opts.text_h or style.text_h
-        local cell = { text_width = 0, shown = false, role = "text", text_h = text_h }
+        local cell = { text_width = 0, shown = false, role = "primary", text_h = text_h }
         local parent = opts.parent
         if opts.box ~= false then
             cell.box = kit.new_box(opts.roles, parent)
@@ -268,7 +273,7 @@ function new(cfg)
         local icon = opts.icon
         local box_x, box_y, box_w, box_h
         if icon then
-            cell.icon = kit.new_image(icon.id, "text", parent)
+            cell.icon = kit.new_image(icon.id, "primary", parent)
         end
         local function read_label_width()
             local aspect = wd_screen.get_texture_aspect(cell.label.widget)
@@ -276,7 +281,7 @@ function new(cfg)
         end
 
         if opts.label then
-            cell.label = kit.new_image(opts.label, "text", parent)
+            cell.label = kit.new_image(opts.label, "primary", parent)
             read_label_width()
         end
         if opts.chars then
@@ -290,7 +295,7 @@ function new(cfg)
                 x = 0,
                 y = 0,
                 height = text_h,
-                tint = tints.text,
+                tint = tints.primary,
                 tints = cell.accents,
             })
             cell.line.set_visible(false)

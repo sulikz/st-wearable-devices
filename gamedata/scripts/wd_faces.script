@@ -5,22 +5,22 @@ MODULES = {
     [4] = "face_arcs_mono_limbs",
 }
 
-CLASSIC_THEME = "classic"
+CLASSIC_LAYOUT = "classic"
 
-THEMES = {
-    { id = CLASSIC_THEME, label = "Classic", faces = { 1 } },
+LAYOUTS = {
+    { id = CLASSIC_LAYOUT, label = "Classic", faces = { 1 } },
     { id = "arcs_mono", label = "Arcs Monochromatic", faces = { 2, 4, 3 } },
 }
 
-local themed = {}
-for _, theme in ipairs(THEMES) do
-    for _, face_id in ipairs(theme.faces) do
-        assert(not themed[face_id], "wd_faces: face " .. face_id .. " is listed by two themes")
-        themed[face_id] = true
+local placed = {}
+for _, layout in ipairs(LAYOUTS) do
+    for _, face_id in ipairs(layout.faces) do
+        assert(not placed[face_id], "wd_faces: face " .. face_id .. " is listed by two layouts")
+        placed[face_id] = true
     end
 end
 for face_id in pairs(MODULES) do
-    assert(themed[face_id], "wd_faces: face " .. face_id .. " belongs to no theme")
+    assert(placed[face_id], "wd_faces: face " .. face_id .. " belongs to no layout")
 end
 
 function get_module(face_id)
@@ -46,10 +46,10 @@ function is_offered(config, face_id)
     return is_listed(config.FACES, face_id) and is_available(face_id)
 end
 
-function get_theme_of(face_id)
-    for _, theme in ipairs(THEMES) do
-        if is_listed(theme.faces, face_id) then
-            return theme
+function get_layout_of(face_id)
+    for _, layout in ipairs(LAYOUTS) do
+        if is_listed(layout.faces, face_id) then
+            return layout
         end
     end
     return nil
@@ -68,13 +68,13 @@ function get_face_id(config)
     return nil
 end
 
-function get_theme(config)
-    return get_theme_of(get_face_id(config))
+function get_layout(config)
+    return get_layout_of(get_face_id(config))
 end
 
-function get_offered_faces(config, theme)
+function get_offered_faces(config, layout)
     local offered = {}
-    for _, face_id in ipairs(theme.faces) do
+    for _, face_id in ipairs(layout.faces) do
         if is_offered(config, face_id) then
             offered[#offered + 1] = face_id
         end
@@ -82,11 +82,11 @@ function get_offered_faces(config, theme)
     return offered
 end
 
-function get_offered_themes(config)
+function get_offered_layouts(config)
     local offered = {}
-    for _, theme in ipairs(THEMES) do
-        if get_offered_faces(config, theme)[1] then
-            offered[#offered + 1] = theme
+    for _, layout in ipairs(LAYOUTS) do
+        if get_offered_faces(config, layout)[1] then
+            offered[#offered + 1] = layout
         end
     end
     return offered
@@ -102,21 +102,21 @@ local function get_index_of(list, value)
 end
 
 function get_numbered_face_id(config, number)
-    local offered = get_offered_faces(config, get_theme(config))
+    local offered = get_offered_faces(config, get_layout(config))
     return offered[2] and offered[number]
 end
 
-function new_theme_field(config, on_change)
+function new_layout_field(config, on_change)
     local field = wd_gui.new_enum(function()
         local labels = {}
-        for index, theme in ipairs(get_offered_themes(config)) do
-            labels[index] = theme.label
+        for index, layout in ipairs(get_offered_layouts(config)) do
+            labels[index] = layout.label
         end
         return labels
     end, function()
-        return get_index_of(get_offered_themes(config), get_theme(config))
+        return get_index_of(get_offered_layouts(config), get_layout(config))
     end, function(index)
-        return get_offered_faces(config, get_offered_themes(config)[index])[1]
+        return get_offered_faces(config, get_offered_layouts(config)[index])[1]
     end, { no_apply = true })
     field.on_change = on_change
     return field

@@ -3,9 +3,10 @@ local px = d_promin_config.get_px()
 local set_shown = wd_screen.set_shown
 
 local TITLE_TEXTURE = "wd_promin_title_comms"
+local BACKGROUND_TEXTURE = "wd_promin_background_comms"
 local FLASH_MS = 300
 local SQUAD_REFRESH_MS = 500
-local CHIP_ROLES = { fill = "surface", border = "border" }
+local CHIP_ROLES = { fill = "inner", border = "border_dynamic" }
 local TEXTS = {
     empty = "NO TRANSMISSIONS",
     older = "%d OLDER",
@@ -14,14 +15,14 @@ local TEXTS = {
 
 LAYOUTS = {
     [d_promin_config.DEFAULT_THEME] = {
-        border = "wd_promin_border_comms",
+        border_static_tex = "wd_promin_border_comms",
         track = { w = 4, min_thumb = 24 },
-        band = { chip_top = 3, chip_h = 26, chip_inset = 8, chip_chars = 12, arrow = 12 },
+        scroll_chip = { h = 26, gap = 6, chars = 12, arrow = 12 },
     },
     [d_promin_config.LARGE_THEME] = {
-        border = "wd_promin_border_comms_large",
+        border_static_tex = "wd_promin_border_comms_large",
         track = { w = 4, min_thumb = 24 },
-        band = { chip_top = 5, chip_h = 30, chip_inset = 8, chip_chars = 12, arrow = 14, text_h = 23 },
+        scroll_chip = { h = 30, gap = 8, chars = 12, arrow = 14, text_h = 23 },
     },
 }
 
@@ -29,34 +30,28 @@ local function new_arrow(id, size)
     return { id = id, w = px.w(size), h = px.h(size) }
 end
 
-local function new_chip(kit, arrow_id, band)
+local function new_scroll_chip(kit, arrow_id, scroll_chip)
     return kit.new_cell({
-        icon = new_arrow(arrow_id, band.arrow),
-        chars = band.chip_chars,
+        icon = new_arrow(arrow_id, scroll_chip.arrow),
+        chars = scroll_chip.chars,
         align = "center",
         roles = CHIP_ROLES,
-        text_h = band.text_h and px.h(band.text_h),
+        text_h = scroll_chip.text_h and px.h(scroll_chip.text_h),
     })
 end
 
-local function build_bands(page, kit, rows_layout, band)
-    local feed = rows_layout.feed
-    local band_h = rows_layout.band_h
+local function build_scroll_chips(page, kit, rows_layout, scroll_chip)
     local view = rows_layout.view
     local text = rows_layout.text
     local line_v = wd_panel.SOFT_FILLS.line_v
-    page.track = { fill = kit.new_soft_fill("inactive", line_v), thumb = kit.new_soft_fill("secondary", line_v) }
-    local top_box = kit.new_box()
-    px.place_box(top_box, feed.x, feed.top, feed.w, band_h)
-    page.top_band = { box = top_box, chip = new_chip(kit, "wd_comms_icon_arrow_up", band) }
-    local bottom_box = kit.new_box()
-    px.place_box(bottom_box, feed.x, feed.bottom - band_h, feed.w, band_h)
-    page.bottom_band = { box = bottom_box, chip = new_chip(kit, "wd_comms_icon_arrow_down", band) }
+    page.track = { fill = kit.new_soft_fill("disabled", line_v), thumb = kit.new_soft_fill("secondary", line_v) }
+    page.older = new_scroll_chip(kit, "wd_comms_icon_arrow_up", scroll_chip)
+    page.newer = new_scroll_chip(kit, "wd_comms_icon_arrow_down", scroll_chip)
     page.empty = kit.new_text({ chars = #TEXTS.empty, width = px.w(view.w), align = "center", height = px.h(text.h) })
     page.empty.place(px.x(view.x), px.y(view.top + (view.h - text.h) / 2))
 end
 
-local function new_bare_page(chrome)
+local function new_chrome_only_page(chrome)
     return {
         chrome = chrome,
         set_visible = chrome.set_visible,
@@ -80,7 +75,7 @@ local function new_page(ctx, chrome, kit, layout)
         width = text_cfg.w,
         max_chars = row_chars,
         view_h = view_cfg.h,
-        shrink = view_cfg.shrink,
+        cover = layout.scroll_chip.h + layout.scroll_chip.gap,
         row_h = rows_layout.row_h,
         head_h = rows_layout.head_h,
         pad_top = rows_layout.pad_top,
@@ -89,7 +84,7 @@ local function new_page(ctx, chrome, kit, layout)
         divider_h = rows_layout.divider_h,
     })
     page.rows = d_promin_comms_rows_ui.new(kit, ctx.wnd, row_chars, rows_layout)
-    build_bands(page, kit, rows_layout, layout.band)
+    build_scroll_chips(page, kit, rows_layout, layout.scroll_chip)
     page.sidebar = d_promin_comms_sidebar_ui.new(kit, d_promin_comms_sidebar_ui.LAYOUTS[ctx.theme])
     local allow_squad = wd_core.throttle(SQUAD_REFRESH_MS)
 
@@ -111,51 +106,38 @@ local function new_page(ctx, chrome, kit, layout)
     local jump_pending = false
     local rendered = {}
 
-    local function set_chip_text(chip, text)
+    local function show_scroll_chip(chip, text, top)
         chip.set_text(text)
-        return chip.get_content_width() + 2 * kit.style.pad
+        local art_w = math.ceil(px.get_art_w(chip.get_content_width() + 2 * kit.style.pad))
+        local left = math.floor(rows_layout.rule.center - art_w / 2 + 0.5)
+        chip.place(px.x(left), px.y(top), px.w(art_w), px.h(layout.scroll_chip.h))
+        chip.set_visible(true)
     end
 
-    local function draw_top_band(view)
-        local band = page.top_band
-        local feed_cfg = rows_layout.feed
-        local band_cfg = layout.band
-        band.box.set_visible(true)
-        local chip = band.chip
+    local function draw_older_chip(view)
         local older_count = view.older_count
         if older_count == 0 then
-            chip.set_visible(false)
+            page.older.set_visible(false)
             return
         end
-        local width = set_chip_text(chip, string.format(TEXTS.older, older_count))
-        local right = px.x(feed_cfg.x + feed_cfg.w - band_cfg.chip_inset)
-        chip.place(right - width, px.y(feed_cfg.top + band_cfg.chip_top), width, px.h(band_cfg.chip_h))
-        chip.set_role("secondary")
-        chip.set_visible(true)
+        page.older.set_role("secondary")
+        show_scroll_chip(page.older, string.format(TEXTS.older, older_count), view_cfg.top)
     end
 
-    local function draw_bottom_band(view)
-        local band = page.bottom_band
-        local chip = band.chip
+    local function draw_newer_chip(view)
         local newer_count = view.newer_count
-        local shown = not view.live and newer_count > 0
-        band.box.set_visible(shown)
-        if not shown then
+        local chip = page.newer
+        if view.live or newer_count == 0 then
             chip.set_visible(false)
             return
         end
-        local feed_cfg = rows_layout.feed
-        local band_cfg = layout.band
-        local new_below = view.new_below
-        local lit = new_below > 0
-        local text = lit and d_promin_comms_feed.format_new(new_below) or string.format(TEXTS.newer, newer_count)
-        local width = set_chip_text(chip, text)
-        local top = feed_cfg.bottom - rows_layout.band_h + band_cfg.chip_top
-        chip.place(px.x(rows_layout.rule.center) - width / 2, px.y(top), width, px.h(band_cfg.chip_h))
-        kit.set_role(chip.box.fill, lit and "primary" or "surface")
-        chip.box.set_role(lit and "primary" or "border")
+        local unread_below = view.unread_below
+        local lit = unread_below > 0
+        kit.set_role(chip.box.fill, lit and "primary" or "inner")
+        chip.box.set_role(lit and "primary" or "border_dynamic")
         chip.set_role(lit and "fill" or "secondary")
-        chip.set_visible(true)
+        local text = lit and d_promin_comms_feed.format_new(unread_below) or string.format(TEXTS.newer, newer_count)
+        show_scroll_chip(chip, text, view_cfg.top + view_cfg.h - layout.scroll_chip.h)
     end
 
     local function draw_track(view)
@@ -168,7 +150,7 @@ local function new_page(ctx, chrome, kit, layout)
             return
         end
         local spec = layout.track
-        local track_h = view.view_h
+        local track_h = view_cfg.h
         local thumb_h = math.max(spec.min_thumb, track_h * track_h / content_h)
         local ratio = clamp(view.scroll_top / (content_h - view_cfg.h), 0, 1)
         local track_x = rows_layout.track_x
@@ -185,8 +167,8 @@ local function new_page(ctx, chrome, kit, layout)
             rows.hide()
             page.empty.show(TEXTS.empty, "secondary")
         end
-        draw_top_band(view)
-        draw_bottom_band(view)
+        draw_older_chip(view)
+        draw_newer_chip(view)
         draw_track(view)
         page.sidebar.show(focus_entry)
     end
@@ -195,10 +177,8 @@ local function new_page(ctx, chrome, kit, layout)
         rows.hide()
         set_shown(page.track.fill, false)
         set_shown(page.track.thumb, false)
-        page.top_band.box.set_visible(false)
-        page.top_band.chip.set_visible(false)
-        page.bottom_band.box.set_visible(false)
-        page.bottom_band.chip.set_visible(false)
+        page.older.set_visible(false)
+        page.newer.set_visible(false)
         page.empty.set_visible(false)
     end
 
@@ -318,6 +298,11 @@ local function new_page(ctx, chrome, kit, layout)
     return page
 end
 
+local function get_sidebar_fill(theme)
+    local sidebar = d_promin_comms_sidebar_ui.LAYOUTS[theme]
+    return d_promin_chrome_ui.get_panel_fill(px.x(sidebar.x), px.y(sidebar.top), px.w(sidebar.w), px.h(sidebar.panel_h))
+end
+
 local function get_view_fill(theme)
     local feed = d_promin_comms_rows_ui.LAYOUTS[theme].feed
     return {
@@ -334,13 +319,14 @@ function build(ctx)
     local chrome = d_promin_chrome_ui.build({
         init = ctx.init,
         theme = ctx.theme,
-        border_tex = layout.border,
-        fills = { get_view_fill(ctx.theme) },
+        background_tex = BACKGROUND_TEXTURE,
+        border_static_tex = layout.border_static_tex,
+        fills = { get_view_fill(ctx.theme), get_sidebar_fill(ctx.theme) },
         title_tex = TITLE_TEXTURE,
         wnd = ctx.wnd,
     })
     if not chrome.kit then
-        return new_bare_page(chrome)
+        return new_chrome_only_page(chrome)
     end
     return new_page(ctx, chrome, chrome.page_kit, layout)
 end

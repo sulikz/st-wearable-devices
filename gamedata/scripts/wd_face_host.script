@@ -175,9 +175,9 @@ function new(spec)
             ecg_shader = config.SCREEN.ecg_shader,
             get_brightness = get_brightness,
             get_tint = tinter.get_tint,
-            get_fill = tinter.get_fill,
+            get_arc = tinter.get_arc,
             get_ecg = tinter.get_ecg,
-            get_body = tinter.get_body,
+            get_gauge = tinter.get_gauge,
             get_target_distance = function()
                 return target_distance
             end,

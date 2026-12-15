@@ -6,7 +6,7 @@ local set_shown = wd_screen.set_shown
 local place_widget = wd_screen.place_widget
 local SOFT_FILLS = wd_panel.SOFT_FILLS
 
-BORDER = "wd_promin_border_bio_large"
+BORDER_STATIC_TEXTURE = "wd_promin_border_bio_large"
 
 local NONE = "\151"
 local NO_TIMER = "--:--"
@@ -33,7 +33,7 @@ local function get_label_id(text)
 end
 
 local function new_icon(kit, page, name, x, y, role, size)
-    local image = kit.new_image(ICON_PREFIX .. name, role or "text")
+    local image = kit.new_image(ICON_PREFIX .. name, role or "primary")
     size = size or baked.ICON
     px.place(image.widget, x, y, size, size)
     page.slots[#page.slots + 1] = image
@@ -64,13 +64,13 @@ local function new_cell(kit, page, opts, x, y, w)
 end
 
 local function new_level(kit, page, profile, role)
-    local slot = kit.new_soft_fill(role or "text", profile)
+    local slot = kit.new_soft_fill(role or "primary", profile)
     page.slots[#page.slots + 1] = slot
     return slot
 end
 
 local function new_bar(kit, page, rect, track)
-    local bar = kit.new_bar({ level = "text", inset = px.w(track.inset) })
+    local bar = kit.new_bar({ level = "primary", inset = px.w(track.inset) })
     px.place_box(bar, rect[1] + track.x, rect[2] + track.y, track.w, track.h)
     page.bars[#page.bars + 1] = bar
     return bar
@@ -89,13 +89,14 @@ local function build_effects(kit, page)
     for index, effect in ipairs(health.EFFECTS) do
         local rect = get_tile_rect(grid, index, grid.columns)
         local tile = { effect = effect, seconds = 0 }
-        tile.icon = new_icon(kit, page, effect.icon, rect[1] + (rect[3] - baked.ICON) / 2, rect[2] + spec.icon_y, "dim")
+        tile.icon =
+            new_icon(kit, page, effect.icon, rect[1] + (rect[3] - baked.ICON) / 2, rect[2] + spec.icon_y, "disabled")
         tile.timer = new_text(kit, page, {
             chars = TIMER_CHARS,
             width = px.w(rect[3]),
             align = "center",
         }, rect[1], rect[2] + spec.timer_y)
-        tile.track = new_level(kit, page, SOFT_FILLS.bar, "dim")
+        tile.track = new_level(kit, page, SOFT_FILLS.bar, "disabled")
         tile.level = new_level(kit, page, SOFT_FILLS.bar)
         tile.rect = { rect[1] + track.x, rect[2] + track.y, track.w, track.h }
         px.place_soft_fill(tile.track, tile.rect[1], tile.rect[2], tile.rect[3], tile.rect[4])
@@ -116,7 +117,7 @@ local function build_needs(kit, page)
         local rect = get_tile_rect(grid, index, grid.columns)
         local value_w = px.w(rect[3] - value.x - value.right)
         needs[key] = {
-            icon = new_icon(kit, page, key, rect[1] + icon.x, rect[2] + icon.y, "text", icon.size),
+            icon = new_icon(kit, page, key, rect[1] + icon.x, rect[2] + icon.y, "primary", icon.size),
             value = new_text(
                 kit,
                 page,
@@ -156,7 +157,7 @@ local function build_vitals(kit, digits_kit, page)
                 vital.icon,
                 rect[1] + rect[3] - spec.icon.right - spec.icon.size,
                 rect[2] + spec.icon.y,
-                "text",
+                "primary",
                 spec.icon.size
             ),
             number = new_text(
@@ -186,7 +187,7 @@ local function build_vitals(kit, digits_kit, page)
     local stamina = tiles.stamina
     local track, tick = spec.track, spec.tick
     local rect = stamina.rect
-    stamina.cap = new_level(kit, page, SOFT_FILLS.bar, "inactive")
+    stamina.cap = new_level(kit, page, SOFT_FILLS.bar, "disabled")
     stamina.tick = new_level(kit, page, SOFT_FILLS.line_v)
     stamina.cap_rect = {
         x = px.x(rect[1] + track.x + track.inset),
@@ -236,7 +237,7 @@ local function build_geiger(kit, page)
         reading = new_row("rad", health.GEIGER_OFF.reading.text, rows.reading),
         shield = new_row("prot_rad", health.GEIGER_OFF.shield.text, rows.shield),
         bar = new_bar(kit, page, { spec.x, rows.scale }, track),
-        marker = kit.new_soft_fill("text", SOFT_FILLS.line_v),
+        marker = kit.new_soft_fill("primary", SOFT_FILLS.line_v),
         steps = steps,
         marker_rect = {
             x = px.x(spec.x + track.x + track.inset),
@@ -257,7 +258,7 @@ end
 
 local function show_booster(kit, tile)
     local active = tile.seconds > 0
-    local role = active and "text" or "dim"
+    local role = active and "primary" or "disabled"
     show_role(kit, tile.icon, role)
     set_shown(tile.level, active)
     if not active then
@@ -286,11 +287,11 @@ end
 
 local function show_need(kit, need, role, text)
     if not text then
-        show_role(kit, need.icon, "dim")
-        need.value.show(NONE, "dim")
+        show_role(kit, need.icon, "disabled")
+        need.value.show(NONE, "disabled")
         return
     end
-    show_role(kit, need.icon, "text")
+    show_role(kit, need.icon, "primary")
     need.value.show(text, role)
 end
 
@@ -321,8 +322,8 @@ local function show_weight(kit, need, conditions)
     end
     need.small_shown = small
     other.set_visible(false)
-    show_role(kit, need.icon, "text")
-    line.show(text, total > max and "crit" or "text")
+    show_role(kit, need.icon, "primary")
+    line.show(text, total > max and "crit" or "primary")
 end
 
 local function place_unit(digits_kit, tile, number)
@@ -338,7 +339,7 @@ end
 local function set_notice_shown(tile, flag)
     for _, line in ipairs(tile.notice) do
         if flag then
-            line.show(line.word, "dim")
+            line.show(line.word, "disabled")
         else
             line.set_visible(false)
         end
@@ -366,8 +367,8 @@ local function set_dose_readable(kit, tile, readable)
         return
     end
     tile.shown_readable = readable
-    kit.set_role(tile.icon, readable and "text" or "dim")
-    kit.set_role(tile.label, readable and "secondary" or "dim")
+    kit.set_role(tile.icon, readable and "primary" or "disabled")
+    kit.set_role(tile.label, readable and "secondary" or "disabled")
     set_notice_shown(tile, not readable)
     if not readable then
         tile.number.set_visible(false)
@@ -445,7 +446,7 @@ local VIEW = {
 }
 
 function build(ctx)
-    local page = health.new_page(ctx, { border = BORDER, boxes = baked.BOXES }, VIEW)
+    local page = health.new_page(ctx, { border_static_tex = BORDER_STATIC_TEXTURE, boxes = baked.BOXES }, VIEW)
     page.slots, page.texts, page.cells, page.bars = {}, {}, {}, {}
     local kit = page.chrome.page_kit
     local digits_kit = kit

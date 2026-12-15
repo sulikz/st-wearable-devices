@@ -56,7 +56,7 @@ function new(cfg)
     local width = cfg.width
     local max_chars = cfg.max_chars
     local view_h = cfg.view_h
-    local shrink = cfg.shrink
+    local cover = cfg.cover
     local row_h = cfg.row_h
     local head_h = cfg.head_h
     local pad_top = cfg.pad_top
@@ -72,9 +72,9 @@ function new(cfg)
     local seen_id = 0
     local focus_id = nil
     local live = true
-    local rule_id = nil
-    local placed_rule = nil
-    local placed_owner = nil
+    local unread_rule_id = nil
+    local unread_rule_block = nil
+    local unread_rule_owner = nil
     local scroll_top = 0
     local content_h = 0
     local blocks = {}
@@ -149,19 +149,19 @@ function new(cfg)
         local next_blocks = { new_rule_block("start", START_LABEL, divider_h) }
         local next_by_id = {}
         local next_wraps = {}
-        local rule_block = nil
-        local rule_owner = nil
         local last_entry = nil
+        unread_rule_block = nil
+        unread_rule_owner = nil
         for index, entry in ipairs(entries) do
             local previous = last_entry
             if last_entry and not is_same_day(last_entry, entry) then
                 next_blocks[#next_blocks + 1] = new_rule_block("day", format_date(entry), divider_h)
                 previous = nil
             end
-            if rule_id and not rule_block and entry.id >= rule_id then
-                rule_block = new_rule_block("new", format_new(#entries - index + 1), divider_h)
-                next_blocks[#next_blocks + 1] = rule_block
-                rule_owner = entry.id
+            if unread_rule_id and not unread_rule_block and entry.id >= unread_rule_id then
+                unread_rule_block = new_rule_block("new", format_new(#entries - index + 1), divider_h)
+                next_blocks[#next_blocks + 1] = unread_rule_block
+                unread_rule_owner = entry.id
                 previous = nil
             end
             local head = not is_follow_up(previous, entry, group_minutes)
@@ -171,8 +171,6 @@ function new(cfg)
             last_entry = entry
         end
         place_blocks(next_blocks)
-        placed_rule = rule_block
-        placed_owner = rule_owner
         blocks_by_id = next_by_id
         wraps = next_wraps
     end
@@ -197,7 +195,7 @@ function new(cfg)
 
     local function get_view_bottom()
         if is_newer_below() then
-            return scroll_top + view_h - shrink
+            return scroll_top + view_h - cover
         end
         return scroll_top + view_h
     end
@@ -206,7 +204,7 @@ function new(cfg)
         local view_bottom = get_view_bottom()
         local older_count = 0
         local newer_count = 0
-        local new_below = 0
+        local unread_below = 0
         for _, block in ipairs(blocks) do
             if block.kind == "message" and not block.focus then
                 if is_above(block.top, scroll_top) then
@@ -215,7 +213,7 @@ function new(cfg)
                 if is_below(block.top + block.height, view_bottom) then
                     newer_count = newer_count + 1
                     if block.unread then
-                        new_below = new_below + 1
+                        unread_below = unread_below + 1
                     end
                 end
             end
@@ -229,10 +227,10 @@ function new(cfg)
         view.focus_id = focus_id
         view.older_count = older_count
         view.newer_count = newer_count
-        view.new_below = new_below
+        view.unread_below = unread_below
     end
 
-    local function commit()
+    local function apply_scroll()
         local max_top = content_h - view_h
         if live then
             scroll_top = max_top
@@ -246,22 +244,26 @@ function new(cfg)
         if first and first.id == focus_id then
             return 0
         end
-        return placed_owner == focus_id and placed_rule.top or block.top
+        return unread_rule_owner == focus_id and unread_rule_block.top or block.top
+    end
+
+    local function get_reveal_top(top)
+        return math.max(top - cover, 0)
     end
 
     local function reveal_focus()
         local block = blocks_by_id[focus_id]
         local top = get_focus_top(block)
         local bottom = block.top + block.height
-        local above = is_above(top, scroll_top)
+        local reveal_top = get_reveal_top(top)
+        local above = is_above(reveal_top, scroll_top)
         if not above and not is_below(bottom, get_view_bottom()) then
             return
         end
-        local room = view_h - shrink
-        if above or is_below(bottom - top, room) then
-            scroll_top = top
+        if above or is_below(bottom - reveal_top, view_h - cover) then
+            scroll_top = reveal_top
         else
-            scroll_top = bottom - room
+            scroll_top = bottom - view_h + cover
         end
     end
 
@@ -279,7 +281,7 @@ function new(cfg)
         if reveal and not live then
             reveal_focus()
         end
-        commit()
+        apply_scroll()
     end
 
     local function find_index(id)
@@ -291,7 +293,7 @@ function new(cfg)
         return nil
     end
 
-    local function focus_index(index)
+    local function set_focus_index(index)
         local entry = entries[index]
         if not entry then
             return false
@@ -338,12 +340,12 @@ function new(cfg)
         local newest = entries[#entries]
         focus_id = newest and newest.id
         live = true
-        rule_id = nil
+        unread_rule_id = nil
         for _, entry in ipairs(entries) do
             if entry.id > seen_id then
                 focus_id = entry.id
                 live = false
-                rule_id = entry.id
+                unread_rule_id = entry.id
                 break
             end
         end
@@ -357,38 +359,38 @@ function new(cfg)
         end
         local block = blocks_by_id[focus_id]
         if direction > 0 then
-            local focus_top = get_focus_top(block)
-            if is_above(focus_top, scroll_top) then
+            local reveal_top = get_reveal_top(get_focus_top(block))
+            if is_above(reveal_top, scroll_top) then
                 live = false
-                scroll_top = math.max(focus_top, scroll_top - step)
-                commit()
+                scroll_top = math.max(reveal_top, scroll_top - step)
+                apply_scroll()
                 return true
             end
-            return focus_index(index - 1)
+            return set_focus_index(index - 1)
         end
         local bottom = block.top + block.height
         if is_below(bottom, get_view_bottom()) then
-            scroll_top = math.min(scroll_top + step, bottom - view_h + shrink)
-            commit()
+            scroll_top = math.min(scroll_top + step, bottom - view_h + cover)
+            apply_scroll()
             return true
         end
         if index == #entries then
             local changed = not live
             live = true
-            commit()
+            apply_scroll()
             return changed
         end
-        return focus_index(index + 1)
+        return set_focus_index(index + 1)
     end
 
     function feed.jump_latest()
         local newest = entries[#entries]
         if newest and newest.id ~= focus_id then
-            focus_index(#entries)
+            set_focus_index(#entries)
             return
         end
         live = true
-        commit()
+        apply_scroll()
     end
 
     function feed.get_view()
@@ -396,6 +398,6 @@ function new(cfg)
     end
 
     rebuild()
-    commit()
+    apply_scroll()
     return feed
 end

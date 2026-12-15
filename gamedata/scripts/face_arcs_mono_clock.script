@@ -34,9 +34,9 @@ local function new_clock_line(face, ctx, font, row, chars)
     return ctx.new_text_line({ parent = face, binder = face.binder, font = font, max_chars = chars, row = row })
 end
 
-class("UIFaceArcsMonochromatic")(CUIScriptWnd)
+class("UIFaceArcsMonoClock")(CUIScriptWnd)
 
-function UIFaceArcsMonochromatic:__init(ctx)
+function UIFaceArcsMonoClock:__init(ctx)
     super()
     self.ctx = ctx
     self.binder = wd_screen.new_binder(ctx.shader)
@@ -45,7 +45,7 @@ function UIFaceArcsMonochromatic:__init(ctx)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs_mono_clock.xml")
     xml:InitWindow("face_arcs_mono_clock", 0, self)
-    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_clock:face")
+    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_clock:face", "clock")
     self.rule = xml:InitStatic("face_arcs_mono_clock:rule", self)
     self.binder.set(self.rule, wd_panel.SOFT_FILLS.line_h.id)
     self.weather = xml:InitStatic("face_arcs_mono_clock:weather", self)
@@ -62,7 +62,7 @@ function UIFaceArcsMonochromatic:__init(ctx)
         wd_face_baked.ARCS_MONO_MONTH_YEAR_ROW,
         wd_face_baked.ARCS_MONO_MONTH_YEAR_CHARS
     )
-    self.tinted = {}
+    self.dimmed = {}
     ctx.fit({ self.rule, self.weather, self.day_chip })
     self.rule_color = wd_screen.new_color_group({ self.rule })
     self.primary_color = wd_screen.new_color_group({ self.weather, self.day_chip })
@@ -70,7 +70,7 @@ function UIFaceArcsMonochromatic:__init(ctx)
     self:build_needs(xml)
 end
 
-function UIFaceArcsMonochromatic:build_needs(xml)
+function UIFaceArcsMonoClock:build_needs(xml)
     local sprites = wd_face_arcs.SPRITES_TEXTURE
     local body_binder = wd_screen.new_binder(self.ctx.body_shader)
     local windows = {}
@@ -99,17 +99,17 @@ function UIFaceArcsMonochromatic:build_needs(xml)
     end
 end
 
-function UIFaceArcsMonochromatic:update_needs()
+function UIFaceArcsMonoClock:update_needs()
     local ctx = self.ctx
     local palette = wd_face_tones.PALETTE
-    self.track_color.set(ctx.get_tint("ok", palette.inactive))
-    self.rule_color.set(ctx.get_tint("ok", palette.border))
+    self.track_color.set(ctx.get_tint("ok", palette.disabled))
+    self.rule_color.set(ctx.get_tint("ok", palette.border_static))
     local readings = self.need_readings
     readings[1], readings[2], readings[3] = wd_vitals.get_needs(wd_vitals.get_conditions())
     for index, need in ipairs(self.needs) do
         local ratio = readings[index]
         local state = ratio and wd_face_tones.get_state(ratio) or "ok"
-        need.fill_color.set(ctx.get_body(state))
+        need.fill_color.set(ctx.get_gauge(state))
         need.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", palette.secondary))
         ratio = ratio or 0
         if need.ratio ~= ratio then
@@ -120,7 +120,7 @@ function UIFaceArcsMonochromatic:update_needs()
     end
 end
 
-function UIFaceArcsMonochromatic:update_values()
+function UIFaceArcsMonoClock:update_values()
     local hours, minutes = self.ctx.get_time()
     if hours ~= self.hours or minutes ~= self.minutes then
         self.hours, self.minutes = hours, minutes
@@ -153,10 +153,10 @@ function UIFaceArcsMonochromatic:update_values()
     end
 end
 
-function UIFaceArcsMonochromatic:update_pulse()
+function UIFaceArcsMonoClock:update_pulse()
     self.arcs.update_pulse()
 end
 
 function new_screen(ctx)
-    return UIFaceArcsMonochromatic(ctx)
+    return UIFaceArcsMonoClock(ctx)
 end

@@ -1,7 +1,7 @@
 SPRITES_TEXTURE = "wd\\ui\\faces\\arcs_mono\\sprites"
 ICONS_TEXTURE = "wd\\ui\\faces\\arcs_mono\\icons"
 DISC_TEXTURE = "wd\\ui\\faces\\arcs_mono\\disc"
-local BACKGROUND_TEXTURE = "wd\\ui\\faces\\arcs_mono\\background"
+local BACKGROUND_TEXTURE = "wd\\ui\\faces\\arcs_mono\\background_"
 DIAL_TEXTURE = "wd\\ui\\faces\\arcs_mono\\dial"
 local PULSE_STEPS = 32
 local WHITE = { 255, 255, 255 }
@@ -13,7 +13,7 @@ local ARCS = {
     { key = "radiation", read = "get_radiation", rising = true, strict_gated = true },
 }
 
-function new(screen, ctx, dial_xml, dial_node)
+function new(screen, ctx, dial_xml, dial_node, background_name)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs.xml")
     local arc_binder = wd_screen.new_binder(ctx.arc_shader)
@@ -21,7 +21,7 @@ function new(screen, ctx, dial_xml, dial_node)
     local disc = dial_xml:InitStatic(dial_node, screen)
     icon_binder.set(disc, "face_arcs_mono_disc", DISC_TEXTURE)
     local art = dial_xml:InitStatic(dial_node, screen)
-    icon_binder.set(art, "face_arcs_mono_background", BACKGROUND_TEXTURE)
+    icon_binder.set(art, "face_arcs_mono_background_" .. background_name, BACKGROUND_TEXTURE .. background_name)
     local lines = dial_xml:InitStatic(dial_node, screen)
     icon_binder.set(lines, "face_arcs_mono_dial", DIAL_TEXTURE)
     ctx.fit({ disc, art, lines })
@@ -75,17 +75,17 @@ function new(screen, ctx, dial_xml, dial_node)
         local palette = wd_face_tones.PALETTE
         disc_color.set(ctx.get_tint("ok", palette.background))
         art_color.set(ctx.get_tint("ok", WHITE))
-        dial_color.set(ctx.get_tint("ok", palette.border))
-        well_color.set(ctx.get_tint("ok", palette.surface))
+        dial_color.set(ctx.get_tint("ok", palette.border_static))
+        well_color.set(ctx.get_tint("ok", palette.inner))
         local dose_readable = wd_geiger.is_dose_readable()
         for index, spec in ipairs(ARCS) do
             if spec.strict_gated and not dose_readable then
-                arc_colors[index].set(ctx.get_fill(0, "ok"))
-                icon_colors[index].set(ctx.get_tint("ok", palette.inactive))
+                arc_colors[index].set(ctx.get_arc(0, "ok"))
+                icon_colors[index].set(ctx.get_tint("ok", palette.disabled))
             else
                 local ratio = wd_vitals[spec.read]()
                 local state = wd_face_tones.get_state(ratio, spec.rising)
-                arc_colors[index].set(ctx.get_fill(ratio, state))
+                arc_colors[index].set(ctx.get_arc(ratio, state))
                 icon_colors[index].set(ctx.get_tint(state))
             end
         end

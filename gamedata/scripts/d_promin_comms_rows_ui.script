@@ -1,5 +1,5 @@
 local px = d_promin_config.get_px()
-local map_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
+local image_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
 
 local set_shown = wd_screen.set_shown
 local get_sender_icon = d_promin_comms_sidebar_ui.get_sender_icon
@@ -12,21 +12,20 @@ local NEW_RULE = "new"
 local RULE_ROLES = {
     new = { line = "primary", label = "fill" },
     start = { line = "primary", label = "primary" },
-    day = { line = "inactive", label = "secondary" },
+    day = { line = "disabled", label = "secondary" },
 }
 local FONT_BASELINE = 30 / 35
-local PORTRAIT_ROLES = { border = "border" }
+local PORTRAIT_ROLES = { border = "border_dynamic" }
+local TILE_ROLES = { fill = "fill", border = "border_dynamic" }
 
-local CONTENT_GAP = 8
-local BOTTOM_PAD = 10
+local VIEW_PAD = 8
 local TRACK_TO_FRAME = 14
 local TRACK_TO_TEXT = 10
-local TRACK_TO_FLASH = 4
 local FLASH_LEAD = 6
 local FOCUS_TRIM = 2
+local FOCUS_INSET = 3
 
-local function new_layout(layout)
-    local band_h = layout.band_h
+local function complete_layout(layout)
     local feed = layout.feed
     local track_x = layout.track_x
     feed.w = track_x + TRACK_TO_FRAME - feed.x
@@ -37,22 +36,21 @@ local function new_layout(layout)
     rule.right = text.right
     rule.center = (rule.left + rule.right) / 2
     local flash_x = text.x - FLASH_LEAD
-    layout.flash = { x = flash_x, w = track_x - TRACK_TO_FLASH - flash_x }
-    local view_top = feed.top + band_h + CONTENT_GAP
+    layout.flash = { x = flash_x, w = track_x - FOCUS_TRIM - flash_x }
+    local view_top = feed.top + VIEW_PAD
     layout.view = {
         x = feed.x,
         top = view_top,
         w = track_x - feed.x,
-        h = feed.bottom - BOTTOM_PAD - view_top,
-        shrink = band_h + CONTENT_GAP - BOTTOM_PAD,
+        h = feed.bottom - VIEW_PAD - view_top,
     }
-    layout.focus.x = feed.x
-    layout.focus.w = layout.view.w - FOCUS_TRIM
+    layout.focus.x = feed.x + FOCUS_INSET
+    layout.focus.w = layout.view.w - FOCUS_TRIM - FOCUS_INSET
     local head = layout.head
     head.meta_y = head.inset + FONT_BASELINE * (head.h - head.meta_h)
     local head_pitch = layout.pad_top + layout.head_h + layout.pad_bottom + layout.gap
     layout.pools = {
-        rows = math.floor(layout.view.h / layout.row_h),
+        lines = math.floor(layout.view.h / layout.row_h),
         heads = math.ceil(layout.view.h / head_pitch) + 1,
         rules = math.ceil(layout.view.h / (head_pitch + layout.divider_h + layout.gap)) + 2,
     }
@@ -60,11 +58,10 @@ local function new_layout(layout)
 end
 
 LAYOUTS = {
-    [d_promin_config.DEFAULT_THEME] = new_layout({
+    [d_promin_config.DEFAULT_THEME] = complete_layout({
         feed = { x = 77, top = 75, bottom = 575 },
         track_x = 686,
-        band_h = 32,
-        text = { x = 157, h = 18, inset = 3 },
+        text = { x = 159, h = 18, inset = 3 },
         row_h = 24,
         head_h = 24,
         head = { h = 18, meta_h = 18, inset = 3, gap = 16 },
@@ -72,18 +69,17 @@ LAYOUTS = {
         pad_bottom = 6,
         gap = 8,
         divider_h = 28,
-        sender = { x = 85, w = 62, h = 44, glyph = 20, emblem = 24 },
+        sender = { x = 87, w = 62, h = 44, glyph = 20, emblem = 24 },
         unread = { size = 8, top = 8, shift = 18 },
         time = { w = 60, gap = 12, chars = 5 },
         focus = { bar_w = 3 },
-        rule = { left = 85, line_h = 1.5, gap = 10, label_h = 16, chars = 32 },
+        rule = { left = 87, line_h = 2, gap = 10, label_h = 16, chars = 32 },
         chip = { pad = 6, h = 20 },
     }),
-    [d_promin_config.LARGE_THEME] = new_layout({
+    [d_promin_config.LARGE_THEME] = complete_layout({
         feed = { x = 25, top = 75, bottom = 575 },
         track_x = 736,
-        band_h = 40,
-        text = { x = 37, h = 23, inset = 1.5 },
+        text = { x = 35, h = 23, inset = 1.5 },
         row_h = 26,
         head_h = 38,
         head = { h = 33, meta_h = 21, inset = 2, gap = 8 },
@@ -93,8 +89,8 @@ LAYOUTS = {
         divider_h = 32,
         unread = { size = 8, top = 16, shift = 18 },
         time = { w = 60, gap = 12, chars = 5 },
-        focus = { bar_w = 4 },
-        rule = { left = 37, line_h = 1.5, gap = 10, label_h = 23, chars = 32 },
+        focus = { bar_w = 3 },
+        rule = { left = 35, line_h = 2, gap = 10, label_h = 23, chars = 32 },
         chip = { pad = 8, h = 26 },
     }),
 }
@@ -105,7 +101,7 @@ local function is_inside(layout, top, height, bottom)
 end
 
 local function hide_head(head)
-    set_shown(head.square, false)
+    set_shown(head.unread_mark, false)
     head.name.set_visible(false)
     head.faction.set_visible(false)
     head.time.set_visible(false)
@@ -149,14 +145,14 @@ end
 local function build_pools(rows, kit, parent, row_chars, layout)
     local pools = layout.pools
     local text_h = px.h(layout.text.h)
-    rows.focus = { fill = kit.new_fill("surface"), bar = kit.new_soft_fill("primary", wd_panel.SOFT_FILLS.line_v) }
+    rows.focus = { fill = kit.new_fill("inner"), bar = kit.new_soft_fill("primary", wd_panel.SOFT_FILLS.line_v) }
     rows.flash = kit.new_fill("primary")
     rows.rules = {}
     local label_h = px.h(layout.rule.label_h)
     for index = 1, pools.rules do
         rows.rules[index] = {
-            left = kit.new_soft_fill("inactive", wd_panel.SOFT_FILLS.line_h),
-            right = kit.new_soft_fill("inactive", wd_panel.SOFT_FILLS.line_h),
+            left = kit.new_soft_fill("disabled", wd_panel.SOFT_FILLS.line_h),
+            right = kit.new_soft_fill("disabled", wd_panel.SOFT_FILLS.line_h),
             chip = kit.new_fill("primary"),
             label = kit.new_text({ chars = layout.rule.chars, height = label_h }),
         }
@@ -165,11 +161,11 @@ local function build_pools(rows, kit, parent, row_chars, layout)
     rows.portraits = {}
     local sender_slots = layout.sender and pools.heads or 0
     for index = 1, sender_slots do
-        rows.tiles[index] = { box = kit.new_box(), image = kit.new_image(RADIO_ICON, "text") }
+        rows.tiles[index] = { box = kit.new_box(TILE_ROLES), image = kit.new_image(RADIO_ICON, "primary") }
     end
     for index = 1, sender_slots do
         rows.portraits[index] = {
-            image = kit.new_image(wd_screen.FILL_ID, "art", parent, map_binder),
+            image = kit.new_image(wd_screen.FILL_ID, "art", parent, image_binder),
             border = kit.new_box(PORTRAIT_ROLES),
         }
     end
@@ -179,14 +175,14 @@ local function build_pools(rows, kit, parent, row_chars, layout)
     local text_w = px.w(layout.text.w)
     for index = 1, pools.heads do
         rows.heads[index] = {
-            square = kit.new_fill("primary"),
+            unread_mark = kit.new_fill("primary"),
             name = kit.new_text({ chars = kit.get_max_chars(text_w, name_h), height = name_h }),
             faction = kit.new_text({ chars = kit.get_max_chars(text_w, meta_h), height = meta_h }),
             time = kit.new_text({ chars = time.chars, width = px.w(time.w), align = "right", height = meta_h }),
         }
     end
     rows.lines = {}
-    for index = 1, pools.rows do
+    for index = 1, pools.lines do
         rows.lines[index] = kit.new_text({ chars = row_chars, height = text_h })
     end
 end
@@ -197,7 +193,7 @@ function new(kit, parent, row_chars, layout)
     local text_cfg = layout.text
     local rows = {}
     build_pools(rows, kit, parent, row_chars, layout)
-    local cursor = {}
+    local render_state = {}
     local claims = {
         lines = new_claim(rows.lines, get_line_key),
         tiles = new_claim(rows.tiles, get_image_key),
@@ -205,11 +201,11 @@ function new(kit, parent, row_chars, layout)
     }
 
     local function has_room(kind)
-        return claims[kind].pool[cursor[kind] + 1] ~= nil
+        return claims[kind].pool[render_state[kind] + 1] ~= nil
     end
 
     local function add_request(kind, key)
-        local count = cursor[kind] + 1
+        local count = render_state[kind] + 1
         local requests = claims[kind].requests
         local request = requests[count]
         if not request then
@@ -217,7 +213,7 @@ function new(kit, parent, row_chars, layout)
             requests[count] = request
         end
         request.key = key
-        cursor[kind] = count
+        render_state[kind] = count
         return request
     end
 
@@ -238,11 +234,11 @@ function new(kit, parent, row_chars, layout)
         for index = 1, #claim.pool do
             claim.claimed[index] = false
         end
-        for count = 1, cursor[kind] do
+        for count = 1, render_state[kind] do
             local request = requests[count]
             request.slot = claim_slot(claim, request.key)
         end
-        for count = 1, cursor[kind] do
+        for count = 1, render_state[kind] do
             local request = requests[count]
             request.slot = request.slot or claim_slot(claim, nil)
         end
@@ -253,7 +249,7 @@ function new(kit, parent, row_chars, layout)
         local claim = assign_slots(kind)
         local pool = claim.pool
         local requests = claim.requests
-        for count = 1, cursor[kind] do
+        for count = 1, render_state[kind] do
             local request = requests[count]
             draw(pool[request.slot], request)
         end
@@ -282,9 +278,9 @@ function new(kit, parent, row_chars, layout)
     end
 
     local function take(pool, key)
-        local item = pool[cursor[key] + 1]
+        local item = pool[render_state[key] + 1]
         if item then
-            cursor[key] = cursor[key] + 1
+            render_state[key] = render_state[key] + 1
         end
         return item
     end
@@ -292,19 +288,19 @@ function new(kit, parent, row_chars, layout)
     local function draw_flash(row_y, row_h)
         local flash = layout.flash
         px.place(rows.flash.widget, flash.x, row_y, flash.w, row_h)
-        cursor.flashed = true
+        render_state.flashed = true
     end
 
     local function draw_focus(block_y, height)
         local top = math.max(block_y, view_cfg.top)
-        local bottom = math.min(block_y + height, cursor.bottom)
+        local bottom = math.min(block_y + height, render_state.bottom)
         if bottom <= top then
             return
         end
         local focus = layout.focus
         px.place(rows.focus.fill.widget, focus.x, top, focus.w, bottom - top)
         px.place_soft_fill(rows.focus.bar, focus.x, top, focus.bar_w, bottom - top)
-        cursor.focused = true
+        render_state.focused = true
     end
 
     local function request_sender(entry, top)
@@ -342,10 +338,10 @@ function new(kit, parent, row_chars, layout)
         local size = request.size
         local role = request.role
         px.place_box(tile.box, sender.x, top, sender.w, sender.h)
-        tile.box.set_role(role or "border")
+        tile.box.set_role(role or "border_dynamic")
         tile.box.set_visible(true)
         kit.set_image(tile.image, request.key)
-        kit.set_role(tile.image, role or "text")
+        kit.set_role(tile.image, role or "primary")
         px.place(tile.image.widget, sender.x + (sender.w - size) / 2, top + (sender.h - size) / 2, size, size)
         set_shown(tile.image, true)
     end
@@ -381,20 +377,20 @@ function new(kit, parent, row_chars, layout)
         local text_x = text_cfg.x
         local unread = block.unread
         if unread then
-            local square = layout.unread
-            px.place(head.square.widget, text_x, row_y + square.top, square.size, square.size)
-            kit.set_role(head.square, inverted_role or "primary")
-            text_x = text_x + square.shift
+            local unread_mark = layout.unread
+            px.place(head.unread_mark.widget, text_x, row_y + unread_mark.top, unread_mark.size, unread_mark.size)
+            kit.set_role(head.unread_mark, inverted_role or "primary")
+            text_x = text_x + unread_mark.shift
         end
-        set_shown(head.square, unread)
+        set_shown(head.unread_mark, unread)
         local room = text_cfg.right - text_x - wd_text.measure(font, time, head_cfg.meta_h) - time_cfg.gap
         local name = wd_text.ellipsize(font, wd_text.get_upper(entry.name or ""), head_cfg.h, room)
         head.name.place(px.x(text_x), px.y(row_y + head_cfg.inset))
-        head.name.show(name, inverted_role or get_alert_role(entry) or "text")
+        head.name.show(name, inverted_role or get_alert_role(entry) or "primary")
         local name_w = wd_text.measure(font, name, head_cfg.h) + head_cfg.gap
         show_faction(head, entry, text_x + name_w, room - name_w, meta_y, inverted_role or "secondary")
         local sender = layout.sender
-        if sender and row_y + sender.h <= cursor.bottom then
+        if sender and row_y + sender.h <= render_state.bottom then
             request_sender(entry, row_y)
         end
     end
@@ -413,7 +409,7 @@ function new(kit, parent, row_chars, layout)
             value = value .. ACCENT .. d_promin_comms_feed.format_more(more)
         end
         local inverted_role = invert and "fill"
-        local role = inverted_role or ((block.focus or block.unread) and "text" or "secondary")
+        local role = inverted_role or ((block.focus or block.unread) and "primary" or "secondary")
         request_line(value, role, inverted_role or "secondary", px.x(text_cfg.x), px.y(row_y + text_cfg.inset))
     end
 
@@ -422,18 +418,18 @@ function new(kit, parent, row_chars, layout)
             draw_focus(block_y, block.height)
         end
         local row_h = layout.row_h
-        local invert = block.entry.id == cursor.flash_id
+        local invert = block.entry.id == render_state.flash_id
         local row_y = block_y + layout.pad_top
         if block.head then
             local head_h = layout.head_h
-            if is_inside(layout, row_y, head_h, cursor.bottom) then
+            if is_inside(layout, row_y, head_h, render_state.bottom) then
                 draw_header(block, row_y, invert)
             end
             row_y = row_y + head_h
             invert = false
         end
         for index = 1, #block.lines do
-            if is_inside(layout, row_y, row_h, cursor.bottom) then
+            if is_inside(layout, row_y, row_h, render_state.bottom) then
                 draw_body(block, index, row_y, invert)
             end
             invert = false
@@ -478,49 +474,50 @@ function new(kit, parent, row_chars, layout)
 
     local function draw_block(block, block_y)
         if block.kind == "rule" then
-            if is_inside(layout, block_y, layout.divider_h, cursor.bottom) then
+            if is_inside(layout, block_y, layout.divider_h, render_state.bottom) then
                 draw_rule(block, block_y)
             end
             return
         end
         if block.focus then
-            cursor.entry = block.entry
+            render_state.entry = block.entry
         end
-        if block_y < cursor.bottom and block_y + block.height > view_cfg.top then
+        if block_y < render_state.bottom and block_y + block.height > view_cfg.top then
             draw_message(block, block_y)
         end
     end
 
-    local function reset_cursor()
-        cursor.lines, cursor.heads, cursor.tiles, cursor.portraits, cursor.rules = 0, 0, 0, 0, 0
-        cursor.focused, cursor.flashed, cursor.entry = false, false, nil
+    local function reset_render_state()
+        render_state.lines, render_state.heads, render_state.tiles, render_state.portraits, render_state.rules =
+            0, 0, 0, 0, 0
+        render_state.focused, render_state.flashed, render_state.entry = false, false, nil
     end
 
-    local function finish()
+    local function flush_pools()
         draw_slots("lines", draw_line, hide_line)
         draw_slots("tiles", draw_tile, hide_tile)
         draw_slots("portraits", draw_portrait, hide_portrait)
-        hide_pool(rows.heads, cursor.heads + 1, hide_head)
-        hide_pool(rows.rules, cursor.rules + 1, hide_rule)
-        set_shown(rows.focus.fill, cursor.focused)
-        set_shown(rows.focus.bar, cursor.focused)
-        set_shown(rows.flash, cursor.flashed)
+        hide_pool(rows.heads, render_state.heads + 1, hide_head)
+        hide_pool(rows.rules, render_state.rules + 1, hide_rule)
+        set_shown(rows.focus.fill, render_state.focused)
+        set_shown(rows.focus.bar, render_state.focused)
+        set_shown(rows.flash, render_state.flashed)
     end
 
     function rows.render(view, flash_id)
-        reset_cursor()
-        cursor.bottom = view_cfg.top + view.view_h
-        cursor.flash_id = flash_id
+        reset_render_state()
+        render_state.bottom = view_cfg.top + view_cfg.h
+        render_state.flash_id = flash_id
         for _, block in ipairs(view.blocks) do
             draw_block(block, view_cfg.top + block.top - view.scroll_top)
         end
-        finish()
-        return cursor.entry
+        flush_pools()
+        return render_state.entry
     end
 
     function rows.hide()
-        reset_cursor()
-        finish()
+        reset_render_state()
+        flush_pools()
     end
 
     return rows

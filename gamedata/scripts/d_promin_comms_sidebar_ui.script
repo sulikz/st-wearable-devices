@@ -1,5 +1,5 @@
 local px = d_promin_config.get_px()
-local map_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
+local image_binder = wd_screen.new_shader_binder(d_promin_config.get_image_shader)
 
 local set_shown = wd_screen.set_shown
 local place_widget = wd_screen.place_widget
@@ -11,8 +11,9 @@ LAYOUTS = {
         x = 725,
         top = 75,
         w = 300,
+        panel_h = 500,
         inset = 10,
-        header = { y = 6, h = 15, rule_y = 26, rule_h = 1.5 },
+        header = { y = 6, h = 15, gap = 5 },
         plate = { bottom = 394, glyph = 96, emblem = 64 },
         name = { y = 398, box_h = 27, h = 24 },
         lines_top = 428,
@@ -20,12 +21,11 @@ LAYOUTS = {
         faction = { emblem_dy = 2, emblem = 16, emblem_dx = 22 },
         channel_gap = 2,
         squad = {
-            ruled = true,
-            tile = { y = 30, h = 56, gap = 4, columns = 2, inset = 5 },
+            tile = { h = 56, gap = 4, columns = 2, inset = 5 },
             slots = 4,
             portrait = { w = 51, h = 36 },
             health = { x = 61 },
-            track = { h = 6, border_w = 0.6, inset = 1.5 },
+            track = { h = 6, border_w = 0.75, inset = 1.5 },
             glyph = { id = "wd_nav_icon_squad", w = 22, h = 16.3 },
         },
     },
@@ -33,8 +33,9 @@ LAYOUTS = {
         x = 775,
         top = 75,
         w = 300,
+        panel_h = 500,
         inset = 10,
-        header = { y = 8, h = 23, rule_y = 32, rule_h = 1.5 },
+        header = { y = 8, h = 23, gap = 5 },
         plate = { bottom = 368, glyph = 96, emblem = 64 },
         name = { y = 372, box_h = 36, h = 33 },
         lines_top = 410,
@@ -42,12 +43,11 @@ LAYOUTS = {
         faction = { emblem_dy = 3, emblem = 20, emblem_dx = 26 },
         channel_gap = 2,
         squad = {
-            ruled = false,
-            tile = { y = 36, h = 65, gap = 4, columns = 2, inset = 5 },
+            tile = { h = 65, gap = 4, columns = 2, inset = 5 },
             slots = 4,
             portrait = { w = 62, h = 44 },
             health = { x = 70 },
-            track = { h = 7, border_w = 0.75, inset = 1.5 },
+            track = { h = 7, border_w = 0.75, inset = 2 },
             glyph = { id = "wd_large_nav_icon_squad", w = 28, h = 20.7 },
         },
     },
@@ -56,17 +56,20 @@ for _, layout in pairs(LAYOUTS) do
     layout.inner_w = layout.w - 2 * layout.inset
     local squad = layout.squad
     local tile = squad.tile
+    local header = layout.header
+    local content_top = header.y + header.h + header.gap
     tile.w = (layout.inner_w - (tile.columns - 1) * tile.gap) / tile.columns
+    tile.y = content_top
     squad.h = tile.y + math.ceil(squad.slots / tile.columns) * (tile.h + tile.gap)
     layout.card_top = squad.h + layout.inset
     local plate = layout.plate
-    plate.y = layout.card_top + layout.header.rule_y + layout.header.rule_h
+    plate.y = layout.card_top + content_top
     plate.h = plate.bottom - plate.y
 end
 LAYOUT = LAYOUTS[d_promin_config.DEFAULT_THEME]
 
-local BORDER_ROLES = { border = "border" }
-local SLOT_ROLES = { fill = "surface", border = "border" }
+local FRAME_ROLES = { border = "border_dynamic" }
+local INNER_ROLES = { fill = "inner", border = "border_static" }
 local RADIO_GLYPH = wd_comms.RADIO_GLYPH
 local ALERT_ROLES = { warn = "warn", crit = "crit" }
 local SEPARATOR = " \183 "
@@ -131,29 +134,16 @@ local function place_box(box, left, top, width, height)
     box.place(px.w(left), px.h(top), px.w(width), px.h(height))
 end
 
-local function new_header(kit, holder, layout, top, label, ruled)
+local function new_header(kit, holder, layout, top, label)
     local spec = layout.header
     local header = { title = kit.new_text({ parent = holder, chars = #label, height = px.h(spec.h) }) }
     header.title.place(px.w(layout.inset), px.h(top + spec.y))
-    if ruled then
-        header.rule = kit.new_soft_fill("border", wd_panel.SOFT_FILLS.line_h, holder)
-        wd_panel.place_soft_fill(
-            header.rule,
-            px.w(layout.inset),
-            px.h(top + spec.rule_y),
-            px.w(layout.inner_w),
-            px.h(spec.rule_h)
-        )
-    end
 
     function header.set_shown(flag)
         if flag then
             header.title.show(label, "secondary")
         else
             header.title.set_visible(false)
-        end
-        if header.rule then
-            set_shown(header.rule, flag)
         end
     end
 
@@ -168,18 +158,18 @@ local function new_squad_slot(kit, holder, spec, left, top)
     local track = spec.track
     local glyph = spec.glyph
     local slot = {
-        box = kit.new_box(SLOT_ROLES, holder),
-        portrait = kit.new_image(wd_screen.FILL_ID, "art", holder, map_binder),
-        frame = kit.new_box(BORDER_ROLES, holder),
-        glyph = kit.new_image(glyph.id, "dim", holder),
+        box = kit.new_box(INNER_ROLES, holder),
+        portrait = kit.new_image(wd_screen.FILL_ID, "art", holder, image_binder),
+        frame = kit.new_box(FRAME_ROLES, holder),
+        glyph = kit.new_image(glyph.id, "disabled", holder),
         health = kit.new_text({
             parent = holder,
             chars = #string.format(HEALTH_TEXT, 100),
             width = px.w(tile.w - health_x - inset),
             align = "right",
         }),
-        track = kit.new_box({ fill = "inactive", border = "border", border_w = px.h(track.border_w) }, holder),
-        bar = kit.new_bar({ level = "text", inset = px.h(track.inset), parent = holder }),
+        track = kit.new_box({ fill = "disabled", border = "border_dynamic", border_w = px.h(track.border_w) }, holder),
+        bar = kit.new_bar({ level = "primary", inset = px.h(track.inset), parent = holder }),
     }
     place_box(slot.box, left, top, tile.w, tile.h)
     local portrait_box = { px.w(left + inset), px.h(top + inset), px.w(portrait.w), px.h(portrait.h) }
@@ -204,8 +194,7 @@ local function new_squad(kit, holder, layout)
     local spec = layout.squad
     local tile = spec.tile
     local squad = {
-        frame = kit.new_box(nil, holder),
-        header = new_header(kit, holder, layout, 0, SQUAD_LABEL, spec.ruled),
+        header = new_header(kit, holder, layout, 0, SQUAD_LABEL),
         count = kit.new_text({
             parent = holder,
             chars = 2,
@@ -215,7 +204,6 @@ local function new_squad(kit, holder, layout)
         }),
         slots = {},
     }
-    place_box(squad.frame, 0, 0, layout.w, spec.h)
     squad.count.place(px.w(layout.inset), px.h(layout.header.y))
     for index = 1, spec.slots do
         local column = (index - 1) % tile.columns
@@ -246,7 +234,7 @@ local function show_squad_slot(kit, slot, companion)
     set_shown(slot.portrait, icon ~= nil)
     slot.frame.set_visible(icon ~= nil)
     set_shown(slot.glyph, icon == nil)
-    kit.set_role(slot.glyph, companion and "text" or "dim")
+    kit.set_role(slot.glyph, companion and "primary" or "disabled")
     slot.track.set_visible(companion ~= nil)
     slot.bar.set_visible(companion ~= nil)
     if not companion then
@@ -261,7 +249,6 @@ local function show_squad_slot(kit, slot, companion)
 end
 
 local function hide_squad(squad)
-    squad.frame.set_visible(false)
     squad.header.set_shown(false)
     squad.count.set_visible(false)
     for _, slot in ipairs(squad.slots) do
@@ -270,7 +257,6 @@ local function hide_squad(squad)
 end
 
 local function show_squad(kit, squad, companions)
-    squad.frame.set_visible(true)
     squad.header.set_shown(true)
     squad.count.show(tostring(#companions), "secondary")
     for index, slot in ipairs(squad.slots) do
@@ -282,7 +268,6 @@ function new(kit, layout)
     local font = kit.font
     local holder = kit.new_holder()
     holder:SetWndPos(scratch_pos:set(px.x(layout.x), px.y(layout.top)))
-    local sidebar_w = px.w(layout.w)
     local inset_x = px.w(layout.inset)
     local inner_w = px.w(layout.inner_w)
     local plate_h = px.h(layout.plate.h)
@@ -290,37 +275,30 @@ function new(kit, layout)
     local pitch = layout.cell.h
     local sidebar = { visible = false }
 
-    sidebar.card = kit.new_box(nil, holder)
-    sidebar.plate = kit.new_box(SLOT_ROLES, holder)
+    sidebar.plate = kit.new_box(INNER_ROLES, holder)
     sidebar.plate.place(inset_x, px.h(layout.plate.y), inner_w, plate_h)
-    sidebar.portrait = kit.new_image(wd_screen.FILL_ID, "art", holder, map_binder)
-    place_widget(sidebar.portrait.widget, inset_x, px.h(layout.plate.y), inner_w, plate_h)
-    sidebar.glyph = kit.new_image(GLYPH_IDS[RADIO_GLYPH], "text", holder)
+    sidebar.portrait = kit.new_image(wd_screen.FILL_ID, "art", holder, image_binder)
+    place_widget(
+        sidebar.portrait.widget,
+        wd_panel.get_fill_rect(inset_x, px.h(layout.plate.y), inner_w, plate_h, kit.style.border_w)
+    )
+    sidebar.glyph = kit.new_image(GLYPH_IDS[RADIO_GLYPH], "primary", holder)
     sidebar.name =
         kit.new_text({ parent = holder, chars = wd_text.get_max_chars(font, name_h, inner_w), height = name_h })
     place_text(sidebar.name, layout.inset, layout.name.y, layout.name.box_h, layout.name.h)
     sidebar.faction = new_line(kit, holder, layout)
-    sidebar.emblem = kit.new_image(wd_screen.FILL_ID, "text", holder)
+    sidebar.emblem = kit.new_image(wd_screen.FILL_ID, "primary", holder)
     sidebar.rank = new_line(kit, holder, layout)
     sidebar.channel = new_line(kit, holder, layout)
     sidebar.squad = new_squad(kit, holder, layout)
-    sidebar.card_header = new_header(kit, holder, layout, layout.card_top, SENDER_LABEL, true)
+    sidebar.card_header = new_header(kit, holder, layout, layout.card_top, SENDER_LABEL)
 
     local shown_entry = nil
-
-    local function show_footer(footer_y, channel)
-        local channel_y = footer_y + layout.channel_gap
-        sidebar.channel.show(channel_y, channel, 0, "secondary")
-        local card_top = layout.card_top
-        local card_bottom = channel_y + pitch + layout.inset
-        sidebar.card.place(0, px.h(card_top), sidebar_w, px.h(card_bottom - card_top))
-    end
 
     local function hide_details()
         set_shown(sidebar.portrait, false)
         set_shown(sidebar.glyph, false)
         sidebar.card_header.set_shown(false)
-        sidebar.card.set_visible(false)
         sidebar.name.set_visible(false)
         set_shown(sidebar.emblem, false)
         sidebar.faction.hide()
@@ -332,7 +310,7 @@ function new(kit, layout)
         local id, is_emblem = get_sender_icon(entry, GLYPH_IDS)
         local size = is_emblem and layout.plate.emblem or layout.plate.glyph
         kit.set_image(sidebar.glyph, id)
-        kit.set_role(sidebar.glyph, get_alert_role(entry) or "text")
+        kit.set_role(sidebar.glyph, get_alert_role(entry) or "primary")
         place_widget(
             sidebar.glyph.widget,
             px.w(layout.inset + (layout.inner_w - size) / 2),
@@ -362,7 +340,7 @@ function new(kit, layout)
             sidebar.faction.hide()
             return top
         end
-        sidebar.faction.show(top, wd_text.get_upper(faction), community and spec.emblem_dx or 0, "text")
+        sidebar.faction.show(top, wd_text.get_upper(faction), community and spec.emblem_dx or 0, "primary")
         return top + pitch
     end
 
@@ -372,34 +350,35 @@ function new(kit, layout)
             sidebar.rank.hide()
             return top
         end
-        sidebar.rank.show(top, get_rank_text(rank), 0, "text")
+        sidebar.rank.show(top, get_rank_text(rank), 0, "primary")
         return top + pitch
     end
 
-    local function apply_plate()
+    local function apply_sender_card()
         local entry = shown_entry
         local portrait_id = entry and entry.portrait
-        local person = portrait_id ~= nil
-        sidebar.plate.set_visible(not person)
+        local has_portrait = portrait_id ~= nil
+        sidebar.plate.set_visible(true)
+        set_shown(sidebar.plate.fill, not has_portrait)
         if not entry then
             hide_details()
             return
         end
-        if person then
+        if has_portrait then
             kit.set_image(sidebar.portrait, portrait_id)
             set_shown(sidebar.glyph, false)
         else
             show_glyph(entry)
         end
-        set_shown(sidebar.portrait, person)
-        sidebar.card.set_visible(true)
+        set_shown(sidebar.portrait, has_portrait)
         sidebar.card_header.set_shown(true)
         sidebar.name.show(
             wd_text.ellipsize(font, get_upper(entry.name), name_h, inner_w),
-            get_alert_role(entry) or "text"
+            get_alert_role(entry) or "primary"
         )
         local channel = get_upper(entry.channel) .. SEPARATOR .. get_upper(entry.level)
-        show_footer(show_rank(entry, show_faction(entry, layout.lines_top)), channel)
+        local footer_y = show_rank(entry, show_faction(entry, layout.lines_top))
+        sidebar.channel.show(footer_y + layout.channel_gap, channel, 0, "secondary")
     end
 
     local function apply_squad()
@@ -418,7 +397,7 @@ function new(kit, layout)
         end
         shown_entry = entry
         if sidebar.visible then
-            apply_plate()
+            apply_sender_card()
         end
     end
 
@@ -433,7 +412,7 @@ function new(kit, layout)
         sidebar.visible = flag
         apply_squad()
         if flag then
-            apply_plate()
+            apply_sender_card()
             return
         end
         sidebar.plate.set_visible(false)

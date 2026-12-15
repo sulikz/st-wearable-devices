@@ -38,7 +38,7 @@ THEMES = {
 }
 
 PANEL_RGB = {
-    fill_solid = {},
+    fill_opaque = {},
     pulse = { 106, 255, 89 },
     art = { 255, 255, 255 },
 }
@@ -272,15 +272,13 @@ function sync_screen_colors()
         PANEL_RGB[name] = target
         target[1], target[2], target[3], target[4] = rgba[1], rgba[2], rgba[3], rgba[4]
     end
-    local fill, solid = PANEL_RGB.fill, PANEL_RGB.fill_solid
+    local fill, solid = PANEL_RGB.fill, PANEL_RGB.fill_opaque
     solid[1], solid[2], solid[3] = fill[1], fill[2], fill[3]
 end
 
 load_transforms = cfg.load_transforms
 
 sync_screen_colors()
-PANEL_RGB.text, PANEL_RGB.dim = PANEL_RGB.primary, PANEL_RGB.inactive
-
 function get_theme_index()
     return wd_appearance.get_index(cfg.transforms, THEMES, "theme")
 end
@@ -319,6 +317,9 @@ local function new_px_space(img_w, img_h)
     function space.h(ph)
         return ph * SCREEN.h / img_h
     end
+    function space.get_art_w(width)
+        return width * img_w / SCREEN.w
+    end
     function space.box(px, py, pw, ph)
         return { space.x(px), space.y(py), space.w(pw), space.h(ph) }
     end
@@ -341,7 +342,7 @@ function get_px()
 end
 
 PANEL_STYLE = {
-    border_w = px_space.h(1.5),
+    border_w = px_space.h(2),
     text_h = px_space.h(18),
     pad = px_space.w(10),
     gap = px_space.w(8),
@@ -385,7 +386,7 @@ function get_tint(rgb)
     return get_dimmed_tint(rgb[1], rgb[2], rgb[3], rgb[4])
 end
 
-local STATE_ROLES = { ok = "text", warn = "warn", crit = "crit" }
+local STATE_ROLES = { ok = "primary", warn = "warn", crit = "crit" }
 
 function get_state_role(value, rising, warn_at, crit_at)
     return STATE_ROLES[wd_face_tones.get_state(value, rising, warn_at, crit_at)]

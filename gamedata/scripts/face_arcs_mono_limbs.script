@@ -16,7 +16,7 @@ FACE = {
     layers = {},
 }
 
-class("UIFaceLimbs")(CUIScriptWnd)
+class("UIFaceArcsMonoLimbs")(CUIScriptWnd)
 
 local function new_gauge(window, sprites)
     local gauge = { fill = window, fill_color = wd_screen.new_color_group({ window }) }
@@ -60,7 +60,7 @@ local function get_load_reading(conditions)
     return math.min(total / max, 1), total > max and "warn" or "ok"
 end
 
-function UIFaceLimbs:__init(ctx)
+function UIFaceArcsMonoLimbs:__init(ctx)
     super()
     self.ctx = ctx
     local binder = wd_screen.new_binder(ctx.shader)
@@ -71,7 +71,7 @@ function UIFaceLimbs:__init(ctx)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs_mono_limbs.xml")
     xml:InitWindow("face_arcs_mono_limbs", 0, self)
-    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_limbs:face")
+    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_limbs:face", "health")
     local windows = {}
     local function new_window(node, texture_id, layer_binder, texture_file)
         local window = xml:InitStatic("face_arcs_mono_limbs:" .. node, self)
@@ -132,7 +132,7 @@ function UIFaceLimbs:__init(ctx)
     end
     self.icon_color = wd_screen.new_color_group({ self.icon })
     local ecg = new_window("ecg", "face_vital_hp", wd_screen.new_binder(ctx.ecg_shader))
-    self.tinted = {}
+    self.dimmed = {}
     ctx.fit(windows)
     self.ecg_color = wd_screen.new_color_group({ ecg })
     self.bpm = ctx.new_text_line({
@@ -161,39 +161,39 @@ function UIFaceLimbs:__init(ctx)
     self.bleed = new_gauge(bleed, sprites)
 end
 
-function UIFaceLimbs:update_gauge(conditions)
+function UIFaceArcsMonoLimbs:update_gauge(conditions)
     local ctx = self.ctx
     local ratio, state = self.read_gauge(conditions)
-    set_gauge(self.gauge, ctx.get_body(state), ratio or 0)
+    set_gauge(self.gauge, ctx.get_gauge(state), ratio or 0)
     self.icon_color.set(ratio and ctx.get_tint(state) or ctx.get_tint("ok", wd_face_tones.PALETTE.secondary))
 end
 
-function UIFaceLimbs:update_bleed()
+function UIFaceArcsMonoLimbs:update_bleed()
     local ctx = self.ctx
     local share = wd_heart.get_bleed_share()
     local state = share and get_bleed_state(share) or "ok"
-    set_gauge(self.bleed, ctx.get_body(state), share or 0)
+    set_gauge(self.bleed, ctx.get_gauge(state), share or 0)
     self.drop_color.set(share and ctx.get_tint(state) or ctx.get_tint("ok", wd_face_tones.PALETTE.secondary))
 end
 
-function UIFaceLimbs:update_values()
+function UIFaceArcsMonoLimbs:update_values()
     local ctx = self.ctx
     local limbs = wd_vitals.get_limbs()
-    self.track_color.set(ctx.get_tint("ok", wd_face_tones.PALETTE.inactive))
+    self.track_color.set(ctx.get_tint("ok", wd_face_tones.PALETTE.disabled))
     for _, limb in ipairs(self.limbs) do
-        local state = limbs[limb.limb]
-        local perm = state.perm
-        local tone = wd_face_tones.get_state(perm)
-        limb.perm.set(ctx.get_body(tone, false, wd_silhouette.get_fill_alpha(limb, false)))
-        limb.temp.set(ctx.get_body(tone, true, wd_silhouette.get_fill_alpha(limb, true)))
+        local condition = limbs[limb.limb]
+        local perm = condition.perm
+        local state = wd_face_tones.get_state(perm)
+        limb.perm.set(ctx.get_gauge(state, false, wd_silhouette.get_fill_alpha(limb, false)))
+        limb.temp.set(ctx.get_gauge(state, true, wd_silhouette.get_fill_alpha(limb, true)))
         if limb.track then
-            local rgb = wd_face_tones.PALETTE.inactive
+            local rgb = wd_face_tones.PALETTE.disabled
             local level = wd_screen.get_brightness_level(ctx.get_brightness())
             limb.track.set(
                 wd_screen.get_dimmed_color(level, rgb[1], rgb[2], rgb[3], wd_silhouette.get_fill_alpha(limb, false))
             )
         end
-        wd_silhouette.show_limb(limb, tone, perm, state.total)
+        wd_silhouette.show_limb(limb, state, perm, condition.total)
     end
     if self.figure then
         self.figure_color.set(ctx.get_tint("ok", WHITE))
@@ -205,7 +205,7 @@ function UIFaceLimbs:update_values()
     self:update_heart()
 end
 
-function UIFaceLimbs:update_heart()
+function UIFaceArcsMonoLimbs:update_heart()
     local ctx = self.ctx
     local tone = wd_heart.get_tone()
     local rate = wd_heart.get_shown_rate()
@@ -217,10 +217,10 @@ function UIFaceLimbs:update_heart()
     end
 end
 
-function UIFaceLimbs:update_pulse()
+function UIFaceArcsMonoLimbs:update_pulse()
     self.arcs.update_pulse()
 end
 
 function new_screen(ctx)
-    return UIFaceLimbs(ctx)
+    return UIFaceArcsMonoLimbs(ctx)
 end

@@ -1,7 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
 <w>
-  <file name="wd\ui\promin\background">
-    <texture id="wd_promin_background" x="0" y="0" width="1100" height="600" />
+  <file name="wd\ui\promin\background_bio">
+    <texture id="wd_promin_background_bio" x="0" y="0" width="1100" height="600" />
+  </file>
+  <file name="wd\ui\promin\background_nav">
+    <texture id="wd_promin_background_nav" x="0" y="0" width="1100" height="600" />
+  </file>
+  <file name="wd\ui\promin\background_comms">
+    <texture id="wd_promin_background_comms" x="0" y="0" width="1100" height="600" />
   </file>
   <file name="wd\ui\promin\border_bio">
     <texture id="wd_promin_border_bio" x="0" y="0" width="1100" height="600" />

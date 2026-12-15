@@ -20,7 +20,7 @@ FACE = {
                 {
                     texture = "face_arcs_mono_nav_compass",
                     texture_file = "wd\\ui\\faces\\arcs_mono\\compass",
-                    role = "border",
+                    role = "border_dynamic",
                 },
                 {
                     texture = "face_arcs_mono_nav_compass_letters",
@@ -60,9 +60,9 @@ FACE = {
     },
 }
 
-class("UIFaceNav")(CUIScriptWnd)
+class("UIFaceArcsMonoNav")(CUIScriptWnd)
 
-function UIFaceNav:__init(ctx)
+function UIFaceArcsMonoNav:__init(ctx)
     super()
     self.ctx = ctx
     local binder = wd_screen.new_binder(ctx.shader)
@@ -71,7 +71,7 @@ function UIFaceNav:__init(ctx)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_face_arcs_mono_nav.xml")
     xml:InitWindow("face_arcs_mono_nav", 0, self)
-    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_nav:face")
+    self.arcs = wd_face_arcs.new(self, ctx, xml, "face_arcs_mono_nav:face", "nav")
     local font = wd_fonts.get_font(TEXT_FONT)
     self.last_title = false
     self.title = ctx.new_text_block({
@@ -104,7 +104,7 @@ function UIFaceNav:__init(ctx)
         max_chars = wd_face_baked.NAV_RISE_CHARS,
         row = wd_face_baked.NAV_RISE_ROW,
     })
-    self.tinted = {}
+    self.dimmed = {}
     local primary = { self.pill, self.chevrons.rise, self.chevrons.fall }
     ctx.fit(primary)
     self.primary_color = wd_screen.new_color_group(primary)
@@ -124,7 +124,7 @@ local function get_distance_text(meters)
     return string.format("%.1fKM", math.min(math.floor(meters / 100 + 0.5) / 10, MAX_KILOMETERS))
 end
 
-function UIFaceNav:update_title()
+function UIFaceArcsMonoNav:update_title()
     local title = self.ctx.get_target_title()
     if title == self.last_title then
         return
@@ -133,7 +133,7 @@ function UIFaceNav:update_title()
     self.title.set_lines(title and self.title.fit_lines(title, NO_SUFFIX) or NO_LINES)
 end
 
-function UIFaceNav:update_distance()
+function UIFaceArcsMonoNav:update_distance()
     local meters = self.ctx.get_target_distance()
     local shown = meters ~= nil
     if shown ~= self.pill_shown then
@@ -146,7 +146,7 @@ function UIFaceNav:update_distance()
     end
 end
 
-function UIFaceNav:set_chevron(direction)
+function UIFaceArcsMonoNav:set_chevron(direction)
     if direction == self.chevron_direction then
         return
     end
@@ -157,7 +157,7 @@ function UIFaceNav:set_chevron(direction)
     self.rise.set_visible(direction ~= nil)
 end
 
-function UIFaceNav:update_rise()
+function UIFaceArcsMonoNav:update_rise()
     local rise = self.ctx.get_target_rise()
     local meters = rise and math.abs(rise) or 0
     local threshold = self.chevron_direction and RISE_HIDE_METERS or RISE_SHOW_METERS
@@ -173,7 +173,7 @@ function UIFaceNav:update_rise()
     end
 end
 
-function UIFaceNav:update_values()
+function UIFaceArcsMonoNav:update_values()
     self:update_title()
     self:update_distance()
     self:update_rise()
@@ -184,10 +184,10 @@ function UIFaceNav:update_values()
     self.arcs.update()
 end
 
-function UIFaceNav:update_pulse()
+function UIFaceArcsMonoNav:update_pulse()
     self.arcs.update_pulse()
 end
 
 function new_screen(ctx)
-    return UIFaceNav(ctx)
+    return UIFaceArcsMonoNav(ctx)
 end
