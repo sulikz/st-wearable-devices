@@ -44,7 +44,7 @@ local ZOOM_ROLES = { fill = "fill_opaque", border = "border_dynamic" }
 local TRACKED_ROLES = { fill = "fill_opaque", border = "primary" }
 local CLUSTER_SUFFIX = " +%d"
 local SCALE_STEPS = { 1, 2, 5 }
-local DIST_TEXT = "%d M"
+local DIST_TEXT = game.translate_string("st_wd_screen_distance")
 
 local set_shown = wd_screen.set_shown
 local place_widget = wd_screen.place_widget

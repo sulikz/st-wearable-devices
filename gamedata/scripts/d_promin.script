@@ -791,7 +791,7 @@ function resync_attachment()
     end
 end
 
-local GRAYSCALE_LABEL = "Grayscale Map/Portraits"
+local GRAYSCALE_LABEL = "st_wd_gui_grayscale_map_portraits"
 local function register_gui()
     local function repaint()
         wd_inspect.repaint_active(SECTION, function()
@@ -843,11 +843,11 @@ local function register_gui()
         },
     }
     device_spec.id = SECTION
-    device_spec.label = "Promin"
+    device_spec.label = "st_wd_gui_promin"
     wd_gui.register_device(device_spec)
     local hand_spec = {
         id = HAND_SECTION,
-        label = "L-Hand",
+        label = "st_wd_gui_l_hand",
         rank = 2,
         is_worn = function()
             return wd_slots.is_bracer_worn() or wd_bare_wrist.is_active()
@@ -897,8 +897,8 @@ local function register_gui()
         repaint()
     end)
     local skin_rows = {
-        { "theme", nil, 1, "Layout" },
-        { "brightness", nil, 5, "Brightness" },
+        { "theme", nil, 1, "st_wd_gui_layout" },
+        { "brightness", nil, 5, "st_wd_gui_brightness" },
         { "grayscale", nil, 1, GRAYSCALE_LABEL },
     }
     wd_screen_colors.add_gui_rows(device_spec.fields, skin_rows, "promin")
@@ -906,17 +906,17 @@ local function register_gui()
         device = SECTION,
         id = "promin_skin",
         autosave = true,
-        label = "Promin",
+        label = "st_wd_gui_promin",
         rows = skin_rows,
     })
     local function get_hand_rows(pos_field, rot_field)
         return {
-            { pos_field, 1, d_promin_config.HAND_STEP, "Position x" },
-            { pos_field, 2, d_promin_config.HAND_STEP, "Position y" },
-            { pos_field, 3, d_promin_config.HAND_STEP, "Position z" },
-            { rot_field, 1, 0.5, "Pitch (X)" },
-            { rot_field, 2, 0.5, "Yaw (Y)" },
-            { rot_field, 3, 0.5, "Roll (Z)" },
+            { pos_field, 1, d_promin_config.HAND_STEP, "st_wd_gui_position_x" },
+            { pos_field, 2, d_promin_config.HAND_STEP, "st_wd_gui_position_y" },
+            { pos_field, 3, d_promin_config.HAND_STEP, "st_wd_gui_position_z" },
+            { rot_field, 1, 0.5, "st_wd_gui_pitch_x" },
+            { rot_field, 2, 0.5, "st_wd_gui_yaw_y" },
+            { rot_field, 3, 0.5, "st_wd_gui_roll_z" },
         }
     end
     local HAND_ROWS = {
@@ -927,7 +927,7 @@ local function register_gui()
     wd_gui.register_tab({
         device = HAND_SECTION,
         id = "promin_hand",
-        label = "Hand",
+        label = "st_wd_gui_hand",
         rows = function()
             return HAND_ROWS[wd_gui.get_pose()] or HAND_ROWS.free
         end,

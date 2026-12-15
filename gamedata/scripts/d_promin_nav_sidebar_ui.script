@@ -96,14 +96,15 @@ LAYOUT = LAYOUTS[d_promin_config.DEFAULT_THEME]
 
 local PACKAGE_PULSE_MS = 1200
 local TITLE_ROLE = "primary"
-local DIST_TEXT = "%d M"
-local FOLD_TEXT = "+%d MAPS"
+local DIST_TEXT = game.translate_string("st_wd_screen_distance")
+local FOLD_TEXT = game.translate_string("st_wd_screen_more_maps")
 local MORE_TEXT = " +%d"
-local NO_TASK = "NO TRACKED TASK"
-local OBJECTIVE = "OBJECTIVE"
-local ARTIFACTS_LABEL = "NEARBY ARTIFACTS"
-local NOTHING_NEARBY = "NOTHING NEARBY"
-local FREQ_TEXT = "%s MHZ"
+local NO_TASK = game.translate_string("st_wd_screen_no_task")
+local OBJECTIVE = game.translate_string("st_wd_screen_objective")
+local ARTIFACTS_LABEL = game.translate_string("st_wd_screen_nearby_artifacts")
+local NOTHING_NEARBY = game.translate_string("st_wd_screen_nothing_nearby")
+local UNAVAILABLE = game.translate_string("st_wd_screen_unavailable")
+local FREQ_TEXT = game.translate_string("st_wd_screen_frequency")
 local NO_PACKAGE_LEVEL = "----"
 local NO_PACKAGE_FREQ = "---"
 local NONE = "-"
@@ -362,7 +363,7 @@ end
 
 local function get_artifact_lines(kit, names, slots, width, height)
     if not names then
-        return { d_promin_config.UNAVAILABLE_TEXT }, true
+        return { UNAVAILABLE }, true
     end
     local count = #names
     if count == 0 then

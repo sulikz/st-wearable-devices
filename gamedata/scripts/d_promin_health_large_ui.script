@@ -15,7 +15,8 @@ local GEIGER_UNIT = "wd_large_geiger_unit"
 local GEIGER_SCALE = "wd_large_geiger"
 local LABEL_PREFIX = "wd_large_label_"
 local ICON_PREFIX = "wd_large_icon_"
-local MODULE_REQUIRED = { "MODULE", "REQUIRED" }
+local MODULE_REQUIRED =
+    { game.translate_string("st_wd_screen_module_required_1"), game.translate_string("st_wd_screen_module_required_2") }
 local TIMER_CHARS = 5
 local NUMBER_H = px.h(baked.VITAL.number.h)
 local VITAL_TRACK = baked.VITAL.track
@@ -25,7 +26,7 @@ VITALS = {
     health = { label = "HEALTH", icon = "heart", unit = "%" },
     stamina = { label = "STAMINA", icon = "stamina", unit = "%" },
     psy = { label = "PSY", icon = "psy", unit = "%" },
-    radiation = { label = "RADIATION", icon = "rad", unit = "mSv" },
+    radiation = { label = "RADIATION", icon = "rad", unit = game.translate_string("st_wd_screen_dose_unit") },
 }
 
 local function get_label_id(text)

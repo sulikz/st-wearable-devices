@@ -1,4 +1,6 @@
 local THEMES_DIR = "wd\\themes\\"
+local LANGUAGES_DIR = "wd\\lang\\"
+local ALL_FOLDERS = { "" }
 local THEMED_PATTERN = "^" .. THEMES_DIR .. "[^\\]+\\(.*)$"
 local DESCR_DIR = "ui\\textures_descr\\"
 local TEXTURES_DIR = "wd\\"
@@ -11,8 +13,7 @@ DEVICE_FOLDERS = {
 local names = nil
 local descr_by_id = nil
 local packs = {}
-local has_pack = false
-local overrides = {}
+local overrides = nil
 
 local function list_folder(alias, folder, flags)
     local list = getFS():file_list_open(alias, folder, flags)
@@ -33,8 +34,15 @@ local function is_owned(texture, folders)
     return false
 end
 
-local function add_overrides(result, name, folders)
-    local folder = THEMES_DIR .. name .. "\\"
+local function list_subfolders(folder)
+    local folders = {}
+    for _, entry in ipairs(list_folder("$game_textures$", folder, bit_or(FS.FS_ListFolders, FS.FS_RootOnly))) do
+        folders[#folders + 1] = entry:gsub("\\$", "")
+    end
+    return folders
+end
+
+local function add_overrides(result, folder, folders)
     for _, entry in ipairs(list_folder("$game_textures$", folder, FS.FS_ListFiles)) do
         local texture = entry:match("^(.+)%.[dD][dD][sS]$")
         if texture and is_owned(texture, folders) then
@@ -87,11 +95,7 @@ function get_names()
     if names then
         return names
     end
-    names = {}
-    local flags = bit_or(FS.FS_ListFolders, FS.FS_RootOnly)
-    for _, entry in ipairs(list_folder("$game_textures$", THEMES_DIR, flags)) do
-        names[#names + 1] = entry:gsub("\\$", "")
-    end
+    names = list_subfolders(THEMES_DIR)
     table.sort(names)
     return names
 end
@@ -110,7 +114,32 @@ function get_pack(device)
 end
 
 function is_themed()
-    return has_pack
+    for _, pack in pairs(packs) do
+        if pack ~= "" then
+            return true
+        end
+    end
+    return false
+end
+
+local function get_overrides()
+    if overrides then
+        return overrides
+    end
+    overrides = {}
+    local language = ini_sys:r_string_ex("string_table", "language")
+    for _, name in ipairs(list_subfolders(LANGUAGES_DIR)) do
+        if name == language then
+            add_overrides(overrides, LANGUAGES_DIR .. name .. "\\", ALL_FOLDERS)
+        end
+    end
+    for owner, folders in pairs(DEVICE_FOLDERS) do
+        local pack = get_pack(owner)
+        if pack ~= "" then
+            add_overrides(overrides, THEMES_DIR .. pack .. "\\", folders)
+        end
+    end
+    return overrides
 end
 
 function set_pack(device, name)
@@ -122,14 +151,7 @@ function set_pack(device, name)
         return false
     end
     packs[device] = name
-    overrides, has_pack = {}, false
-    for owner, folders in pairs(DEVICE_FOLDERS) do
-        local pack = get_pack(owner)
-        if pack ~= "" then
-            add_overrides(overrides, pack, folders)
-            has_pack = true
-        end
-    end
+    overrides = nil
     return true
 end
 
@@ -139,21 +161,22 @@ function get_base(texture)
 end
 
 function resolve(texture)
-    return overrides[texture] or texture
+    return get_overrides()[texture] or texture
 end
 
 function bind(wnd, tex, shader)
-    if not has_pack then
+    local replaced = get_overrides()
+    if not next(replaced) then
         wnd:InitTextureEx(tex, shader)
         return nil
     end
     local descr = get_descr_by_id()[tex]
     if not descr then
-        local themed = overrides[tex]
+        local themed = replaced[tex]
         wnd:InitTextureEx(themed or tex, shader)
         return themed
     end
-    local themed = overrides[descr.file]
+    local themed = replaced[descr.file]
     if not themed then
         wnd:InitTextureEx(tex, shader)
         return nil

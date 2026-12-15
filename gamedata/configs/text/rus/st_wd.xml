@@ -1,0 +1,813 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+<string_table>
+
+	<!-- General -->
+
+	<!-- MCM settings -->
+
+	<string id="ui_mcm_menu_wd">
+		<text>Носимые устройства</text>
+	</string>
+	<string id="ui_mcm_wd_title">
+		<text>Носимые устройства</text>
+	</string>
+	<string id="ui_mcm_wd_hold_key">
+		<text>Клавиша осмотра</text>
+	</string>
+	<string id="ui_mcm_wd_hold_key_desc">
+		<text>Короткое нажатие: осмотр «Проміня». Удержание: осмотр часов.</text>
+	</string>
+	<string id="ui_mcm_wd_tap_ms">
+		<text>Порог удержания (мс)</text>
+	</string>
+	<string id="ui_mcm_wd_tap_ms_desc">
+		<text>Время удержания клавиши, после которого включается осмотр часов.</text>
+	</string>
+	<string id="ui_mcm_wd_swap_hold_toggle">
+		<text>Поменять короткое нажатие и удержание местами</text>
+	</string>
+	<string id="ui_mcm_wd_gui_key">
+		<text>Клавиша настройки устройств</text>
+	</string>
+	<string id="ui_mcm_wd_gui_key_desc">
+		<text>Открыть или закрыть окно настройки носимых устройств.</text>
+	</string>
+	<string id="ui_mcm_wd_gui_mod">
+		<text>Модификатор клавиши настройки</text>
+	</string>
+	<string id="ui_mcm_wd_gui_mod_desc">
+		<text>Удерживайте эту клавишу вместе с клавишей настройки устройств.</text>
+	</string>
+	<string id="ui_mcm_wd_strict_geiger">
+		<text>Радиация только с датчиком</text>
+	</string>
+	<string id="ui_mcm_wd_strict_geiger_desc">
+		<text>Показания радиации доступны только при установленном модуле окружающей среды в «Проміне».</text>
+	</string>
+	<string id="ui_mcm_wd_qaw_raise">
+		<text>Поднимать устройство при открытии колеса действий</text>
+	</string>
+	<string id="ui_mcm_wd_qaw_raise_desc">
+		<text>Автоматически поднимать выбранное устройство при открытии колеса быстрых действий для просмотра эффекта лечебных предметов.</text>
+	</string>
+	<string id="ui_mcm_lst_wd_qaw_raise_watch">
+		<text>Часы</text>
+	</string>
+	<string id="ui_mcm_lst_wd_qaw_raise_promin">
+		<text>Промінь</text>
+	</string>
+	<string id="ui_mcm_lst_wd_qaw_raise_none">
+		<text>Не поднимать</text>
+	</string>
+
+	<!-- Bracer -->
+
+	<string id="st_wd_bracer">
+		<text>Нарукавник</text>
+	</string>
+	<string id="st_wd_bracer_descr">
+		<text>Тканевый нарукавник со вшитыми ремнями для крепления аппаратуры.</text>
+	</string>
+	<string id="st_attach_wd_bracer">
+		<text>Надеть</text>
+	</string>
+	<string id="st_detach_wd_bracer">
+		<text>Снять</text>
+	</string>
+
+	<string id="st_wd_patch_504th">
+		<text>Нашивка 504-го парашютно-десантного полка</text>
+	</string>
+	<string id="st_wd_patch_8bitcat">
+		<text>Нашивка 8BitCat</text>
+	</string>
+	<string id="st_wd_patch_happysteam">
+		<text>Нашивка Happysteam</text>
+	</string>
+	<string id="st_wd_patch_zero">
+		<text>Нашивка Zero</text>
+	</string>
+	<string id="st_wd_patch_descr">
+		<text>Нашивка с липучкой. Крепится на панель нарукавника.</text>
+	</string>
+
+	<!-- Promin -->
+
+	<string id="st_promin">
+		<text>Тактический планшет «Промінь»</text>
+	</string>
+	<string id="st_promin_descr">
+		<text>Планшет военного образца, выдаваемый Украинской армией для контроля состояния здоровья на поле боя.\nМодули расширения добавляют новые функции.\n
+		\n
+		ОСОБЕННОСТИ:\n
+		%c[d_cyan] • %c[pda_white] Биомонитор\n
+		%c[d_cyan] • %c[pda_white] Отсек для модулей\n
+		</text>
+	</string>
+	<string id="st_promin_attach_arm">
+		<text>Прикрепить к нарукавнику</text>
+	</string>
+	<string id="st_promin_detach_arm">
+		<text>Снять с нарукавника</text>
+	</string>
+	<string id="st_promin_2">
+		<text>Тактический планшет «Промінь-2М»</text>
+	</string>
+	<string id="st_promin_2_descr">
+		<text>Планшет военного образца, выдаваемый Украинской армией для контроля состояния здоровья на поле боя.\nМодули расширения добавляют новые функции.\nУ этого блока расширенный отсек для модулей и увеличенный аккумулятор.\n
+		\n
+		ОСОБЕННОСТИ:\n
+		%c[d_cyan] • %c[pda_white] Биомонитор\n
+		%c[d_cyan] • %c[pda_white] Увеличенный аккумулятор\n
+		%c[d_cyan] • %c[pda_white] Дополнительные отсеки для модулей\n
+		</text>
+	</string>
+	<string id="st_promin_module_map">
+		<text>Навигационный модуль «Промінь»</text>
+	</string>
+	<string id="st_promin_module_map_descr">
+		<text>Добавляет GPS-приёмник и топографические карты Чернобыльской зоны отчуждения.</text>
+	</string>
+	<string id="st_promin_module_conn">
+		<text>Модуль связи «Промінь»</text>
+	</string>
+	<string id="st_promin_module_conn_descr">
+		<text>Пока не реализовано.</text>
+	</string>
+	<string id="st_promin_module_side">
+		<text>Модуль окружающей среды «Промінь»</text>
+	</string>
+	<string id="st_promin_module_side_descr">
+		<text>Модуль с датчиками и интерфейсом связи для отображения сведений об окружающей среде на «Проміне». Измеряет радиацию для встроенного счётчика Гейгера.\nУстанавливается только в улучшенный «Промінь».</text>
+	</string>
+	<string id="st_wd_parts">
+		<text>Набор электроники</text>
+	</string>
+	<string id="st_wd_parts_descr">
+		<text>Содержит различные бывшие в употреблении электронные компоненты, печатные платы, проводку, разъёмы и сенсорные элементы.</text>
+	</string>
+	<string id="st_promin_module_side_2">
+		<text>Модуль окружающей среды «Промінь» Mk II</text>
+	</string>
+	<string id="st_promin_module_side_2_descr">
+		<text>Модуль с датчиками и интерфейсом связи. Измеряет радиацию для встроенного счётчика Гейгера, подаёт звуковой сигнал рядом с артефактом и показывает названия ближайших артефактов на странице навигации.\nУстанавливается только в улучшенный «Промінь».</text>
+	</string>
+	<string id="st_promin_module_install">
+		<text>Подключить модуль</text>
+	</string>
+	<string id="st_promin_module_remove">
+		<text>Отключить модуль</text>
+	</string>
+
+	<!-- Vektor -->
+
+	<string id="st_vektor_name">
+		<text>Смарт-часы «Вектор»</text>
+	</string>
+	<string id="st_vektor_descr">
+		<text>Полевые смарт-часы военного образца, созданные для работы в экстремальных условиях.\n\nОСОБЕННОСТИ:\n%c[d_cyan] • %c[pda_white] Навигация по путевым точкам\n%c[d_cyan] • %c[pda_white] Компас\n%c[d_cyan] • %c[pda_white] Индикатор запаса сил\n%c[d_cyan] • %c[pda_white] Время работы респиратора\n</text>
+	</string>
+	<string id="st_vektor_2_name">
+		<text>Смарт-часы «Вектор-2М»</text>
+	</string>
+	<string id="st_vektor_2_descr">
+		<text>Полевые смарт-часы военного образца, созданные для работы в экстремальных условиях.\nЭтот экземпляр приспособлен к суровым условиям Зоны.\n\nОСОБЕННОСТИ:\n%c[d_cyan] • %c[pda_white] Навигация по GPS-меткам\n%c[d_cyan] • %c[pda_white] Компас\n%c[d_cyan] • %c[pda_white] Индикатор запаса сил\n%c[d_cyan] • %c[pda_white] Время работы респиратора\n%c[d_cyan] • %c[pda_white] Обнаружение аномалий и артефактов\n</text>
+	</string>
+	<string id="st_wear_vektor">
+		<text>Надеть</text>
+	</string>
+	<string id="st_take_off_vektor">
+		<text>Снять</text>
+	</string>
+
+	<!-- Ulman's Watch -->
+
+	<string id="st_metro_watch_name">
+		<text>Часы Ульмана</text>
+	</string>
+	<string id="st_metro_watch_descr">
+		<text>Что бы сталкер ни увидел в тех туннелях, он оставил это при себе. А вот часы — нет. По Зоне ходят слухи о затерянной где-то чёрной версии.\n\nОСОБЕННОСТИ:\n%c[d_cyan] • %c[pda_white] Обнаружение аномалий и радиации\n%c[d_cyan] • %c[pda_white] Время работы респиратора\n</text>
+	</string>
+	<string id="st_wear_metro_watch">
+		<text>Надеть</text>
+	</string>
+	<string id="st_take_off_metro_watch">
+		<text>Снять</text>
+	</string>
+
+	<!-- Glowstick -->
+
+	<string id="st_dev_glowstick_attach_arm">
+		<text>Надеть на нарукавник</text>
+	</string>
+	<string id="st_dev_glowstick_detach_arm">
+		<text>Снять с нарукавника</text>
+	</string>
+
+	<!-- Customize -->
+
+	<string id="st_wd_customize">
+		<text>Настроить</text>
+	</string>
+	<string id="st_wd_slots_no_bracer">
+		<text>Сначала наденьте нарукавник</text>
+	</string>
+	<string id="st_wd_customize_wrong_slot">
+		<text>Неподходящий слот для этого устройства</text>
+	</string>
+	<string id="st_wd_customize_no_bracer">
+		<text>Сначала наденьте нарукавник</text>
+	</string>
+	<string id="st_wd_customize_not_in_inventory">
+		<text>Предмет отсутствует в инвентаре</text>
+	</string>
+	<string id="st_wd_customize_attach_failed">
+		<text>Не удалось присоединить устройство</text>
+	</string>
+	<string id="st_wd_customize_not_registered">
+		<text>Устройство не опознано</text>
+	</string>
+	<string id="st_wd_customize_no_promin">
+		<text>Сначала установите «Промінь»</text>
+	</string>
+	<string id="st_wd_customize_module_locked">
+		<text>Этот планшет не совместим с этим модулем</text>
+	</string>
+	<string id="st_wd_customize_module_installed">
+		<text>Модуль уже подключён</text>
+	</string>
+
+	<!-- Promin COMMS -->
+
+	<string id="st_wd_comms_rank_up">
+		<text>Повышение ранга</text>
+	</string>
+	<string id="st_wd_comms_rank_down">
+		<text>Понижение ранга</text>
+	</string>
+	<string id="st_wd_comms_rep_up">
+		<text>Репутация выросла</text>
+	</string>
+	<string id="st_wd_comms_rep_down">
+		<text>Репутация снизилась</text>
+	</string>
+	<string id="st_wd_comms_disassembly">
+		<text>Разобрано</text>
+	</string>
+	<string id="st_wd_comms_encyclopedia">
+		<text>Энциклопедия</text>
+	</string>
+	<string id="st_wd_comms_emission">
+		<text>Выброс</text>
+	</string>
+	<string id="st_wd_comms_psy">
+		<text>Пси-выброс</text>
+	</string>
+	<string id="st_wd_guide_title">
+		<text>Проводник: %s</text>
+	</string>
+
+	<!-- Settings window -->
+
+	<string id="st_wd_gui_bracer">
+		<text>Нарукавник</text>
+	</string>
+	<string id="st_wd_gui_bracer_position">
+		<text>Положение нарукавника</text>
+	</string>
+	<string id="st_wd_gui_scale">
+		<text>Масштаб</text>
+	</string>
+	<string id="st_wd_gui_grayscale_map_portraits">
+		<text>Ч/б карта и портреты</text>
+	</string>
+	<string id="st_wd_gui_promin">
+		<text>Промінь</text>
+	</string>
+	<string id="st_wd_gui_l_hand">
+		<text>Левая рука</text>
+	</string>
+	<string id="st_wd_gui_layout">
+		<text>Макет</text>
+	</string>
+	<string id="st_wd_gui_brightness">
+		<text>Яркость</text>
+	</string>
+	<string id="st_wd_gui_position_x">
+		<text>Положение X</text>
+	</string>
+	<string id="st_wd_gui_position_y">
+		<text>Положение Y</text>
+	</string>
+	<string id="st_wd_gui_position_z">
+		<text>Положение Z</text>
+	</string>
+	<string id="st_wd_gui_pitch_x">
+		<text>Наклон (X)</text>
+	</string>
+	<string id="st_wd_gui_yaw_y">
+		<text>Поворот (Y)</text>
+	</string>
+	<string id="st_wd_gui_roll_z">
+		<text>Крен (Z)</text>
+	</string>
+	<string id="st_wd_gui_hand">
+		<text>Рука</text>
+	</string>
+	<string id="st_wd_gui_none">
+		<text>Нет</text>
+	</string>
+	<string id="st_wd_gui_actor_faction">
+		<text>Своя группировка</text>
+	</string>
+	<string id="st_wd_gui_loners">
+		<text>Одиночки</text>
+	</string>
+	<string id="st_wd_gui_bandits">
+		<text>Бандиты</text>
+	</string>
+	<string id="st_wd_gui_clear_sky">
+		<text>Чистое небо</text>
+	</string>
+	<string id="st_wd_gui_duty">
+		<text>Долг</text>
+	</string>
+	<string id="st_wd_gui_freedom">
+		<text>Свобода</text>
+	</string>
+	<string id="st_wd_gui_mercenaries">
+		<text>Наёмники</text>
+	</string>
+	<string id="st_wd_gui_military">
+		<text>Военные</text>
+	</string>
+	<string id="st_wd_gui_ecologists">
+		<text>Учёные</text>
+	</string>
+	<string id="st_wd_gui_monolith">
+		<text>Монолит</text>
+	</string>
+	<string id="st_wd_gui_sin">
+		<text>Грех</text>
+	</string>
+	<string id="st_wd_gui_renegades">
+		<text>Ренегаты</text>
+	</string>
+	<string id="st_wd_gui_isg">
+		<text>ИИГ</text>
+	</string>
+	<string id="st_wd_gui_default">
+		<text>По умолчанию</text>
+	</string>
+	<string id="st_wd_gui_default_large">
+		<text>Крупный</text>
+	</string>
+	<string id="st_wd_gui_gauge">
+		<text>Индикатор</text>
+	</string>
+	<string id="st_wd_gui_watch">
+		<text>Часы</text>
+	</string>
+	<string id="st_wd_gui_vektor">
+		<text>Вектор</text>
+	</string>
+	<string id="st_wd_gui_dynamic">
+		<text>Авто</text>
+	</string>
+	<string id="st_wd_gui_stamina">
+		<text>Выносливость</text>
+	</string>
+	<string id="st_wd_gui_toxic_air">
+		<text>Воздушный фильтр</text>
+	</string>
+	<string id="st_wd_gui_health">
+		<text>Здоровье</text>
+	</string>
+	<string id="st_wd_gui_skin">
+		<text>Корпус</text>
+	</string>
+	<string id="st_wd_gui_nixie_color">
+		<text>Цвет ламп</text>
+	</string>
+	<string id="st_wd_gui_clock">
+		<text>Показывать</text>
+	</string>
+	<string id="st_wd_gui_appearance">
+		<text>Оформление</text>
+	</string>
+	<string id="st_wd_gui_regular">
+		<text>Обычный</text>
+	</string>
+	<string id="st_wd_gui_black">
+		<text>Чёрный</text>
+	</string>
+	<string id="st_wd_gui_time">
+		<text>Время</text>
+	</string>
+	<string id="st_wd_gui_filter_time">
+		<text>Ресурс фильтра</text>
+	</string>
+	<string id="st_wd_gui_violet">
+		<text>Фиолетовый</text>
+	</string>
+	<string id="st_wd_gui_toxic">
+		<text>Ядовитый</text>
+	</string>
+	<string id="st_wd_gui_ember">
+		<text>Угольки</text>
+	</string>
+	<string id="st_wd_gui_inferno">
+		<text>Пламя</text>
+	</string>
+	<string id="st_wd_gui_blood_moon">
+		<text>Кровавая луна</text>
+	</string>
+	<string id="st_wd_gui_radium">
+		<text>Радий</text>
+	</string>
+	<string id="st_wd_gui_glacier">
+		<text>Ледник</text>
+	</string>
+	<string id="st_wd_gui_midnight">
+		<text>Полночь</text>
+	</string>
+	<string id="st_wd_gui_ultraviolet">
+		<text>Ультрафиолет</text>
+	</string>
+	<string id="st_wd_gui_anomaly">
+		<text>Аномалия</text>
+	</string>
+	<string id="st_wd_gui_artefact">
+		<text>Артефакт</text>
+	</string>
+	<string id="st_wd_gui_bleeding">
+		<text>Кровотечение</text>
+	</string>
+	<string id="st_wd_gui_heartbeat_health">
+		<text>Пульс: здоровье</text>
+	</string>
+	<string id="st_wd_gui_audio">
+		<text>Звуки</text>
+	</string>
+	<string id="st_wd_gui_in_game">
+		<text>Игровое</text>
+	</string>
+	<string id="st_wd_gui_system">
+		<text>Системное</text>
+	</string>
+	<string id="st_wd_gui_24h">
+		<text>24 часа</text>
+	</string>
+	<string id="st_wd_gui_12h">
+		<text>12 часов</text>
+	</string>
+	<string id="st_wd_gui_date_time">
+		<text>Источник времени</text>
+	</string>
+	<string id="st_wd_gui_time_format">
+		<text>Формат времени</text>
+	</string>
+	<string id="st_wd_gui_classic">
+		<text>Классический</text>
+	</string>
+	<string id="st_wd_gui_arcs_monochromatic">
+		<text>Монохромные дуги</text>
+	</string>
+	<string id="st_wd_gui_forearm_position">
+		<text>На предплечье</text>
+	</string>
+	<string id="st_wd_gui_millimeters">
+		<text>%+.1f мм</text>
+	</string>
+	<string id="st_wd_gui_title">
+		<text>Настройки носимых устройств</text>
+	</string>
+	<string id="st_wd_gui_anim_speed">
+		<text>Скорость анимаций</text>
+	</string>
+	<string id="st_wd_gui_pistols">
+		<text>Пистолеты</text>
+	</string>
+	<string id="st_wd_gui_smgs">
+		<text>Пистолеты-пулемёты</text>
+	</string>
+	<string id="st_wd_gui_shotguns">
+		<text>Дробовики</text>
+	</string>
+	<string id="st_wd_gui_rifles">
+		<text>Винтовки</text>
+	</string>
+	<string id="st_wd_gui_snipers">
+		<text>Снайперские винтовки</text>
+	</string>
+	<string id="st_wd_gui_other">
+		<text>Прочее</text>
+	</string>
+	<string id="st_wd_gui_r_hand">
+		<text>Правая рука</text>
+	</string>
+	<string id="st_wd_gui_minimap">
+		<text>Мини-карта</text>
+	</string>
+	<string id="st_wd_gui_psy_bar">
+		<text>Пси-здоровье</text>
+	</string>
+	<string id="st_wd_gui_radiation_bar">
+		<text>Радиация</text>
+	</string>
+	<string id="st_wd_gui_fire_mode">
+		<text>Режим огня</text>
+	</string>
+	<string id="st_wd_gui_ammo_counter">
+		<text>Счётчик патронов</text>
+	</string>
+	<string id="st_wd_gui_status_icons">
+		<text>Значки состояния</text>
+	</string>
+	<string id="st_wd_gui_companions">
+		<text>Спутники</text>
+	</string>
+	<string id="st_wd_gui_health_bhs">
+		<text>Здоровье / конечности</text>
+	</string>
+	<string id="st_wd_gui_health_bhs_inventory">
+		<text>Здоровье: только инвентарь</text>
+	</string>
+	<string id="st_wd_gui_npc_identification">
+		<text>Опознание персонажей</text>
+	</string>
+	<string id="st_wd_gui_radio_messages">
+		<text>Радиосообщения</text>
+	</string>
+	<string id="st_wd_gui_air_filter_condition">
+		<text>Состояние фильтра</text>
+	</string>
+	<string id="st_wd_gui_hud">
+		<text>Интерфейс</text>
+	</string>
+	<string id="st_wd_gui_red">
+		<text>Красный</text>
+	</string>
+	<string id="st_wd_gui_green">
+		<text>Зелёный</text>
+	</string>
+	<string id="st_wd_gui_blue">
+		<text>Синий</text>
+	</string>
+	<string id="st_wd_gui_wd_default">
+		<text>WD: стандартная</text>
+	</string>
+	<string id="st_wd_gui_screen_background">
+		<text>Экран: фон</text>
+	</string>
+	<string id="st_wd_gui_panel_fill">
+		<text>Панель: заливка</text>
+	</string>
+	<string id="st_wd_gui_panel_inner">
+		<text>Панель: внутри</text>
+	</string>
+	<string id="st_wd_gui_panel_border_static">
+		<text>Панель: рамка (статич.)</text>
+	</string>
+	<string id="st_wd_gui_panel_border_dynamic">
+		<text>Панель: рамка (динамич.)</text>
+	</string>
+	<string id="st_wd_gui_content_primary">
+		<text>Текст: основной</text>
+	</string>
+	<string id="st_wd_gui_content_secondary">
+		<text>Текст: второстепенный</text>
+	</string>
+	<string id="st_wd_gui_content_disabled">
+		<text>Текст: неактивный</text>
+	</string>
+	<string id="st_wd_gui_status_warning">
+		<text>Статус: внимание</text>
+	</string>
+	<string id="st_wd_gui_status_critical">
+		<text>Статус: критический</text>
+	</string>
+	<string id="st_wd_gui_textures">
+		<text>Текстуры</text>
+	</string>
+	<string id="st_wd_gui_colors">
+		<text>Цвета</text>
+	</string>
+	<string id="st_wd_gui_element">
+		<text>Элемент</text>
+	</string>
+	<string id="st_wd_gui_alpha">
+		<text>Непрозрачность</text>
+	</string>
+	<string id="st_wd_gui_keep_watch_visible">
+		<text>Всегда показывать часы</text>
+	</string>
+	<string id="st_wd_gui_roll">
+		<text>Крен</text>
+	</string>
+	<string id="st_wd_gui_degrees">
+		<text>%+.0f град.</text>
+	</string>
+	<string id="st_wd_gui_hand_pose">
+		<text>Положение рук</text>
+	</string>
+	<string id="st_wd_gui_save">
+		<text>Сохранить</text>
+	</string>
+	<string id="st_wd_gui_reset">
+		<text>Сбросить</text>
+	</string>
+	<string id="st_wd_gui_speed_promin">
+		<text>Оружие &lt;-&gt; Промінь</text>
+	</string>
+	<string id="st_wd_gui_speed_watch">
+		<text>Оружие &lt;-&gt; Часы</text>
+	</string>
+	<string id="st_wd_gui_speed_switch">
+		<text>Промінь &lt;-&gt; Часы</text>
+	</string>
+	<string id="st_wd_gui_confirm_delete">
+		<text>Удалить %s? Нажмите ещё раз для удаления.</text>
+	</string>
+	<string id="st_wd_gui_delete_failed">
+		<text>Не удалось удалить: %s</text>
+	</string>
+	<string id="st_wd_gui_deleted">
+		<text>Удалено: %s</text>
+	</string>
+	<string id="st_wd_gui_exported">
+		<text>Экспортировано в %s</text>
+	</string>
+	<string id="st_wd_gui_export_failed">
+		<text>Ошибка экспорта: не удалось записать файл</text>
+	</string>
+
+	<!-- Colour presets -->
+
+	<string id="st_wd_preset_copper">
+		<text>Медь</text>
+	</string>
+	<string id="st_wd_preset_arctic_ice">
+		<text>Арктический лёд</text>
+	</string>
+	<string id="st_wd_preset_field_olive">
+		<text>Полевая олива</text>
+	</string>
+	<string id="st_wd_preset_rust_bone">
+		<text>Ржавчина и кость</text>
+	</string>
+	<string id="st_wd_preset_high_contrast">
+		<text>Высокий контраст</text>
+	</string>
+	<string id="st_wd_preset_okabe_ito">
+		<text>Для дальтоников</text>
+	</string>
+	<string id="st_wd_preset_unisg">
+		<text>ИИГ</text>
+	</string>
+
+	<!-- Device screens -->
+
+	<string id="st_wd_screen_log_start">
+		<text>НАЧАЛО ЖУРНАЛА</text>
+	</string>
+	<string id="st_wd_screen_new">
+		<text>%d НОВЫХ</text>
+	</string>
+	<string id="st_wd_screen_squad">
+		<text>ОТРЯД</text>
+	</string>
+	<string id="st_wd_screen_sender">
+		<text>ОТПРАВИТЕЛЬ</text>
+	</string>
+	<string id="st_wd_screen_no_transmissions">
+		<text>СООБЩЕНИЙ НЕТ</text>
+	</string>
+	<string id="st_wd_screen_older">
+		<text>%d РАНЕЕ</text>
+	</string>
+	<string id="st_wd_screen_newer">
+		<text>%d ПОЗЖЕ</text>
+	</string>
+	<string id="st_wd_screen_off">
+		<text>ВЫКЛ</text>
+	</string>
+	<string id="st_wd_screen_module_required_1">
+		<text>НУЖЕН</text>
+	</string>
+	<string id="st_wd_screen_module_required_2">
+		<text>МОДУЛЬ</text>
+	</string>
+	<string id="st_wd_screen_dose_unit">
+		<text>мЗв</text>
+	</string>
+	<string id="st_wd_screen_dose">
+		<text>%d мЗв</text>
+	</string>
+	<string id="st_wd_screen_no_dose">
+		<text>-- мЗв</text>
+	</string>
+	<string id="st_wd_screen_weight">
+		<text>%d/%d КГ</text>
+	</string>
+	<string id="st_wd_screen_distance">
+		<text>%d М</text>
+	</string>
+	<string id="st_wd_screen_more_maps">
+		<text>+%d КАРТ</text>
+	</string>
+	<string id="st_wd_screen_no_task">
+		<text>НЕТ АКТИВНОЙ ЗАДАЧИ</text>
+	</string>
+	<string id="st_wd_screen_objective">
+		<text>ЦЕЛЬ</text>
+	</string>
+	<string id="st_wd_screen_nearby_artifacts">
+		<text>АРТЕФАКТЫ РЯДОМ</text>
+	</string>
+	<string id="st_wd_screen_nothing_nearby">
+		<text>ПОБЛИЗОСТИ НИЧЕГО</text>
+	</string>
+	<string id="st_wd_screen_frequency">
+		<text>%s МГЦ</text>
+	</string>
+	<string id="st_wd_screen_distance_padded">
+		<text>%03d М</text>
+	</string>
+	<string id="st_wd_screen_kilometers">
+		<text>%.1fКМ</text>
+	</string>
+	<string id="st_wd_screen_rise">
+		<text>%02d М</text>
+	</string>
+	<string id="st_wd_screen_more_lines">
+		<text>+%d СТРОК</text>
+	</string>
+	<string id="st_wd_screen_unavailable">
+		<text>НЕДОСТУПНО</text>
+	</string>
+	<string id="st_wd_screen_weekday_1">
+		<text>вс</text>
+	</string>
+	<string id="st_wd_screen_weekday_2">
+		<text>пн</text>
+	</string>
+	<string id="st_wd_screen_weekday_3">
+		<text>вт</text>
+	</string>
+	<string id="st_wd_screen_weekday_4">
+		<text>ср</text>
+	</string>
+	<string id="st_wd_screen_weekday_5">
+		<text>чт</text>
+	</string>
+	<string id="st_wd_screen_weekday_6">
+		<text>пт</text>
+	</string>
+	<string id="st_wd_screen_weekday_7">
+		<text>сб</text>
+	</string>
+	<string id="st_wd_screen_month_1">
+		<text>янв</text>
+	</string>
+	<string id="st_wd_screen_month_2">
+		<text>фев</text>
+	</string>
+	<string id="st_wd_screen_month_3">
+		<text>мар</text>
+	</string>
+	<string id="st_wd_screen_month_4">
+		<text>апр</text>
+	</string>
+	<string id="st_wd_screen_month_5">
+		<text>май</text>
+	</string>
+	<string id="st_wd_screen_month_6">
+		<text>июн</text>
+	</string>
+	<string id="st_wd_screen_month_7">
+		<text>июл</text>
+	</string>
+	<string id="st_wd_screen_month_8">
+		<text>авг</text>
+	</string>
+	<string id="st_wd_screen_month_9">
+		<text>сен</text>
+	</string>
+	<string id="st_wd_screen_month_10">
+		<text>окт</text>
+	</string>
+	<string id="st_wd_screen_month_11">
+		<text>ноя</text>
+	</string>
+	<string id="st_wd_screen_month_12">
+		<text>дек</text>
+	</string>
+
+	<!-- World -->
+
+	<string id="st_wd_artyom">
+		<text>Артём</text>
+	</string>
+
+</string_table>

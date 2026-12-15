@@ -287,4 +287,547 @@
 		<text>Guide to %s</text>
 	</string>
 
+	<!-- Settings window -->
+
+	<string id="st_wd_gui_bracer">
+		<text>Bracer</text>
+	</string>
+	<string id="st_wd_gui_bracer_position">
+		<text>Bracer Position</text>
+	</string>
+	<string id="st_wd_gui_scale">
+		<text>Scale</text>
+	</string>
+	<string id="st_wd_gui_grayscale_map_portraits">
+		<text>Grayscale Map/Portraits</text>
+	</string>
+	<string id="st_wd_gui_promin">
+		<text>Promin</text>
+	</string>
+	<string id="st_wd_gui_l_hand">
+		<text>L-Hand</text>
+	</string>
+	<string id="st_wd_gui_layout">
+		<text>Layout</text>
+	</string>
+	<string id="st_wd_gui_brightness">
+		<text>Brightness</text>
+	</string>
+	<string id="st_wd_gui_position_x">
+		<text>Position x</text>
+	</string>
+	<string id="st_wd_gui_position_y">
+		<text>Position y</text>
+	</string>
+	<string id="st_wd_gui_position_z">
+		<text>Position z</text>
+	</string>
+	<string id="st_wd_gui_pitch_x">
+		<text>Pitch (X)</text>
+	</string>
+	<string id="st_wd_gui_yaw_y">
+		<text>Yaw (Y)</text>
+	</string>
+	<string id="st_wd_gui_roll_z">
+		<text>Roll (Z)</text>
+	</string>
+	<string id="st_wd_gui_hand">
+		<text>Hand</text>
+	</string>
+	<string id="st_wd_gui_none">
+		<text>None</text>
+	</string>
+	<string id="st_wd_gui_actor_faction">
+		<text>Actor Faction</text>
+	</string>
+	<string id="st_wd_gui_loners">
+		<text>Loners</text>
+	</string>
+	<string id="st_wd_gui_bandits">
+		<text>Bandits</text>
+	</string>
+	<string id="st_wd_gui_clear_sky">
+		<text>Clear Sky</text>
+	</string>
+	<string id="st_wd_gui_duty">
+		<text>Duty</text>
+	</string>
+	<string id="st_wd_gui_freedom">
+		<text>Freedom</text>
+	</string>
+	<string id="st_wd_gui_mercenaries">
+		<text>Mercenaries</text>
+	</string>
+	<string id="st_wd_gui_military">
+		<text>Military</text>
+	</string>
+	<string id="st_wd_gui_ecologists">
+		<text>Ecologists</text>
+	</string>
+	<string id="st_wd_gui_monolith">
+		<text>Monolith</text>
+	</string>
+	<string id="st_wd_gui_sin">
+		<text>Sin</text>
+	</string>
+	<string id="st_wd_gui_renegades">
+		<text>Renegades</text>
+	</string>
+	<string id="st_wd_gui_isg">
+		<text>ISG</text>
+	</string>
+	<string id="st_wd_gui_default">
+		<text>Default</text>
+	</string>
+	<string id="st_wd_gui_default_large">
+		<text>Default Large</text>
+	</string>
+	<string id="st_wd_gui_gauge">
+		<text>Gauge</text>
+	</string>
+	<string id="st_wd_gui_watch">
+		<text>Watch</text>
+	</string>
+	<string id="st_wd_gui_vektor">
+		<text>Vektor</text>
+	</string>
+	<string id="st_wd_gui_dynamic">
+		<text>Dynamic</text>
+	</string>
+	<string id="st_wd_gui_stamina">
+		<text>Stamina</text>
+	</string>
+	<string id="st_wd_gui_toxic_air">
+		<text>Toxic Air</text>
+	</string>
+	<string id="st_wd_gui_health">
+		<text>Health</text>
+	</string>
+	<string id="st_wd_gui_skin">
+		<text>Skin</text>
+	</string>
+	<string id="st_wd_gui_nixie_color">
+		<text>Nixie color</text>
+	</string>
+	<string id="st_wd_gui_clock">
+		<text>Clock</text>
+	</string>
+	<string id="st_wd_gui_appearance">
+		<text>Appearance</text>
+	</string>
+	<string id="st_wd_gui_regular">
+		<text>Regular</text>
+	</string>
+	<string id="st_wd_gui_black">
+		<text>Black</text>
+	</string>
+	<string id="st_wd_gui_time">
+		<text>Time</text>
+	</string>
+	<string id="st_wd_gui_filter_time">
+		<text>Filter time</text>
+	</string>
+	<string id="st_wd_gui_violet">
+		<text>Violet</text>
+	</string>
+	<string id="st_wd_gui_toxic">
+		<text>Toxic</text>
+	</string>
+	<string id="st_wd_gui_ember">
+		<text>Ember</text>
+	</string>
+	<string id="st_wd_gui_inferno">
+		<text>Inferno</text>
+	</string>
+	<string id="st_wd_gui_blood_moon">
+		<text>Blood Moon</text>
+	</string>
+	<string id="st_wd_gui_radium">
+		<text>Radium</text>
+	</string>
+	<string id="st_wd_gui_glacier">
+		<text>Glacier</text>
+	</string>
+	<string id="st_wd_gui_midnight">
+		<text>Midnight</text>
+	</string>
+	<string id="st_wd_gui_ultraviolet">
+		<text>Ultraviolet</text>
+	</string>
+	<string id="st_wd_gui_anomaly">
+		<text>Anomaly</text>
+	</string>
+	<string id="st_wd_gui_artefact">
+		<text>Artefact</text>
+	</string>
+	<string id="st_wd_gui_bleeding">
+		<text>Bleeding</text>
+	</string>
+	<string id="st_wd_gui_heartbeat_health">
+		<text>Heartbeat - Health</text>
+	</string>
+	<string id="st_wd_gui_audio">
+		<text>Audio</text>
+	</string>
+	<string id="st_wd_gui_in_game">
+		<text>In-game</text>
+	</string>
+	<string id="st_wd_gui_system">
+		<text>System</text>
+	</string>
+	<string id="st_wd_gui_24h">
+		<text>24h</text>
+	</string>
+	<string id="st_wd_gui_12h">
+		<text>12h</text>
+	</string>
+	<string id="st_wd_gui_date_time">
+		<text>Date &amp; time</text>
+	</string>
+	<string id="st_wd_gui_time_format">
+		<text>Time format</text>
+	</string>
+	<string id="st_wd_gui_classic">
+		<text>Classic</text>
+	</string>
+	<string id="st_wd_gui_arcs_monochromatic">
+		<text>Arcs Monochromatic</text>
+	</string>
+	<string id="st_wd_gui_forearm_position">
+		<text>Position along forearm</text>
+	</string>
+	<string id="st_wd_gui_millimeters">
+		<text>%+.1f mm</text>
+	</string>
+	<string id="st_wd_gui_title">
+		<text>Wearable Devices Settings</text>
+	</string>
+	<string id="st_wd_gui_anim_speed">
+		<text>Anim Speed</text>
+	</string>
+	<string id="st_wd_gui_pistols">
+		<text>Pistols</text>
+	</string>
+	<string id="st_wd_gui_smgs">
+		<text>SMGs</text>
+	</string>
+	<string id="st_wd_gui_shotguns">
+		<text>Shotguns</text>
+	</string>
+	<string id="st_wd_gui_rifles">
+		<text>Rifles</text>
+	</string>
+	<string id="st_wd_gui_snipers">
+		<text>Snipers</text>
+	</string>
+	<string id="st_wd_gui_other">
+		<text>Other</text>
+	</string>
+	<string id="st_wd_gui_r_hand">
+		<text>R-Hand</text>
+	</string>
+	<string id="st_wd_gui_minimap">
+		<text>Minimap</text>
+	</string>
+	<string id="st_wd_gui_psy_bar">
+		<text>Psy bar</text>
+	</string>
+	<string id="st_wd_gui_radiation_bar">
+		<text>Radiation bar</text>
+	</string>
+	<string id="st_wd_gui_fire_mode">
+		<text>Fire mode</text>
+	</string>
+	<string id="st_wd_gui_ammo_counter">
+		<text>Ammo counter</text>
+	</string>
+	<string id="st_wd_gui_status_icons">
+		<text>Status Icons</text>
+	</string>
+	<string id="st_wd_gui_companions">
+		<text>Companions</text>
+	</string>
+	<string id="st_wd_gui_health_bhs">
+		<text>Health/BHS</text>
+	</string>
+	<string id="st_wd_gui_health_bhs_inventory">
+		<text>Health/BHS inventory only</text>
+	</string>
+	<string id="st_wd_gui_npc_identification">
+		<text>NPC Identification</text>
+	</string>
+	<string id="st_wd_gui_radio_messages">
+		<text>Radio Messages</text>
+	</string>
+	<string id="st_wd_gui_air_filter_condition">
+		<text>Air filter condition</text>
+	</string>
+	<string id="st_wd_gui_hud">
+		<text>HUD</text>
+	</string>
+	<string id="st_wd_gui_red">
+		<text>Red</text>
+	</string>
+	<string id="st_wd_gui_green">
+		<text>Green</text>
+	</string>
+	<string id="st_wd_gui_blue">
+		<text>Blue</text>
+	</string>
+	<string id="st_wd_gui_wd_default">
+		<text>WD Default</text>
+	</string>
+	<string id="st_wd_gui_screen_background">
+		<text>Screen - Background</text>
+	</string>
+	<string id="st_wd_gui_panel_fill">
+		<text>Panel - Fill</text>
+	</string>
+	<string id="st_wd_gui_panel_inner">
+		<text>Panel - Inner</text>
+	</string>
+	<string id="st_wd_gui_panel_border_static">
+		<text>Panel - Border Static</text>
+	</string>
+	<string id="st_wd_gui_panel_border_dynamic">
+		<text>Panel - Border Dynamic</text>
+	</string>
+	<string id="st_wd_gui_content_primary">
+		<text>Content - Primary</text>
+	</string>
+	<string id="st_wd_gui_content_secondary">
+		<text>Content - Secondary</text>
+	</string>
+	<string id="st_wd_gui_content_disabled">
+		<text>Content - Disabled</text>
+	</string>
+	<string id="st_wd_gui_status_warning">
+		<text>Status - Warning</text>
+	</string>
+	<string id="st_wd_gui_status_critical">
+		<text>Status - Critical</text>
+	</string>
+	<string id="st_wd_gui_textures">
+		<text>Textures</text>
+	</string>
+	<string id="st_wd_gui_colors">
+		<text>Colors</text>
+	</string>
+	<string id="st_wd_gui_element">
+		<text>Element</text>
+	</string>
+	<string id="st_wd_gui_alpha">
+		<text>Alpha</text>
+	</string>
+	<string id="st_wd_gui_keep_watch_visible">
+		<text>Keep watch always visible</text>
+	</string>
+	<string id="st_wd_gui_roll">
+		<text>Roll</text>
+	</string>
+	<string id="st_wd_gui_degrees">
+		<text>%+.0f deg</text>
+	</string>
+	<string id="st_wd_gui_hand_pose">
+		<text>Hand pose</text>
+	</string>
+	<string id="st_wd_gui_save">
+		<text>Save</text>
+	</string>
+	<string id="st_wd_gui_reset">
+		<text>Reset</text>
+	</string>
+	<string id="st_wd_gui_speed_promin">
+		<text>Weapon &lt;-&gt; Promin</text>
+	</string>
+	<string id="st_wd_gui_speed_watch">
+		<text>Weapon &lt;-&gt; Watch</text>
+	</string>
+	<string id="st_wd_gui_speed_switch">
+		<text>Promin &lt;-&gt; Watch</text>
+	</string>
+	<string id="st_wd_gui_confirm_delete">
+		<text>Delete %s? Press again to delete.</text>
+	</string>
+	<string id="st_wd_gui_delete_failed">
+		<text>Delete failed: %s</text>
+	</string>
+	<string id="st_wd_gui_deleted">
+		<text>Deleted %s</text>
+	</string>
+	<string id="st_wd_gui_exported">
+		<text>Exported to %s</text>
+	</string>
+	<string id="st_wd_gui_export_failed">
+		<text>Export failed: could not write the file</text>
+	</string>
+
+	<!-- Colour presets -->
+
+	<string id="st_wd_preset_copper">
+		<text>Copper</text>
+	</string>
+	<string id="st_wd_preset_arctic_ice">
+		<text>Arctic Ice</text>
+	</string>
+	<string id="st_wd_preset_field_olive">
+		<text>Field Olive</text>
+	</string>
+	<string id="st_wd_preset_rust_bone">
+		<text>Rust &amp; Bone</text>
+	</string>
+	<string id="st_wd_preset_high_contrast">
+		<text>High Contrast</text>
+	</string>
+	<string id="st_wd_preset_okabe_ito">
+		<text>Colour-Blind Safe</text>
+	</string>
+	<string id="st_wd_preset_unisg">
+		<text>UNISG</text>
+	</string>
+
+	<!-- Device screens -->
+
+	<string id="st_wd_screen_log_start">
+		<text>LOG START</text>
+	</string>
+	<string id="st_wd_screen_new">
+		<text>%d NEW</text>
+	</string>
+	<string id="st_wd_screen_squad">
+		<text>SQUAD</text>
+	</string>
+	<string id="st_wd_screen_sender">
+		<text>SENDER</text>
+	</string>
+	<string id="st_wd_screen_no_transmissions">
+		<text>NO TRANSMISSIONS</text>
+	</string>
+	<string id="st_wd_screen_older">
+		<text>%d OLDER</text>
+	</string>
+	<string id="st_wd_screen_newer">
+		<text>%d NEWER</text>
+	</string>
+	<string id="st_wd_screen_off">
+		<text>OFF</text>
+	</string>
+	<string id="st_wd_screen_module_required_1">
+		<text>MODULE</text>
+	</string>
+	<string id="st_wd_screen_module_required_2">
+		<text>REQUIRED</text>
+	</string>
+	<string id="st_wd_screen_dose_unit">
+		<text>mSv</text>
+	</string>
+	<string id="st_wd_screen_dose">
+		<text>%d mSv</text>
+	</string>
+	<string id="st_wd_screen_no_dose">
+		<text>-- mSv</text>
+	</string>
+	<string id="st_wd_screen_weight">
+		<text>%d/%d KG</text>
+	</string>
+	<string id="st_wd_screen_distance">
+		<text>%d M</text>
+	</string>
+	<string id="st_wd_screen_more_maps">
+		<text>+%d MAPS</text>
+	</string>
+	<string id="st_wd_screen_no_task">
+		<text>NO TRACKED TASK</text>
+	</string>
+	<string id="st_wd_screen_objective">
+		<text>OBJECTIVE</text>
+	</string>
+	<string id="st_wd_screen_nearby_artifacts">
+		<text>NEARBY ARTIFACTS</text>
+	</string>
+	<string id="st_wd_screen_nothing_nearby">
+		<text>NOTHING NEARBY</text>
+	</string>
+	<string id="st_wd_screen_frequency">
+		<text>%s MHZ</text>
+	</string>
+	<string id="st_wd_screen_distance_padded">
+		<text>%03d M</text>
+	</string>
+	<string id="st_wd_screen_kilometers">
+		<text>%.1fKM</text>
+	</string>
+	<string id="st_wd_screen_rise">
+		<text>%02d M</text>
+	</string>
+	<string id="st_wd_screen_more_lines">
+		<text>+%d LINES</text>
+	</string>
+	<string id="st_wd_screen_unavailable">
+		<text>UNAVAILABLE</text>
+	</string>
+	<string id="st_wd_screen_weekday_1">
+		<text>Sun</text>
+	</string>
+	<string id="st_wd_screen_weekday_2">
+		<text>Mon</text>
+	</string>
+	<string id="st_wd_screen_weekday_3">
+		<text>Tue</text>
+	</string>
+	<string id="st_wd_screen_weekday_4">
+		<text>Wed</text>
+	</string>
+	<string id="st_wd_screen_weekday_5">
+		<text>Thu</text>
+	</string>
+	<string id="st_wd_screen_weekday_6">
+		<text>Fri</text>
+	</string>
+	<string id="st_wd_screen_weekday_7">
+		<text>Sat</text>
+	</string>
+	<string id="st_wd_screen_month_1">
+		<text>Jan</text>
+	</string>
+	<string id="st_wd_screen_month_2">
+		<text>Feb</text>
+	</string>
+	<string id="st_wd_screen_month_3">
+		<text>Mar</text>
+	</string>
+	<string id="st_wd_screen_month_4">
+		<text>Apr</text>
+	</string>
+	<string id="st_wd_screen_month_5">
+		<text>May</text>
+	</string>
+	<string id="st_wd_screen_month_6">
+		<text>Jun</text>
+	</string>
+	<string id="st_wd_screen_month_7">
+		<text>Jul</text>
+	</string>
+	<string id="st_wd_screen_month_8">
+		<text>Aug</text>
+	</string>
+	<string id="st_wd_screen_month_9">
+		<text>Sep</text>
+	</string>
+	<string id="st_wd_screen_month_10">
+		<text>Oct</text>
+	</string>
+	<string id="st_wd_screen_month_11">
+		<text>Nov</text>
+	</string>
+	<string id="st_wd_screen_month_12">
+		<text>Dec</text>
+	</string>
+
+	<!-- World -->
+
+	<string id="st_wd_artyom">
+		<text>Artyom</text>
+	</string>
+
 </string_table>

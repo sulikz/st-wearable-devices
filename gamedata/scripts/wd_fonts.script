@@ -2,7 +2,11 @@ FONTS = {
     jetbrains_mono = { texture = "wd\\ui\\fonts\\jetbrains_mono", id = "wd_font_jetbrains_mono" },
     jetbrains_mono_digits = { texture = "wd\\ui\\fonts\\jetbrains_mono_digits", id = "wd_font_jetbrains_mono_digits" },
     face_text = { texture = "wd\\ui\\faces\\shared\\text", id = "wd_font_face_text" },
-    face_clock = { texture = "wd\\ui\\faces\\arcs_mono\\glyphs", id = "wd_font_face_clock" },
+    face_clock = {
+        texture = "wd\\ui\\faces\\arcs_mono\\glyphs",
+        id = "wd_font_face_clock",
+        cyrillic = { texture = "wd\\ui\\faces\\shared\\clock_cyrillic", id = "wd_font_clock_cyrillic" },
+    },
 }
 
 CJK_FONT = { texture = "wd\\ui\\fonts\\noto_sans_cjk", id = "wd_font_noto_sans_cjk" }
@@ -165,6 +169,15 @@ local function fill_missing(glyphs)
     end
 end
 
+local function add_cyrillic(glyphs, cyrillic)
+    local _, added = read_glyphs(open_ini(cyrillic.texture))
+    scale_glyphs(added, wd_screen.get_lod_scale(cyrillic.texture))
+    for code, rect in pairs(added) do
+        rect[6] = cyrillic.id
+        glyphs[code] = rect
+    end
+end
+
 function get_font(name)
     local font = FONTS[name]
     if not font then
@@ -181,6 +194,9 @@ function get_font(name)
     end
     local scale_x, scale_y = wd_screen.get_lod_scale(font.texture)
     scale_glyphs(glyphs, scale_x, scale_y)
+    if font.cyrillic then
+        add_cyrillic(glyphs, font.cyrillic)
+    end
     local ellipsis = glyphs[ELLIPSIS_BYTE] and string.char(ELLIPSIS_BYTE) or ELLIPSIS
     fill_missing(glyphs)
     loaded = {

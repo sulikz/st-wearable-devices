@@ -44,10 +44,10 @@ TIERS = {
 }
 
 STATUS_BARS = {
-    { name = "dynamic", label = "Dynamic" },
-    { name = "stamina", label = "Stamina" },
-    { name = "toxic", label = "Toxic Air" },
-    { name = "hp", label = "Health" },
+    { name = "dynamic", label = "st_wd_gui_dynamic" },
+    { name = "stamina", label = "st_wd_gui_stamina" },
+    { name = "toxic", label = "st_wd_gui_toxic_air" },
+    { name = "hp", label = "st_wd_gui_health" },
 }
 
 local FAMILY_FIELDS = {

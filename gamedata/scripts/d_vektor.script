@@ -270,9 +270,9 @@ local function register_gui()
         rebuild = host.rebuild,
     })
     local screen_rows = {
-        { "face_id", nil, 1, "Layout" },
-        { "brightness", nil, 5, "Brightness" },
-        { "status_bar", nil, 1, "Gauge" },
+        { "face_id", nil, 1, "st_wd_gui_layout" },
+        { "brightness", nil, 5, "st_wd_gui_brightness" },
+        { "status_bar", nil, 1, "st_wd_gui_gauge" },
     }
     wd_clock.add_gui_rows(fields, screen_rows, d_vektor_config)
     wd_bare_wrist.add_gui_rows(fields, screen_rows, d_vektor_config)
@@ -285,7 +285,7 @@ local function register_gui()
 
     wd_gui.register_device({
         id = "vektor",
-        label = "Watch",
+        label = "st_wd_gui_watch",
         is_worn = is_attachment_present,
         store = function()
             return d_vektor_config.transforms
@@ -308,7 +308,7 @@ local function register_gui()
         device = "vektor",
         id = "vektor_screen",
         autosave = true,
-        label = "Vektor",
+        label = "st_wd_gui_vektor",
         rows = screen_rows,
     })
 

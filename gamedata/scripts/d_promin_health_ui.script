@@ -23,9 +23,9 @@ local NONE = "\151"
 local NO_TIMER = "--:--"
 local TIMER_TEXT = "%02d:%02d"
 local PERCENT_TEXT = "%d %%"
-local MSV_TEXT = "%d mSv"
-local NO_DOSE = "-- mSv"
-local WEIGHT_TEXT = "%d/%d KG"
+local MSV_TEXT = game.translate_string("st_wd_screen_dose")
+local NO_DOSE = game.translate_string("st_wd_screen_no_dose")
+local WEIGHT_TEXT = game.translate_string("st_wd_screen_weight")
 local WEIGHT_SHORT_TEXT = "%d/%d"
 local GEIGER_TEXT = "%d"
 local MIN_GEIGER = -999
@@ -103,7 +103,7 @@ GEIGER_STATES = {
 
 GEIGER_OFF = {
     reading = { text = "GEIGER", role = "disabled", value = d_promin_config.OFF_TEXT },
-    shield = { text = d_promin_config.UNAVAILABLE_TEXT, role = "disabled", value = "--" },
+    shield = { text = "UNAVAILABLE", role = "disabled", value = "--" },
 }
 
 local label_ids = {}

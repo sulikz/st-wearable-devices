@@ -3,47 +3,53 @@ local PRESETS_SECTION = "wd_screen_color_presets"
 local OPAQUE_ALPHA = 255
 local COLOR_STEP = 5
 local CHANNEL_FIELDS = { "color_red", "color_green", "color_blue" }
-local CHANNEL_LABELS = { "Red", "Green", "Blue" }
+local CHANNEL_LABELS = { "st_wd_gui_red", "st_wd_gui_green", "st_wd_gui_blue" }
 local TWEAKED_MARK = " *"
 local EXPORT_SUFFIX = "_custom"
 local EXPORT_LABEL_SUFFIX = " Custom"
 local EXPORT_FILE = "mod_wd_colorscheme_%s.ltx"
 
 DEFAULT_SCHEME = "wd_default"
-DEFAULT_SCHEME_LABEL = "WD Default"
+DEFAULT_SCHEME_LABEL = game.translate_string("st_wd_gui_wd_default")
 PACK_SCHEME_PREFIX = "wd_color_preset_"
 TWEAKS_SECTION = "wd_screen_color_tweaks"
-NO_PACK_LABEL = "None"
+NO_PACK_LABEL = "st_wd_gui_none"
 
 COLORS = {
-    { name = "background", label = "Screen - Background", key = "background_color", preset_key = "background" },
-    { name = "fill", label = "Panel - Fill", key = "fill_color", preset_key = "fill", alpha_key = "fill_alpha" },
+    { name = "background", label = "st_wd_gui_screen_background", key = "background_color", preset_key = "background" },
+    {
+        name = "fill",
+        label = "st_wd_gui_panel_fill",
+        key = "fill_color",
+        preset_key = "fill",
+        alpha_key = "fill_alpha",
+    },
     {
         name = "inner",
-        label = "Panel - Inner",
+        label = "st_wd_gui_panel_inner",
         key = "inner_color",
         preset_key = "inner",
         alpha_key = "inner_alpha",
     },
     {
         name = "border_static",
-        label = "Panel - Border Static",
+        label = "st_wd_gui_panel_border_static",
         key = "border_static_color",
         preset_key = "border_static",
         alpha_key = "border_static_alpha",
     },
     {
         name = "border_dynamic",
-        label = "Panel - Border Dynamic",
+        label = "st_wd_gui_panel_border_dynamic",
         key = "border_dynamic_color",
         preset_key = "border_dynamic",
         alpha_key = "border_dynamic_alpha",
     },
-    { name = "primary", label = "Content - Primary", key = "primary_color", preset_key = "primary" },
-    { name = "secondary", label = "Content - Secondary", key = "secondary_color", preset_key = "secondary" },
-    { name = "disabled", label = "Content - Disabled", key = "disabled_color", preset_key = "disabled" },
-    { name = "warn", label = "Status - Warning", key = "warn_color", preset_key = "warning" },
-    { name = "crit", label = "Status - Critical", key = "crit_color", preset_key = "critical" },
+    { name = "primary", label = "st_wd_gui_content_primary", key = "primary_color", preset_key = "primary" },
+    { name = "secondary", label = "st_wd_gui_content_secondary", key = "secondary_color", preset_key = "secondary" },
+    { name = "disabled", label = "st_wd_gui_content_disabled", key = "disabled_color", preset_key = "disabled" },
+    { name = "warn", label = "st_wd_gui_status_warning", key = "warn_color", preset_key = "warning" },
+    { name = "crit", label = "st_wd_gui_status_critical", key = "crit_color", preset_key = "critical" },
 }
 
 DEFAULTS = {
@@ -501,19 +507,21 @@ local function new_scheme_field(screen, is_shown)
         return is_export(get_scheme_id(screen))
     end
     field.confirm_delete = function()
-        return "Delete " .. get_export_file(get_scheme_id(screen)) .. "? Press again to delete."
+        local path = get_export_file(get_scheme_id(screen))
+        return string.format(game.translate_string("st_wd_gui_confirm_delete"), path)
     end
     field.delete = function()
         local id = get_scheme_id(screen)
         local path = get_export_file(id)
-        if not delete_export(id) then
-            return "Delete failed: " .. path
-        end
-        return "Deleted " .. path
+        local result = delete_export(id) and "st_wd_gui_deleted" or "st_wd_gui_delete_failed"
+        return string.format(game.translate_string(result), path)
     end
     field.export = function()
         local path = export_scheme(get_scheme_id(screen))
-        return path and "Exported to " .. path or "Export failed: could not write the file"
+        if not path then
+            return game.translate_string("st_wd_gui_export_failed")
+        end
+        return string.format(game.translate_string("st_wd_gui_exported"), path)
     end
     field.revert = function()
         local id = get_scheme_id(screen)
@@ -560,9 +568,9 @@ function add_gui_rows(fields, rows, screen_id, opts)
         on_change()
     end
     fields.color_element = element
-    rows[#rows + 1] = { "pack", nil, 1, "Textures" }
-    rows[#rows + 1] = { "color_scheme", nil, 1, "Colors" }
-    rows[#rows + 1] = { "color_element", nil, 1, "Element" }
+    rows[#rows + 1] = { "pack", nil, 1, "st_wd_gui_textures" }
+    rows[#rows + 1] = { "color_scheme", nil, 1, "st_wd_gui_colors" }
+    rows[#rows + 1] = { "color_element", nil, 1, "st_wd_gui_element" }
     for channel, field_name in ipairs(CHANNEL_FIELDS) do
         local slider = wd_gui.new_slider(0, OPAQUE_ALPHA)
         slider.no_apply, slider.text, slider.is_shown, slider.on_change = true, get_int_text, is_shown, on_change
@@ -588,7 +596,7 @@ function add_gui_rows(fields, rows, screen_id, opts)
         set_value(get_scheme_id(screen), COLORS[picked].alpha_key, nil, value)
     end
     fields.color_alpha = alpha
-    rows[#rows + 1] = { "color_alpha", nil, COLOR_STEP, "Alpha" }
+    rows[#rows + 1] = { "color_alpha", nil, COLOR_STEP, "st_wd_gui_alpha" }
 end
 
 function register()

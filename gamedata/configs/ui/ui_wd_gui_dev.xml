@@ -5,7 +5,7 @@
 	</background>
 
 	<title x="0" y="8" width="654" height="20">
-		<text align="c" font="letterica18">Wearable Devices Settings</text>
+		<text align="c" font="letterica18">st_wd_gui_title</text>
 	</title>
 
 	<btn_device1 x="14" y="40" width="120" height="26" stretch="1">
@@ -424,7 +424,7 @@
 	</cap_global12>
 
 	<pose_header x="14" y="168" width="190" height="20">
-		<text align="l" font="letterica16">Hand pose</text>
+		<text align="l" font="letterica16">st_wd_gui_hand_pose</text>
 	</pose_header>
 	<btn_pose1 x="14" y="196" width="190" height="26" stretch="1">
 		<text align="c" font="letterica16"></text>
@@ -452,15 +452,15 @@
 		<text align="l" font="letterica16" complex_mode="1"></text>
 	</status>
 	<btn_save x="556" y="214" width="84" height="28" stretch="1">
-		<text align="c" font="letterica16">Save</text>
+		<text align="c" font="letterica16">st_wd_gui_save</text>
 		<texture>ui_button_ordinary</texture>
 	</btn_save>
 	<btn_reset x="556" y="260" width="84" height="28" stretch="1">
-		<text align="c" font="letterica16">Reset</text>
+		<text align="c" font="letterica16">st_wd_gui_reset</text>
 		<texture>ui_button_ordinary</texture>
 	</btn_reset>
 	<btn_default x="556" y="306" width="84" height="28" stretch="1">
-		<text align="c" font="letterica16">Default</text>
+		<text align="c" font="letterica16">st_wd_gui_default</text>
 		<texture>ui_button_ordinary</texture>
 	</btn_default>
 

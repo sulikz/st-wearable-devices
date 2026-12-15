@@ -9,18 +9,36 @@ local OFFSET_POS_ANMS = { [[wd\right_hand_x.anm]], [[wd\right_hand_y.anm]], [[wd
 local OFFSET_ROT_ANMS = { [[wd\right_hand_pitch.anm]], [[wd\right_hand_yaw.anm]], [[wd\right_hand_roll.anm]] }
 
 local WEAPON_GROUPS = {
-    { id = "pistol", label = "Pistols", kind = "w_pistol", pos = { 0.078, 0.046, 0.024 }, rot = { -55, 21, -16 } },
-    { id = "smg", label = "SMGs", kind = "w_smg", pos = { 0.09, 0.04, -0.01 }, rot = { -70.5, 22.5, -15 } },
+    {
+        id = "pistol",
+        label = "st_wd_gui_pistols",
+        kind = "w_pistol",
+        pos = { 0.078, 0.046, 0.024 },
+        rot = { -55, 21, -16 },
+    },
+    { id = "smg", label = "st_wd_gui_smgs", kind = "w_smg", pos = { 0.09, 0.04, -0.01 }, rot = { -70.5, 22.5, -15 } },
     {
         id = "shotgun",
-        label = "Shotguns",
+        label = "st_wd_gui_shotguns",
         kind = "w_shotgun",
         pos = { 0.094, -0.084, 0.174 },
         rot = { -56, 25.5, -14 },
     },
-    { id = "rifle", label = "Rifles", kind = "w_rifle", pos = { 0.122, 0.044, 0.13 }, rot = { -59.5, 20, -12 } },
-    { id = "sniper", label = "Snipers", kind = "w_sniper", pos = { 0.126, -0.024, -0.024 }, rot = { -62, 22.5, -9 } },
-    { id = "other", label = "Other", pos = { 0.102, 0.03, 0.098 }, rot = { -55.5, 18.5, -23 } },
+    {
+        id = "rifle",
+        label = "st_wd_gui_rifles",
+        kind = "w_rifle",
+        pos = { 0.122, 0.044, 0.13 },
+        rot = { -59.5, 20, -12 },
+    },
+    {
+        id = "sniper",
+        label = "st_wd_gui_snipers",
+        kind = "w_sniper",
+        pos = { 0.126, -0.024, -0.024 },
+        rot = { -62, 22.5, -9 },
+    },
+    { id = "other", label = "st_wd_gui_other", pos = { 0.102, 0.03, 0.098 }, rot = { -55.5, 18.5, -23 } },
 }
 
 DEFAULTS = {}
@@ -37,12 +55,12 @@ for _, group in ipairs(WEAPON_GROUPS) do
     ROT_KEY[group.id] = rot_key
     GROUP_BY_ID[group.id] = group
     GROUP_ROWS[group.id] = {
-        { pos_key, 1, 0.002, "Position x" },
-        { pos_key, 2, 0.002, "Position y" },
-        { pos_key, 3, 0.002, "Position z" },
-        { rot_key, 1, 0.5, "Pitch (X)" },
-        { rot_key, 2, 0.5, "Yaw (Y)" },
-        { rot_key, 3, 0.5, "Roll (Z)" },
+        { pos_key, 1, 0.002, "st_wd_gui_position_x" },
+        { pos_key, 2, 0.002, "st_wd_gui_position_y" },
+        { pos_key, 3, 0.002, "st_wd_gui_position_z" },
+        { rot_key, 1, 0.5, "st_wd_gui_pitch_x" },
+        { rot_key, 2, 0.5, "st_wd_gui_yaw_y" },
+        { rot_key, 3, 0.5, "st_wd_gui_roll_z" },
     }
     if group.kind then
         GROUP_BY_KIND[group.kind] = group.id
@@ -469,7 +487,7 @@ local function register_gui()
     end
     wd_gui.register_device({
         id = DEVICE_ID,
-        label = "R-Hand",
+        label = "st_wd_gui_r_hand",
         rank = 3,
         store = function()
             return transforms

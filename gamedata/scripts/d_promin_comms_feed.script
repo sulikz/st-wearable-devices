@@ -3,7 +3,9 @@ local DEFAULTS = {
     group_minutes = 5,
 }
 local STEP_LINES = 3
-local START_LABEL = "LOG START"
+local START_LABEL = game.translate_string("st_wd_screen_log_start")
+local MORE_TEXT = " " .. game.translate_string("st_wd_screen_more_lines")
+local NEW_TEXT = game.translate_string("st_wd_screen_new")
 local EPSILON = 1e-9
 local MINUTES_PER_HOUR = 60
 
@@ -16,11 +18,11 @@ function format_date(entry)
 end
 
 function format_more(more)
-    return string.format(" +%d LINES", more)
+    return string.format(MORE_TEXT, more)
 end
 
 function format_new(count)
-    return string.format("%d NEW", count)
+    return string.format(NEW_TEXT, count)
 end
 
 local function is_same_day(entry, other)

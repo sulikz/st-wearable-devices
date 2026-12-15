@@ -293,7 +293,7 @@ function UIWdCustomize:InitControls()
     xml:ParseFile("ui_wd_customize.xml")
     self.xml = xml
     self.back = xml:InitStatic("back", self)
-    self.back:InitTextureEx(BACK_TEXTURE, "hud\\default")
+    wd_themes.bind(self.back, BACK_TEXTURE, "hud\\default")
     wd_screen.rescale_texture_rect(self.back, wd_themes.get_descr_file(BACK_TEXTURE))
     xml:InitStatic("bracer_open", self)
     for index = 1, #SLOT_BY_INDEX do

@@ -20,7 +20,7 @@ local STRAP_KEY_FORMAT = "%s|%.6f|%.6f|%.6f|%.6f|%.6g|%.6g|%d"
 local AXIS_TILT_FORMAT = "the watch band is turned more than %g degrees off the tube axis"
 local NO_FIT = { x = 0, y = 0, slide = 0 }
 local SCALE_KEY = "bare_scale"
-local SCALE_LABEL = "Scale"
+local SCALE_LABEL = "st_wd_gui_scale"
 local SCALE_STEP = 0.001
 
 local floor = math.floor

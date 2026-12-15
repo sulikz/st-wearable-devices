@@ -13,28 +13,28 @@ ART_W = 1100
 ART_H = 600
 
 EMBLEMS = {
-    { name = "none", label = "None" },
-    { name = "auto", label = "Actor Faction" },
-    { name = "stalker", label = "Loners" },
-    { name = "bandit", label = "Bandits" },
-    { name = "csky", label = "Clear Sky" },
-    { name = "dolg", label = "Duty" },
-    { name = "freedom", label = "Freedom" },
-    { name = "killer", label = "Mercenaries" },
-    { name = "army", label = "Military" },
-    { name = "ecolog", label = "Ecologists" },
-    { name = "monolith", label = "Monolith" },
-    { name = "greh", label = "Sin" },
-    { name = "renegade", label = "Renegades" },
-    { name = "isg", label = "ISG" },
+    { name = "none", label = "st_wd_gui_none" },
+    { name = "auto", label = "st_wd_gui_actor_faction" },
+    { name = "stalker", label = "st_wd_gui_loners" },
+    { name = "bandit", label = "st_wd_gui_bandits" },
+    { name = "csky", label = "st_wd_gui_clear_sky" },
+    { name = "dolg", label = "st_wd_gui_duty" },
+    { name = "freedom", label = "st_wd_gui_freedom" },
+    { name = "killer", label = "st_wd_gui_mercenaries" },
+    { name = "army", label = "st_wd_gui_military" },
+    { name = "ecolog", label = "st_wd_gui_ecologists" },
+    { name = "monolith", label = "st_wd_gui_monolith" },
+    { name = "greh", label = "st_wd_gui_sin" },
+    { name = "renegade", label = "st_wd_gui_renegades" },
+    { name = "isg", label = "st_wd_gui_isg" },
 }
 
 DEFAULT_THEME = "default"
 LARGE_THEME = "large"
 
 THEMES = {
-    { name = DEFAULT_THEME, label = "Default" },
-    { name = LARGE_THEME, label = "Default Large" },
+    { name = DEFAULT_THEME, label = "st_wd_gui_default" },
+    { name = LARGE_THEME, label = "st_wd_gui_default_large" },
 }
 
 PANEL_RGB = {
@@ -76,8 +76,7 @@ DEFAULTS = {
 FONT = "jetbrains_mono"
 DIGITS_FONT = "jetbrains_mono_digits"
 SENSOR_LEVELS = { geiger = 1, artefacts = 2 }
-OFF_TEXT = "OFF"
-UNAVAILABLE_TEXT = "UNAVAILABLE"
+OFF_TEXT = game.translate_string("st_wd_screen_off")
 
 TIERS = {
     {

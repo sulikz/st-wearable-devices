@@ -5,6 +5,9 @@ local NO_LINES = {}
 local RISE_SHOW_METERS = 2
 local RISE_HIDE_METERS = 1.5
 local MAX_RISE_METERS = 999
+local METERS_TEXT = game.translate_string("st_wd_screen_distance_padded")
+local KILOMETERS_TEXT = game.translate_string("st_wd_screen_kilometers")
+local RISE_TEXT = game.translate_string("st_wd_screen_rise")
 
 FACE = {
     rect = wd_face_baked.FACE_RECT,
@@ -119,9 +122,9 @@ end
 local function get_distance_text(meters)
     local rounded = math.floor(meters + 0.5)
     if rounded < 1000 then
-        return string.format("%03d M", rounded)
+        return string.format(METERS_TEXT, rounded)
     end
-    return string.format("%.1fKM", math.min(math.floor(meters / 100 + 0.5) / 10, MAX_KILOMETERS))
+    return string.format(KILOMETERS_TEXT, math.min(math.floor(meters / 100 + 0.5) / 10, MAX_KILOMETERS))
 end
 
 function UIFaceArcsMonoNav:update_title()
@@ -169,7 +172,7 @@ function UIFaceArcsMonoNav:update_rise()
     local shown = math.min(math.floor(meters + 0.5), MAX_RISE_METERS)
     if shown ~= self.rise_meters then
         self.rise_meters = shown
-        self.rise.set_text(string.format("%02d M", shown))
+        self.rise.set_text(string.format(RISE_TEXT, shown))
     end
 end
 
