@@ -60,7 +60,7 @@ local FLAGS = {
     { key = "hud_ammo", label = "Ammo counter" },
     { key = "hud_status", label = "Status Icons" },
     { key = "hud_companions", label = "Companions" },
-    { key = "hud_bhs", label = "Health/BHS", default = 1 },
+    { key = "hud_bhs", label = "Health/BHS" },
     { key = "hud_bhs_inv", label = "Health/BHS inventory only", invert = true },
     {
         key = "hud_npc_info",
@@ -101,7 +101,7 @@ local function get_default_flags()
     local out = {}
     for _, flag in ipairs(FLAGS) do
         if is_stored_flag(flag) then
-            out[flag.key] = flag.default or 0
+            out[flag.key] = 0
         end
     end
     return out
