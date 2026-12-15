@@ -9,7 +9,7 @@ local SPAWNS = {
             { section = "wpn_metroak", condition = 0.85 },
             { section = "ammo_5.45x39_fmj", ammo = 23 },
         },
-        name = "Artyom",
+        name = "st_wd_artyom",
         level = "l04u_labx18",
         x = 6.91,
         y = 4.29,
@@ -98,7 +98,7 @@ local function create_corpse(entry, position, level_vertex_id, game_vertex_id)
         return false
     end
     create_loot(entry, se_corpse)
-    se_corpse:set_character_name(entry.name)
+    se_corpse:set_character_name(game.translate_string(entry.name))
     se_corpse:kill()
     local visual = entry.visuals and get_existing_visual(entry.visuals)
     if visual then

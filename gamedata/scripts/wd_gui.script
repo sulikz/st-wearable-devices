@@ -44,9 +44,9 @@ end
 
 local POSE_SLOTS = 3
 local POSE_MODES = {
-    { id = "promin", label = "Promin" },
-    { id = "watch", label = "Watch" },
-    { id = "free", label = "Default" },
+    { id = "promin", label = "st_wd_gui_promin" },
+    { id = "watch", label = "st_wd_gui_watch" },
+    { id = "free", label = "st_wd_gui_default" },
 }
 assert(#POSE_MODES <= POSE_SLOTS, "wd_gui: " .. #POSE_MODES .. " pose modes, xml pool is " .. POSE_SLOTS)
 local POSE_BY_ID = {}
@@ -64,10 +64,10 @@ local SPEED_MODES = {}
 for _, entry in ipairs(POSE_MODES) do
     if entry.id ~= FREE_POSE then
         SPEED_MODES[#SPEED_MODES + 1] =
-            { id = entry.id, label = "Weapon <-> " .. entry.label, min = 0, max = 15, default = 0 }
+            { id = entry.id, label = "st_wd_gui_speed_" .. entry.id, min = 0, max = 15, default = 0 }
     end
 end
-SPEED_MODES[#SPEED_MODES + 1] = { id = "switch", label = "Promin <-> Watch", min = 0, max = 15, default = 10 }
+SPEED_MODES[#SPEED_MODES + 1] = { id = "switch", label = "st_wd_gui_speed_switch", min = 0, max = 15, default = 10 }
 local SPEED_BY_ID = {}
 for _, entry in ipairs(SPEED_MODES) do
     SPEED_BY_ID[entry.id] = entry
@@ -112,10 +112,10 @@ local function add_step(current, delta)
     return current + delta
 end
 
-FOREARM_POSITION_LABEL = "Position along forearm"
+FOREARM_POSITION_LABEL = "st_wd_gui_forearm_position"
 
 function get_mm_text(metres)
-    return string.format("%+.1f mm", metres * 1000)
+    return string.format(game.translate_string("st_wd_gui_millimeters"), metres * 1000)
 end
 
 function new_slider(min, max)
@@ -143,7 +143,7 @@ function new_enum(options, current, value_at, opts)
         current = current,
         value_at = value_at,
         text = function()
-            return options()[current()]
+            return game.translate_string(options()[current()])
         end,
         cycle = function(_, delta)
             local list = options()
@@ -826,7 +826,7 @@ function UIWdGui:init_controls()
         local checkbox = xml:InitCheck("chk_global" .. toggle_index, self.back)
         local caption = xml:InitStatic("cap_global" .. toggle_index, self.back)
         self:Register(checkbox, "chk_global" .. toggle_index)
-        caption:TextControl():SetText(toggles[toggle_index].label)
+        caption:TextControl():SetText(game.translate_string(toggles[toggle_index].label))
         self:AddCallback("chk_global" .. toggle_index, ui_events.BUTTON_CLICKED, function()
             self:on_global(toggle_index)
         end, self)
@@ -865,11 +865,13 @@ function UIWdGui:init_check(xml, row, row_index)
 end
 
 local function get_pick_label(label, picked)
-    return picked and ("[" .. label .. "]") or label
+    local text = game.translate_string(label)
+    return picked and ("[" .. text .. "]") or text
 end
 
 function UIWdGui:refresh_title()
-    self.title:TextControl():SetText(dev_mode and "Wearable Devices Settings - Dev" or "Wearable Devices Settings")
+    local title = game.translate_string("st_wd_gui_title")
+    self.title:TextControl():SetText(dev_mode and title .. " - Dev" or title)
 end
 
 function is_dev_mode()
@@ -1055,12 +1057,12 @@ function UIWdGui:refresh_rows()
             local is_cycle = widget == "cycle"
             local is_check = widget == "check"
             row.cap:Show(not is_check)
-            row.cap:TextControl():SetText(field[4])
+            row.cap:TextControl():SetText(game.translate_string(field[4]))
             row.chk:Show(is_check)
             row.chk_cap:Show(is_check)
             if is_check then
                 row.chk:SetCheck(get_check(name))
-                row.chk_cap:TextControl():SetText(field[4])
+                row.chk_cap:TextControl():SetText(game.translate_string(field[4]))
             end
             row.lt:Show(is_slider or is_cycle)
             row.gt:Show(is_slider or is_cycle)
@@ -1362,7 +1364,7 @@ local function register_anim()
     end
     register_device({
         id = "anim",
-        label = "Anim Speed",
+        label = "st_wd_gui_anim_speed",
         rank = 4,
         store = function()
             return anm_speed
@@ -1375,7 +1377,7 @@ local function register_anim()
     register_tab({
         device = "anim",
         id = "anim_speed",
-        label = "Anim Speed",
+        label = "st_wd_gui_anim_speed",
         rows = rows,
     })
 end

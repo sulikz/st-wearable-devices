@@ -8,8 +8,8 @@ MODULES = {
 CLASSIC_LAYOUT = "classic"
 
 LAYOUTS = {
-    { id = CLASSIC_LAYOUT, label = "Classic", faces = { 1 } },
-    { id = "arcs_mono", label = "Arcs Monochromatic", faces = { 2, 4, 3 } },
+    { id = CLASSIC_LAYOUT, label = "st_wd_gui_classic", faces = { 1 } },
+    { id = "arcs_mono", label = "st_wd_gui_arcs_monochromatic", faces = { 2, 4, 3 } },
 }
 
 local placed = {}

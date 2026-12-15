@@ -126,8 +126,8 @@ local function new_line(kit, holder, layout)
     return line
 end
 
-local SQUAD_LABEL = "SQUAD"
-local SENDER_LABEL = "SENDER"
+local SQUAD_LABEL = game.translate_string("st_wd_screen_squad")
+local SENDER_LABEL = game.translate_string("st_wd_screen_sender")
 local HEALTH_TEXT = "%d%%"
 
 local function place_box(box, left, top, width, height)

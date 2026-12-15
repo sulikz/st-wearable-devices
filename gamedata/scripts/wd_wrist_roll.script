@@ -22,8 +22,8 @@ ROOM = {
 BRACER_ROLL_RANGE = { -20, 86 }
 SLIDE_RANGE = { -0.04, 0.015 }
 
-local KEEP_VISIBLE_LABEL = "Keep watch always visible"
-local ROLL_LABEL = "Roll"
+local KEEP_VISIBLE_LABEL = "st_wd_gui_keep_watch_visible"
+local ROLL_LABEL = "st_wd_gui_roll"
 local TWIST_BONE = "l_forearm_twist"
 local PROXY_NAME = "wd_wrist_roll_proxy"
 local IDLE_ANM = "anm_idle"
@@ -611,7 +611,7 @@ local function is_slide_shown()
 end
 
 local function get_roll_text(value)
-    return string.format("%+.0f deg", value)
+    return string.format(game.translate_string("st_wd_gui_degrees"), value)
 end
 
 local function restore_settings(source_name)

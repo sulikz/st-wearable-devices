@@ -1,15 +1,17 @@
 SOURCES = {
-    { name = "game", label = "In-game" },
-    { name = "system", label = "System" },
+    { name = "game", label = "st_wd_gui_in_game" },
+    { name = "system", label = "st_wd_gui_system" },
 }
 
 FORMATS = {
-    { name = "24h", label = "24h" },
-    { name = "12h", label = "12h" },
+    { name = "24h", label = "st_wd_gui_24h" },
+    { name = "12h", label = "st_wd_gui_12h" },
 }
 
-local SOURCE_LABEL = "Date & time"
-local FORMAT_LABEL = "Time format"
+local SOURCE_LABEL = "st_wd_gui_date_time"
+local FORMAT_LABEL = "st_wd_gui_time_format"
+local WEEKDAY_PREFIX = "st_wd_screen_weekday_"
+local MONTH_PREFIX = "st_wd_screen_month_"
 local MONTHS = {
     "january",
     "february",
@@ -63,7 +65,14 @@ local function get_date_stamp(source)
 end
 
 function format_date(transforms, pattern)
-    return os.date(pattern, get_date_stamp(transforms.time_source))
+    local stamp = get_date_stamp(transforms.time_source)
+    local date = os.date("*t", stamp)
+    local names = { ["%a"] = WEEKDAY_PREFIX .. date.wday, ["%b"] = MONTH_PREFIX .. date.month }
+    return (
+        pattern:gsub("%%%a", function(code)
+            return names[code] and game.translate_string(names[code]) or os.date(code, stamp)
+        end)
+    )
 end
 
 function format_day_month_year(year, month, day)

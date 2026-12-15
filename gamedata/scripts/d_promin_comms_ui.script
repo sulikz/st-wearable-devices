@@ -8,9 +8,9 @@ local FLASH_MS = 300
 local SQUAD_REFRESH_MS = 500
 local CHIP_ROLES = { fill = "inner", border = "border_dynamic" }
 local TEXTS = {
-    empty = "NO TRANSMISSIONS",
-    older = "%d OLDER",
-    newer = "%d NEWER",
+    empty = game.translate_string("st_wd_screen_no_transmissions"),
+    older = game.translate_string("st_wd_screen_older"),
+    newer = game.translate_string("st_wd_screen_newer"),
 }
 
 LAYOUTS = {

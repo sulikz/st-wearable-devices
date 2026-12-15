@@ -227,11 +227,11 @@ local function register_gui()
     }
     local appearance_rows = {}
     if #d_watch_config.SKINS > 1 then
-        appearance_rows[#appearance_rows + 1] = { "skin", nil, 1, "Skin" }
+        appearance_rows[#appearance_rows + 1] = { "skin", nil, 1, "st_wd_gui_skin" }
     end
-    appearance_rows[#appearance_rows + 1] = { "nixie", nil, 1, "Nixie color" }
+    appearance_rows[#appearance_rows + 1] = { "nixie", nil, 1, "st_wd_gui_nixie_color" }
     if has_clock then
-        appearance_rows[#appearance_rows + 1] = { "clock", nil, 1, "Clock" }
+        appearance_rows[#appearance_rows + 1] = { "clock", nil, 1, "st_wd_gui_clock" }
     end
     wd_clock.add_gui_rows(fields, appearance_rows, d_watch_config, d_watch_tubes.update)
     wd_bare_wrist.add_gui_rows(fields, appearance_rows, d_watch_config)
@@ -239,7 +239,7 @@ local function register_gui()
 
     wd_gui.register_device({
         id = "watch",
-        label = "Watch",
+        label = "st_wd_gui_watch",
         is_worn = is_attachment_present,
         store = function()
             return d_watch_config.transforms
@@ -261,7 +261,7 @@ local function register_gui()
         device = "watch",
         id = "watch_skin",
         autosave = true,
-        label = "Appearance",
+        label = "st_wd_gui_appearance",
         default = true,
         rows = appearance_rows,
     })

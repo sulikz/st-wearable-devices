@@ -28,7 +28,7 @@ local AMMO_WIDGETS = {
 local FLAGS = {
     {
         key = "hud_minimap",
-        label = "Minimap",
+        label = "st_wd_gui_minimap",
         get = function()
             return ui_options.get("video/hud/show_minimap") and true or false
         end,
@@ -41,10 +41,10 @@ local FLAGS = {
             end
         end,
     },
-    { key = "hud_psy", label = "Psy bar" },
+    { key = "hud_psy", label = "st_wd_gui_psy_bar" },
     {
         key = "hud_rad",
-        label = "Radiation bar",
+        label = "st_wd_gui_radiation_bar",
         is_available = function()
             return get_sidhud_module() ~= nil and ui_mcm ~= nil
         end,
@@ -56,23 +56,23 @@ local FLAGS = {
             get_sidhud_module().loadsetting()
         end,
     },
-    { key = "hud_fire", label = "Fire mode" },
-    { key = "hud_ammo", label = "Ammo counter" },
-    { key = "hud_status", label = "Status Icons" },
-    { key = "hud_companions", label = "Companions" },
-    { key = "hud_bhs", label = "Health/BHS" },
-    { key = "hud_bhs_inv", label = "Health/BHS inventory only", invert = true },
+    { key = "hud_fire", label = "st_wd_gui_fire_mode" },
+    { key = "hud_ammo", label = "st_wd_gui_ammo_counter" },
+    { key = "hud_status", label = "st_wd_gui_status_icons" },
+    { key = "hud_companions", label = "st_wd_gui_companions" },
+    { key = "hud_bhs", label = "st_wd_gui_health_bhs" },
+    { key = "hud_bhs_inv", label = "st_wd_gui_health_bhs_inventory", invert = true },
     {
         key = "hud_npc_info",
-        label = "NPC Identification",
+        label = "st_wd_gui_npc_identification",
         is_available = function()
             return get_npc_id_module() ~= nil
         end,
     },
-    { key = "hud_radio", label = "Radio Messages" },
+    { key = "hud_radio", label = "st_wd_gui_radio_messages" },
     {
         key = "hud_toxic",
-        label = "Air filter condition",
+        label = "st_wd_gui_air_filter_condition",
         is_available = function()
             return toxic_air ~= nil
         end,
@@ -334,13 +334,13 @@ end
 local function register_gui()
     wd_gui.register_device({
         id = "hud",
-        label = "HUD",
+        label = "st_wd_gui_hud",
         rank = 1,
     })
     wd_gui.register_tab({
         device = "hud",
         id = "hud_globals",
-        label = "HUD",
+        label = "st_wd_gui_hud",
         globals = true,
     })
 end

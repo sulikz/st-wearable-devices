@@ -235,7 +235,7 @@ local function register_gui()
     local limits = d_bracer_config.LIMITS
     wd_gui.register_device({
         id = "bracer",
-        label = "Bracer",
+        label = "st_wd_gui_bracer",
         is_worn = is_attachment_present,
         store = function()
             return d_bracer_config.transforms
@@ -259,11 +259,11 @@ local function register_gui()
     wd_gui.register_tab({
         device = "bracer",
         id = "bracer_model",
-        label = "Bracer Position",
+        label = "st_wd_gui_bracer_position",
         default = true,
         rows = {
             { "slide", nil, 0.0005, wd_gui.FOREARM_POSITION_LABEL },
-            { "model_scale", nil, 0.001, "Scale" },
+            { "model_scale", nil, 0.001, "st_wd_gui_scale" },
         },
     })
 end

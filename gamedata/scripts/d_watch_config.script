@@ -23,7 +23,7 @@ SKINS = {
         name = "regular",
         model = "wd\\metro\\metro_watch_hud",
         texture = "wd\\metro\\metro_watch_body",
-        label = "Regular",
+        label = "st_wd_gui_regular",
     },
 }
 
@@ -35,15 +35,15 @@ OPTIONAL_SKINS = {
         strap_texture = "wd\\metro\\metro_strap_black",
         bulb_texture = "wd\\metro\\metro_bulb_black_unlit",
         bulb_lit_texture = "wd\\metro\\metro_bulb_black_lit",
-        label = "Black",
+        label = "st_wd_gui_black",
         led_color = { r = 0.34, g = 0.24, b = 0.06, a = 0.8 },
     },
 }
 
 CLOCKS = {
-    { name = "dynamic", label = "Dynamic" },
-    { name = "time", label = "Time" },
-    { name = "filter", label = "Filter time" },
+    { name = "dynamic", label = "st_wd_gui_dynamic" },
+    { name = "time", label = "st_wd_gui_time" },
+    { name = "filter", label = "st_wd_gui_filter_time" },
 }
 
 local function has_skin(name)
