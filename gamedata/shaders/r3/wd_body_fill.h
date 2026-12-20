@@ -8,7 +8,7 @@
 #define WD_BODY_HATCH_PITCH	13.9
 #endif
 #ifndef WD_BODY_HATCH_LIGHT
-#define WD_BODY_HATCH_LIGHT	0.505
+#define WD_BODY_HATCH_LIGHT	0
 #endif
 
 float get_body_hatch ( float2 panel )
