@@ -143,6 +143,13 @@ function get_base_hands_section()
     return get_outfit_hands_section() or wd_outfit.DEFAULT_HANDS
 end
 
+function get_applied_left_visual()
+    if applied_visual_2 and applied_visual_2 ~= UNKNOWN then
+        return applied_visual_2
+    end
+    return get_left_source(get_base_hands_section())
+end
+
 local function get_target_visuals()
     if not (applied_visual_2 or is_any_source_worn()) then
         return nil

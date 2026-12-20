@@ -8,6 +8,7 @@ local TWEAKED_MARK = " *"
 local EXPORT_SUFFIX = "_custom"
 local EXPORT_LABEL_SUFFIX = " Custom"
 local EXPORT_FILE = "mod_wd_colorscheme_%s.ltx"
+local FLASH_RGB = { 255, 0, 255 }
 
 DEFAULT_SCHEME = "wd_default"
 DEFAULT_SCHEME_LABEL = game.translate_string("st_wd_gui_wd_default")
@@ -89,6 +90,7 @@ local screens = {}
 local schemes = nil
 local schemes_by_id = nil
 local tweaks = {}
+local flash = nil
 
 local function get_hex_rgb(text)
     local hex = text and text:match("^#?(%x%x%x%x%x%x)$")
@@ -313,6 +315,10 @@ function get_palette(id)
         local rgb = get_value(id, color.key)
         palette[color.name] = { rgb[1], rgb[2], rgb[3], color.alpha_key and get_value(id, color.alpha_key) }
     end
+    if flash and flash.scheme_id == get_scheme(id).id then
+        local rgba = palette[flash.name]
+        rgba[1], rgba[2], rgba[3] = FLASH_RGB[1], FLASH_RGB[2], FLASH_RGB[3]
+    end
     return palette
 end
 
@@ -401,6 +407,21 @@ function repaint_scheme(id)
             refresh_screen(screen)
         end
     end
+end
+
+function start_flash(screen_id, element_index)
+    local scheme_id = get_scheme_id(screens[screen_id])
+    flash = { scheme_id = scheme_id, name = COLORS[element_index].name }
+    repaint_scheme(scheme_id)
+end
+
+function end_flash()
+    if not flash then
+        return
+    end
+    local scheme_id = flash.scheme_id
+    flash = nil
+    repaint_scheme(scheme_id)
 end
 
 local function apply_pack(screen)
@@ -569,7 +590,7 @@ function add_gui_rows(fields, rows, screen_id, opts)
     end
     fields.color_element = element
     rows[#rows + 1] = { "pack", nil, 1, "st_wd_gui_textures" }
-    rows[#rows + 1] = { "color_scheme", nil, 1, "st_wd_gui_colors" }
+    rows[#rows + 1] = { "color_scheme", nil, 1, "st_wd_gui_scheme" }
     rows[#rows + 1] = { "color_element", nil, 1, "st_wd_gui_element" }
     for channel, field_name in ipairs(CHANNEL_FIELDS) do
         local slider = wd_gui.new_slider(0, OPAQUE_ALPHA)

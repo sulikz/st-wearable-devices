@@ -1,0 +1,721 @@
+local DESIGN_HEIGHT = 1080
+local SCREEN_WIDTH = 1024
+local SCREEN_HEIGHT = 768
+local FONT_NAME = "jetbrains_mono"
+local LAYOUT_XML = "ui_wd_menu.xml"
+local FILL_ID = wd_screen.FILL_ID
+local TAB_HEIGHT = 36
+local TAB_PADDING = 16
+local TAB_GAP = 4
+local CLOSE_SIZE = 32
+local ICON_INSET = 4
+local LINE_WIDTH = 1
+local LINE_SPACING = 1.1
+local FOOTER_GAP = 28
+local DROPDOWN_SLOTS = 20
+local DROPDOWN_PITCH = 32
+local DROPDOWN_INSET = 12
+local TIP_WIDTH = 400
+local TIP_INSET = 14
+local TIP_GAP = 8
+local TIP_LINES = 4
+local ESC_WIDTH = 60
+local ESC_GAP = 8
+
+ALERT_TEXTURE = "wd\\ui\\gui_alert"
+ALERT_SIZE = 18
+ALERT_GAP = 8
+WINDOW_WIDTH = 1350
+WINDOW_INSET = 24
+TOP_BAR_HEIGHT = 50
+CONTENT_TOP = 62
+BODY_HEIGHT = 18
+SMALL_HEIGHT = 16
+HEADING_HEIGHT = 23
+TITLE_HEIGHT = 26
+TITLE_WIDTH = 400
+DROPDOWN_WIDTH = 292
+
+COLORS = {
+    ink = GetARGB(255, 222, 222, 222),
+    ink_dim = GetARGB(255, 154, 154, 154),
+    ink_dark = GetARGB(255, 10, 10, 10),
+    panel = GetARGB(178, 13, 13, 13),
+    control = GetARGB(255, 36, 36, 36),
+    backdrop = GetARGB(255, 20, 20, 20),
+    hover = GetARGB(255, 62, 62, 62),
+    accent = GetARGB(255, 149, 149, 149),
+    accent_hover = GetARGB(255, 188, 188, 188),
+    line = GetARGB(255, 45, 45, 45),
+    ink_disabled = GetARGB(255, 92, 92, 92),
+    outline = GetARGB(255, 132, 132, 132),
+    alert = GetARGB(255, 214, 96, 80),
+    amber = GetARGB(255, 232, 150, 42),
+    amber_shade = GetARGB(255, 46, 34, 20),
+    dark_shade = GetARGB(56, 10, 10, 10),
+    none = GetARGB(0, 0, 0, 0),
+}
+
+STYLES = {
+    normal = { fill = COLORS.control, hover = COLORS.hover, text = COLORS.ink },
+    primary = { fill = COLORS.accent, hover = COLORS.accent_hover, text = COLORS.ink_dark },
+    quiet = { fill = COLORS.none, hover = COLORS.hover, text = COLORS.ink },
+    disabled = { fill = COLORS.none, hover = COLORS.none, text = COLORS.ink_disabled },
+}
+
+local binder = wd_screen.new_binder("hud\\default")
+local set_tint = wd_screen.set_tint
+local set_shown = wd_screen.set_shown
+
+local function get_scaled_glyph(glyph, factor)
+    return { glyph[1], glyph[2], glyph[3], glyph[4], glyph[5] * factor, glyph[6] }
+end
+
+local function get_scaled_wide(source, factor)
+    local wide = wd_fonts.get_wide_glyphs(source)
+    return setmetatable({}, {
+        __index = function(scaled, code)
+            local glyph = get_scaled_glyph(wide[code], factor)
+            scaled[code] = glyph
+            return glyph
+        end,
+    })
+end
+
+local function get_screen_font(factor)
+    local source = wd_fonts.get_font(FONT_NAME)
+    local glyphs = {}
+    for code, glyph in pairs(source.glyphs) do
+        glyphs[code] = get_scaled_glyph(glyph, factor)
+    end
+    return setmetatable({
+        glyphs = glyphs,
+        wide = wd_fonts.is_multibyte() and get_scaled_wide(source, factor) or nil,
+    }, { __index = source })
+end
+
+function is_inside(rect, left, top)
+    return left >= rect.left and left <= rect.left + rect.width and top >= rect.top and top <= rect.top + rect.height
+end
+
+local function new_layer(shared, container, origin)
+    local scale_x, scale_y = shared.scale_x, shared.scale_y
+    local layer = { origin = { left = 0, top = 0 }, container = container }
+
+    function layer.get_rect(left, top, width, height)
+        return (origin + left) * scale_x, top * scale_y, width * scale_x, height * scale_y
+    end
+
+    function layer.show(flag)
+        container:Show(flag)
+    end
+
+    function layer.is_shown()
+        return container:IsShown()
+    end
+
+    function layer.place(left, top, width, height)
+        layer.origin.left, layer.origin.top = left, top
+        wd_screen.place_widget(container, shared.get_rect(left, top, width, height))
+    end
+
+    function layer.to_window(left, top)
+        return layer.origin.left + left, layer.origin.top + top
+    end
+
+    function layer.from_window(left, top)
+        return left - layer.origin.left, top - layer.origin.top
+    end
+
+    function layer.new_fill(tint, left, top, width, height, texture)
+        local slot = { widget = wd_panel.new_widget(container, texture or FILL_ID, binder) }
+        local fill = {}
+
+        function fill.place(new_left, new_top, new_width, new_height)
+            wd_screen.place_widget(slot.widget, layer.get_rect(new_left, new_top, new_width, new_height))
+        end
+
+        function fill.set_tint(new_tint)
+            set_tint(slot, new_tint)
+        end
+
+        function fill.show(flag)
+            set_shown(slot, flag)
+        end
+
+        fill.place(left, top, width, height)
+        fill.set_tint(tint)
+        fill.show(true)
+        return fill
+    end
+
+    function layer.new_surround(tint)
+        local panels = {}
+        for index = 1, 4 do
+            panels[index] = layer.new_fill(tint, 0, 0, 0, 0)
+        end
+
+        function panels.place(left, top, width, height, hole)
+            hole = hole or { left = left, top = top + height, width = 0, height = 0 }
+            local right, bottom = left + width, top + height
+            local hole_right, hole_bottom = hole.left + hole.width, hole.top + hole.height
+            panels[1].place(left, top, width, hole.top - top)
+            panels[2].place(left, hole_bottom, width, bottom - hole_bottom)
+            panels[3].place(left, hole.top, hole.left - left, hole.height)
+            panels[4].place(hole_right, hole.top, right - hole_right, hole.height)
+        end
+
+        return panels
+    end
+
+    function layer.new_outline(tint)
+        local sides = {}
+        for index = 1, 4 do
+            sides[index] = layer.new_fill(tint, 0, 0, 0, 0)
+        end
+        local outline = { is_shown = true }
+
+        function outline.place(rect)
+            local left, top, width, height = rect.left, rect.top, rect.width, rect.height
+            sides[1].place(left, top, width, LINE_WIDTH)
+            sides[2].place(left, top + height - LINE_WIDTH, width, LINE_WIDTH)
+            sides[3].place(left, top, LINE_WIDTH, height)
+            sides[4].place(left + width - LINE_WIDTH, top, LINE_WIDTH, height)
+        end
+
+        function outline.show(flag)
+            if flag == outline.is_shown then
+                return
+            end
+            outline.is_shown = flag
+            for _, side in ipairs(sides) do
+                side.show(flag)
+            end
+        end
+
+        return outline
+    end
+
+    function layer.new_box(border_tint, back_tint)
+        local border = layer.new_fill(border_tint, 0, 0, 0, 0)
+        local back = layer.new_fill(back_tint, 0, 0, 0, 0)
+        local box = {}
+
+        function box.place(left, top, width, height)
+            border.place(left, top, width, height)
+            back.place(left + LINE_WIDTH, top + LINE_WIDTH, width - 2 * LINE_WIDTH, height - 2 * LINE_WIDTH)
+        end
+
+        function box.show(flag)
+            border.show(flag)
+            back.show(flag)
+        end
+
+        return box
+    end
+
+    function layer.new_text(cfg)
+        local left, top, width, height = layer.get_rect(cfg.left, cfg.top, cfg.width, cfg.height or BODY_HEIGHT)
+        local block = wd_text.new_block({
+            parent = container,
+            binder = binder,
+            font = shared.font,
+            max_chars = wd_text.get_max_chars(shared.font, height, width),
+            tint = cfg.tint or COLORS.ink,
+            x = left,
+            y = top,
+            width = width,
+            height = height,
+            lines = cfg.lines or 1,
+            line_pitch = height * LINE_SPACING,
+            line_align = cfg.align,
+        })
+        local text = { set_tint = block.set_tint, line_count = 0, is_shown = true }
+
+        function text.show(flag)
+            text.is_shown = flag
+            block.set_visible(flag)
+        end
+
+        function text.set(value)
+            if value ~= text.text then
+                text.text = value
+                local lines = block.fit_lines(value, "")
+                text.line_count = #lines
+                block.set_lines(lines)
+            end
+        end
+
+        text.set(cfg.text or "")
+        return text
+    end
+
+    function layer.new_button(cfg)
+        local widget = shared.xml:Init3tButton("button", container)
+        local left, top, width, height = cfg.left, cfg.top, cfg.width, cfg.height
+        local style = cfg.style or STYLES.normal
+        local id = "wd_menu_button_" .. (#shared.buttons + 1)
+        local button = { id = id, shown = true, hovered = false, layer = layer, widget = widget }
+        local fill = layer.new_fill(style.fill, left, top, width, height)
+        local icon_inset = cfg.icon_inset or ICON_INSET
+        local icon = cfg.icon
+            and layer.new_fill(
+                style.text,
+                left + icon_inset,
+                top + icon_inset,
+                width - 2 * icon_inset,
+                height - 2 * icon_inset,
+                cfg.icon
+            )
+        local inset = cfg.inset or 0
+        local label = not icon
+            and layer.new_text({
+                text = cfg.text,
+                left = left + inset,
+                top = top + (height - BODY_HEIGHT) / 2,
+                width = cfg.text_width or width - inset,
+                align = cfg.align or "center",
+                tint = style.text,
+            })
+        wd_screen.place_widget(widget, layer.get_rect(left, top, width, height))
+        shared.window:Register(widget, id)
+        shared.window:AddCallback(id, ui_events.BUTTON_CLICKED, function()
+            if shared.is_reachable(layer) and not button.disabled then
+                shared.clicks[#shared.clicks + 1] = cfg.on_click
+            end
+        end, shared.window)
+
+        local function paint()
+            fill.set_tint(button.hovered and style.hover or style.fill)
+        end
+
+        local function refresh_tip()
+            local tip = button.hovered and not button.disabled and wd_gui.resolve(cfg.tip)
+            if tip then
+                local right, bottom = layer.to_window(left + width, top + height + TIP_GAP)
+                shared.show_tip(tip, right, bottom, button)
+            else
+                shared.hide_tip(button)
+            end
+        end
+
+        function button.set_text(value)
+            label.set(value)
+            button.text = value
+        end
+
+        function button.set_style(new_style)
+            style = new_style
+            label.set_tint(style.text)
+            paint()
+        end
+
+        function button.set_enabled(flag, enabled_style)
+            button.disabled = not flag
+            button.set_style(flag and enabled_style or STYLES.disabled)
+            if cfg.tip and button.hovered then
+                refresh_tip()
+            end
+        end
+
+        function button.show(flag)
+            if button.shown == flag then
+                return
+            end
+            button.shown = flag
+            fill.show(flag);
+            (icon or label).show(flag)
+            widget:Show(flag)
+        end
+
+        function button.refresh_hover()
+            local hovered = button.shown
+                    and shared.is_reachable(layer)
+                    and layer.is_shown()
+                    and widget:IsCursorOverWindow()
+                    and true
+                or false
+            if hovered ~= button.hovered then
+                button.hovered = hovered
+                paint()
+                if cfg.on_hover then
+                    cfg.on_hover(hovered)
+                end
+                if cfg.tip then
+                    refresh_tip()
+                end
+            end
+        end
+
+        button.text = cfg.text
+        shared.buttons[#shared.buttons + 1] = button
+        return button
+    end
+
+    return layer
+end
+
+local function get_fit_scale(factor)
+    local full_width = WINDOW_WIDTH * SCREEN_HEIGHT / DESIGN_HEIGHT * factor
+    return math.min(1, SCREEN_WIDTH / full_width)
+end
+
+function new_kit(window)
+    local factor = utils_xml.screen_ratio()
+    local scale_y = SCREEN_HEIGHT / DESIGN_HEIGHT * get_fit_scale(factor)
+    local scale_x = scale_y * factor
+    local design_width = SCREEN_WIDTH / scale_x
+    local design_height = SCREEN_HEIGHT / scale_y
+    local root = CUIWindow()
+    root:SetAutoDelete(true)
+    window:AttachChild(root)
+    local window_left = design_width - WINDOW_WIDTH
+    wd_screen.place_widget(root, window_left * scale_x, 0, SCREEN_WIDTH - window_left * scale_x, SCREEN_HEIGHT)
+    local xml = CScriptXmlInit()
+    xml:ParseFile(LAYOUT_XML)
+    local shared = {
+        window = window,
+        xml = xml,
+        font = get_screen_font(factor),
+        scale_x = scale_x,
+        scale_y = scale_y,
+        buttons = {},
+        clicks = {},
+    }
+    local modal, modal_size
+
+    function shared.is_reachable(layer)
+        return modal == layer or modal == nil and not layer.is_popup
+    end
+
+    local kit = new_layer(shared, root, 0)
+    kit.size = { width = WINDOW_WIDTH, height = design_height }
+    shared.get_rect = kit.get_rect
+    function shared.show_tip(text, right, top, owner)
+        local tip = shared.tip
+        tip.owner = owner
+        tip.text.set(text)
+        local height = 2 * TIP_INSET + tip.text.line_count * SMALL_HEIGHT * LINE_SPACING
+        tip.box.place(0, 0, TIP_WIDTH, height)
+        tip.layer.place(right - TIP_WIDTH, top, TIP_WIDTH, height)
+        tip.layer.show(true)
+    end
+
+    function shared.hide_tip(owner)
+        local tip = shared.tip
+        if tip.owner == owner then
+            tip.owner = nil
+            tip.layer.show(false)
+        end
+    end
+
+    function kit.is_screen_ratio_current()
+        return utils_xml.screen_ratio() == factor
+    end
+
+    function kit.measure(text, height)
+        return wd_text.measure(shared.font, text, height * scale_y) / scale_x
+    end
+
+    function kit.get_cursor()
+        local cursor = GetCursorPosition()
+        return cursor.x / scale_x - window_left, cursor.y / scale_y
+    end
+
+    function kit.get_root()
+        return root
+    end
+
+    kit.pointer = { is_down = false, is_pressed = false, is_released = false, left = 0, top = 0 }
+
+    function kit.update_pointer()
+        local pointer, is_down = kit.pointer, key_state(DIK_keys.MOUSE_1) ~= 0
+        pointer.is_pressed, pointer.is_released = is_down and not pointer.is_down, pointer.is_down and not is_down
+        pointer.is_down = is_down
+        pointer.left, pointer.top = kit.get_cursor()
+    end
+
+    local function new_container()
+        local container = CUIWindow()
+        container:SetAutoDelete(true)
+        root:AttachChild(container)
+        return container
+    end
+
+    function kit.new_layer()
+        local container = new_container()
+        wd_screen.place_widget(container, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT)
+        return new_layer(shared, container, 0)
+    end
+
+    function kit.new_floating_layer()
+        local layer = new_layer(shared, new_container(), 0)
+        layer.show(false)
+        return layer
+    end
+
+    function kit.add_tips()
+        local layer = kit.new_floating_layer()
+        kit.tip = {
+            layer = layer,
+            box = layer.new_box(COLORS.outline, COLORS.backdrop),
+            text = layer.new_text({
+                left = TIP_INSET,
+                top = TIP_INSET,
+                width = TIP_WIDTH - 2 * TIP_INSET,
+                height = SMALL_HEIGHT,
+                lines = TIP_LINES,
+            }),
+        }
+        shared.tip = kit.tip
+    end
+
+    function kit.new_popup()
+        local popup = kit.new_floating_layer()
+        popup.is_popup = true
+
+        function popup.open(left, top, width, height)
+            if modal and modal ~= popup then
+                modal.close()
+            end
+            modal, modal_size = popup, { left = left, top = top, width = width, height = height }
+            popup.place(left, top, width, height)
+            popup.show(true)
+        end
+
+        function popup.close()
+            if popup.is_open() then
+                modal = nil
+                popup.show(false)
+            end
+        end
+
+        function popup.is_open()
+            return modal == popup
+        end
+
+        function popup.has_cursor()
+            return is_inside(modal_size, kit.get_cursor())
+        end
+
+        return popup
+    end
+
+    function kit.has_popup()
+        return modal ~= nil
+    end
+
+    function kit.run_clicks()
+        while #shared.clicks > 0 do
+            table.remove(shared.clicks, 1)()
+        end
+    end
+
+    function kit.refresh_hover()
+        for _, button in ipairs(shared.buttons) do
+            button.refresh_hover()
+        end
+    end
+
+    return kit
+end
+
+function new_dropdown(kit)
+    local popup = kit.new_popup()
+    local dropdown = { close = popup.close, is_open = popup.is_open, has_cursor = popup.has_cursor }
+    local labels, current, first, on_pick, left, top
+    local buttons = {}
+    local box = popup.new_box(COLORS.outline, COLORS.control)
+
+    local function refresh()
+        local count = math.min(#labels - first + 1, DROPDOWN_SLOTS)
+        local has_more = #labels > DROPDOWN_SLOTS
+        for index, button in ipairs(buttons) do
+            local option = first + index - 1
+            button.show(index <= count)
+            if index <= count then
+                button.set_text(labels[option])
+                button.set_style(option == current and STYLES.primary or STYLES.normal)
+            end
+        end
+        dropdown.more.show(has_more)
+        local list_height = (has_more and DROPDOWN_SLOTS + 1 or count) * DROPDOWN_PITCH
+        local height = list_height + 2 * LINE_WIDTH
+        box.place(0, 0, DROPDOWN_WIDTH, height)
+        popup.open(left, math.min(top, kit.size.height - height), DROPDOWN_WIDTH, height)
+    end
+
+    local function new_option(index, on_click)
+        return popup.new_button({
+            text = "",
+            left = LINE_WIDTH,
+            top = LINE_WIDTH + (index - 1) * DROPDOWN_PITCH,
+            width = DROPDOWN_WIDTH - 2 * LINE_WIDTH,
+            height = DROPDOWN_PITCH,
+            inset = DROPDOWN_INSET,
+            align = "left",
+            on_click = on_click,
+        })
+    end
+
+    for index = 1, DROPDOWN_SLOTS do
+        buttons[index] = new_option(index, function()
+            local option = first + index - 1
+            popup.close()
+            on_pick(option)
+        end)
+    end
+    dropdown.buttons = buttons
+    dropdown.more = new_option(DROPDOWN_SLOTS + 1, function()
+        first = first + DROPDOWN_SLOTS
+        if first > #labels then
+            first = 1
+        end
+        refresh()
+    end)
+    dropdown.more.set_text("...")
+
+    function dropdown.get_hovered_option()
+        for index, button in ipairs(buttons) do
+            if button.hovered then
+                return first + index - 1
+            end
+        end
+        return nil
+    end
+
+    function dropdown.open(cfg)
+        labels, current, on_pick, left, top = cfg.labels, cfg.current, cfg.on_pick, cfg.left, cfg.top
+        first = current and math.floor((current - 1) / DROPDOWN_SLOTS) * DROPDOWN_SLOTS + 1 or 1
+        refresh()
+    end
+
+    return dropdown
+end
+
+local function new_tabs(layer, measure, left, on_pick)
+    local tabs = { entries = {} }
+    for index, page in ipairs(wd_menu_pages.get_list()) do
+        local text = game.translate_string(page.label)
+        local width = measure(text, BODY_HEIGHT) + 2 * TAB_PADDING
+        local button = layer.new_button({
+            text = text,
+            left = left,
+            top = (TOP_BAR_HEIGHT - TAB_HEIGHT) / 2,
+            width = width,
+            height = TAB_HEIGHT,
+            style = STYLES.quiet,
+            on_click = function()
+                on_pick(page)
+            end,
+        })
+        tabs.entries[index] = { page = page, button = button }
+        left = left + width + TAB_GAP
+    end
+
+    function tabs.refresh(current)
+        for _, entry in ipairs(tabs.entries) do
+            local page = entry.page
+            entry.button.set_enabled(
+                wd_menu_pages.is_available(page),
+                page == current and STYLES.primary or STYLES.quiet
+            )
+        end
+    end
+
+    return tabs
+end
+
+local function new_status(layer, width)
+    local icon = layer.new_fill(COLORS.alert, 0, 0, ALERT_SIZE, ALERT_SIZE, ALERT_TEXTURE)
+    local function new_line(indent, tint)
+        return layer.new_text({
+            left = indent,
+            top = 0,
+            width = width - indent,
+            height = SMALL_HEIGHT,
+            lines = 3,
+            tint = tint,
+        })
+    end
+    local plain = new_line(0, COLORS.ink_dim)
+    local alert = new_line(ALERT_SIZE + ALERT_GAP, COLORS.ink)
+    local status = {}
+
+    function status.set(text, is_alert)
+        status.text, status.is_alert = text, is_alert == true
+        icon.show(status.is_alert)
+        alert.show(status.is_alert)
+        plain.show(not status.is_alert)
+        if status.is_alert then
+            alert.set(text)
+        else
+            plain.set(text)
+        end
+    end
+
+    status.set("")
+    return status
+end
+
+local function new_close(layer, on_close)
+    local close_inset = (TOP_BAR_HEIGHT - CLOSE_SIZE) / 2
+    layer.new_text({
+        text = game.translate_string("st_wd_gui_esc"),
+        left = WINDOW_WIDTH - CLOSE_SIZE - close_inset - ESC_GAP - ESC_WIDTH,
+        top = (TOP_BAR_HEIGHT - SMALL_HEIGHT) / 2,
+        width = ESC_WIDTH,
+        height = SMALL_HEIGHT,
+        align = "right",
+        tint = COLORS.ink_dim,
+    })
+    layer.new_button({
+        text = "X",
+        left = WINDOW_WIDTH - CLOSE_SIZE - close_inset,
+        top = close_inset,
+        width = CLOSE_SIZE,
+        height = CLOSE_SIZE,
+        style = STYLES.quiet,
+        on_click = on_close,
+    })
+end
+
+function new_chrome(kit, cfg)
+    local size = kit.size
+    local panels = kit.new_surround(COLORS.panel)
+    local body = kit.new_layer()
+    kit.new_fill(COLORS.line, 0, TOP_BAR_HEIGHT - LINE_WIDTH, WINDOW_WIDTH, LINE_WIDTH)
+    local header = kit.new_layer()
+    local title = game.translate_string("ui_mcm_wd_title")
+    header.new_text({
+        text = title,
+        left = WINDOW_INSET,
+        top = (TOP_BAR_HEIGHT - TITLE_HEIGHT) / 2,
+        width = TITLE_WIDTH,
+        height = TITLE_HEIGHT,
+    })
+    new_close(header, cfg.on_close)
+    local title_layer = kit.new_layer()
+    local status_layer = kit.new_layer()
+    local chrome = {
+        body = body,
+        tabs = new_tabs(header, kit.measure, 2 * WINDOW_INSET + kit.measure(title, TITLE_HEIGHT), cfg.on_pick),
+        title = title_layer.new_text({ left = 0, top = 0, width = TITLE_WIDTH, height = TITLE_HEIGHT }),
+        status = new_status(status_layer, cfg.status_width),
+    }
+
+    function chrome.set_hole(hole)
+        chrome.hole = hole
+        panels.place(0, 0, size.width, size.height, hole)
+    end
+
+    function chrome.set_panel_left(left)
+        title_layer.place(left + WINDOW_INSET, CONTENT_TOP, TITLE_WIDTH, TITLE_HEIGHT)
+        status_layer.place(left + WINDOW_INSET, size.height - FOOTER_GAP, cfg.status_width, SMALL_HEIGHT)
+        local clear = { left = 0, top = TOP_BAR_HEIGHT, width = left, height = size.height - TOP_BAR_HEIGHT }
+        chrome.set_hole(left > 0 and clear or nil)
+    end
+
+    chrome.set_panel_left(0)
+    return chrome
+end

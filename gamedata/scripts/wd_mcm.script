@@ -7,8 +7,16 @@ local ID_SWAP_HOLD_TOGGLE = "swap_hold_toggle"
 local ID_STRICT_GEIGER = "strict_geiger"
 local ID_QAW_RAISE = "qaw_raise"
 local DEFAULT_TAP_MS = 200
+local TAP_MIN = 150
+local TAP_MAX = 600
+local TAP_STEP = 25
+local UNBOUND = -1
 local QAW_RAISE_NONE = "none"
 local DEFAULT_QAW_RAISE = "watch"
+local MOD_NONE = "none"
+local COMBO_STEP = 65536
+local KEYBINDING_XML = "ui_keybinding.xml"
+local MENU_KEY_DESC = "st_wd_gui_menu_key_desc"
 
 hold_key = DIK_keys.MOUSE_4
 tap_ms = DEFAULT_TAP_MS
@@ -18,21 +26,82 @@ swap_hold_toggle = false
 strict_geiger = true
 qaw_raise = DEFAULT_QAW_RAISE
 
-local MOD_DIKS = {
-    alt = { "DIK_LMENU", "DIK_RMENU" },
-    ctrl = { "DIK_LCONTROL", "DIK_RCONTROL" },
-    shift = { "DIK_LSHIFT", "DIK_RSHIFT" },
+local MODIFIERS = {
+    { name = "alt", label = "Alt", diks = { DIK_keys.DIK_LMENU, DIK_keys.DIK_RMENU } },
+    { name = "ctrl", label = "Ctrl", diks = { DIK_keys.DIK_LCONTROL, DIK_keys.DIK_RCONTROL } },
+    { name = "shift", label = "Shift", diks = { DIK_keys.DIK_LSHIFT, DIK_keys.DIK_RSHIFT } },
+}
+local MODIFIER_BY_NAME = {}
+local MODIFIER_INDEX = { [MOD_NONE] = 0 }
+local MODIFIER_KEYS = {}
+for index, modifier in ipairs(MODIFIERS) do
+    MODIFIER_BY_NAME[modifier.name] = modifier
+    MODIFIER_INDEX[modifier.name] = index
+    MODIFIER_KEYS[modifier.diks[1]] = true
+    MODIFIER_KEYS[modifier.diks[2]] = true
+end
+
+local KEY_NAMES = {
+    [DIK_keys.DIK_SPACE] = "Space",
+    [DIK_keys.DIK_TAB] = "Tab",
+    [DIK_keys.DIK_RETURN] = "Enter",
+    [DIK_keys.DIK_NUMPADENTER] = "Num Enter",
+    [DIK_keys.DIK_BACK] = "Backspace",
+    [DIK_keys.DIK_LSHIFT] = "Left Shift",
+    [DIK_keys.DIK_RSHIFT] = "Right Shift",
+    [DIK_keys.DIK_LCONTROL] = "Left Ctrl",
+    [DIK_keys.DIK_RCONTROL] = "Right Ctrl",
+    [DIK_keys.DIK_LMENU] = "Left Alt",
+    [DIK_keys.DIK_RMENU] = "Right Alt",
+    [DIK_keys.DIK_UP] = "Up",
+    [DIK_keys.DIK_DOWN] = "Down",
+    [DIK_keys.DIK_LEFT] = "Left",
+    [DIK_keys.DIK_RIGHT] = "Right",
+    [DIK_keys.DIK_INSERT] = "Insert",
+    [DIK_keys.DIK_DELETE] = "Delete",
+    [DIK_keys.DIK_HOME] = "Home",
+    [DIK_keys.DIK_END] = "End",
+    [DIK_keys.DIK_PRIOR] = "Page Up",
+    [DIK_keys.DIK_NEXT] = "Page Down",
+    [DIK_keys.DIK_GRAVE] = "`",
+    [DIK_keys.DIK_MINUS] = "-",
+    [DIK_keys.DIK_EQUALS] = "=",
+    [DIK_keys.DIK_LBRACKET] = "[",
+    [DIK_keys.DIK_RBRACKET] = "]",
+    [DIK_keys.DIK_BACKSLASH] = "\\",
+    [DIK_keys.DIK_SEMICOLON] = ";",
+    [DIK_keys.DIK_APOSTROPHE] = "'",
+    [DIK_keys.DIK_COMMA] = ",",
+    [DIK_keys.DIK_PERIOD] = ".",
+    [DIK_keys.DIK_SLASH] = "/",
+    [DIK_keys.DIK_ADD] = "Num +",
+    [DIK_keys.DIK_SUBTRACT] = "Num -",
+    [DIK_keys.DIK_MULTIPLY] = "Num *",
+    [DIK_keys.DIK_DIVIDE] = "Num /",
+    [DIK_keys.DIK_DECIMAL] = "Num .",
 }
 
+local ACTION_BINDS = {
+    forward = "kFWD",
+    lstrafe = "kL_STRAFE",
+    rstrafe = "kR_STRAFE",
+    llookout = "kL_LOOKOUT",
+    rlookout = "kR_LOOKOUT",
+    show_detector = "kDETECTOR",
+    editor = false,
+}
+
+local bind_labels = nil
+
 function is_mod_held(mode)
-    if mode == "none" then
+    if mode == MOD_NONE then
         return true
     end
-    local diks = MOD_DIKS[mode]
-    if not diks then
+    local modifier = MODIFIER_BY_NAME[mode]
+    if not modifier then
         return false
     end
-    return key_state(DIK_keys[diks[1]]) ~= 0 or key_state(DIK_keys[diks[2]]) ~= 0
+    return key_state(modifier.diks[1]) ~= 0 or key_state(modifier.diks[2]) ~= 0
 end
 
 function on_mcm_load()
@@ -60,9 +129,9 @@ function on_mcm_load()
                 type = "track",
                 val = 2,
                 def = DEFAULT_TAP_MS,
-                min = 150,
-                max = 600,
-                step = 25,
+                min = TAP_MIN,
+                max = TAP_MAX,
+                step = TAP_STEP,
                 text = "ui_mcm_wd_tap_ms",
             },
             {
@@ -111,7 +180,7 @@ function on_mcm_load()
 end
 
 local function is_bound(value)
-    return value ~= -1
+    return value ~= UNBOUND
 end
 
 local function is_positive(value)
@@ -168,4 +237,227 @@ function get_qaw_raise_pose()
         return nil
     end
     return qaw_raise
+end
+
+local function save_option(id)
+    local path = ROOT .. "/" .. id
+    if ui_mcm.get(path) ~= wd_mcm[id] then
+        ui_mcm.set(path, wd_mcm[id])
+    end
+end
+
+local function save_options(names)
+    if not ui_mcm then
+        return
+    end
+    for id in pairs(names) do
+        save_option(id)
+        if id == ID_GUI_KEY then
+            save_option(ID_GUI_MOD)
+        end
+    end
+end
+
+local function get_option_default(id)
+    for _, option in ipairs(on_mcm_load().gr) do
+        if option.id == id then
+            return option.def
+        end
+    end
+end
+
+local function restore_option(id, source_name)
+    if source_name == "saved" and ui_mcm then
+        wd_mcm[id] = read_option(id, wd_mcm[id])
+        return
+    end
+    wd_mcm[id] = get_option_default(id)
+end
+
+local function bind_option(field, id)
+    field.default = get_option_default(id)
+    field.restore = function(source_name)
+        restore_option(id, source_name)
+    end
+    field.get = function()
+        return wd_mcm[id]
+    end
+    field.set = function(value)
+        wd_mcm[id] = value
+    end
+    return field
+end
+
+local function new_choice(catalog, id)
+    local function find_index(value)
+        for index, entry in ipairs(catalog) do
+            if entry.name == value then
+                return index
+            end
+        end
+    end
+    local field = bind_option(
+        wd_gui.new_catalog_enum(catalog, function()
+            return find_index(wd_mcm[id])
+        end),
+        id
+    )
+    field.text = function(value)
+        return game.translate_string(catalog[find_index(value)].label)
+    end
+    return field
+end
+
+local function get_key_name(dik)
+    if not is_bound(dik) then
+        return game.translate_string("st_wd_gui_none")
+    end
+    local name = KEY_NAMES[dik]
+    if name then
+        return name
+    end
+    name = dik_to_keyname(dik, false)
+    if not name then
+        return tostring(dik)
+    end
+    return (name:gsub("^mouse", "Mouse "):gsub("^kNUMPAD", "Num "):gsub("^k", ""))
+end
+
+local function get_bind_labels()
+    if bind_labels then
+        return bind_labels
+    end
+    bind_labels = {}
+    local xml = CScriptXmlInit()
+    xml:ParseFile(KEYBINDING_XML)
+    for group_index = 0, xml:GetNodesNum("", 0, "group") - 1 do
+        xml:NavigateToNode("group", group_index)
+        for command_index = 0, xml:GetNodesNum("", 0, "command") - 1 do
+            local action = xml:ReadAttribute("command", command_index, "exe")
+            local constant = ACTION_BINDS[action]
+            if constant == nil then
+                constant = "k" .. string.upper(action)
+            end
+            local bind = constant and key_bindings[constant]
+            if bind and not bind_labels[bind] then
+                bind_labels[bind] = xml:ReadAttribute("command", command_index, "id")
+            end
+        end
+        xml:NavigateToRoot()
+    end
+    return bind_labels
+end
+
+local function get_key_conflict(dik, other_dik, other_label)
+    if not is_bound(dik) then
+        return nil
+    end
+    if dik == other_dik then
+        return game.translate_string(other_label)
+    end
+    local label = get_bind_labels()[dik_to_bind(dik)]
+    return label and game.translate_string(label)
+end
+
+local function get_combo(key, mod)
+    if not is_bound(key) then
+        return UNBOUND
+    end
+    return (MODIFIER_INDEX[mod] or 0) * COMBO_STEP + key
+end
+
+local function split_combo(combo)
+    if not is_bound(combo) then
+        return UNBOUND, MOD_NONE
+    end
+    local modifier = MODIFIERS[math.floor(combo / COMBO_STEP)]
+    return combo % COMBO_STEP, modifier and modifier.name or MOD_NONE
+end
+
+local function get_combo_text(combo)
+    local key, mod = split_combo(combo)
+    local modifier = MODIFIER_BY_NAME[mod]
+    if not (modifier and is_bound(key)) then
+        return get_key_name(key)
+    end
+    return modifier.label .. " + " .. get_key_name(key)
+end
+
+local function read_combo(dik)
+    if MODIFIER_KEYS[dik] then
+        return nil
+    end
+    for _, modifier in ipairs(MODIFIERS) do
+        if is_mod_held(modifier.name) then
+            return get_combo(dik, modifier.name)
+        end
+    end
+    return get_combo(dik, MOD_NONE)
+end
+
+local function new_menu_key()
+    return {
+        widget = "key",
+        default = get_combo(get_option_default(ID_GUI_KEY), get_option_default(ID_GUI_MOD)),
+        unbound = UNBOUND,
+        text = get_combo_text,
+        read_key = read_combo,
+        get_conflict = function()
+            return get_key_conflict(gui_key, hold_key, "ui_mcm_wd_hold_key")
+        end,
+        get = function()
+            return get_combo(gui_key, gui_mod)
+        end,
+        set = function(combo)
+            gui_key, gui_mod = split_combo(combo)
+        end,
+        restore = function(source_name)
+            restore_option(ID_GUI_KEY, source_name)
+            restore_option(ID_GUI_MOD, source_name)
+        end,
+    }
+end
+
+function register()
+    local qaw_poses = {
+        { name = wd_inspect.POSE_WATCH, label = "st_wd_gui_watch" },
+        { name = wd_inspect.POSE_PROMIN, label = "st_wd_gui_promin" },
+        { name = QAW_RAISE_NONE, label = "st_wd_gui_none" },
+    }
+    local switch = {
+        { name = false, label = "st_wd_gui_off" },
+        { name = true, label = "st_wd_gui_on" },
+    }
+    local rows = {}
+    for _, option in ipairs(on_mcm_load().gr) do
+        if option.type ~= "slide" and option.id ~= ID_GUI_MOD then
+            local desc = option.id == ID_GUI_KEY and MENU_KEY_DESC or option.text .. "_desc"
+            rows[#rows + 1] = { option.id, nil, option.step, option.text, desc }
+        end
+    end
+    local tap = bind_option(wd_gui.new_slider(TAP_MIN, TAP_MAX), ID_TAP_MS)
+    tap.text = function(value)
+        return string.format(game.translate_string("st_wd_gui_ms"), value)
+    end
+    local hold = bind_option({ widget = "key", text = get_key_name }, ID_HOLD_KEY)
+    hold.get_conflict = function()
+        return get_key_conflict(hold_key, gui_key, "ui_mcm_wd_gui_key")
+    end
+    wd_gui.register_device({
+        id = "controls",
+        save = save_options,
+        fields = {
+            [ID_HOLD_KEY] = hold,
+            [ID_TAP_MS] = tap,
+            [ID_SWAP_HOLD_TOGGLE] = new_choice(switch, ID_SWAP_HOLD_TOGGLE),
+            [ID_GUI_KEY] = new_menu_key(),
+            [ID_STRICT_GEIGER] = new_choice(switch, ID_STRICT_GEIGER),
+            [ID_QAW_RAISE] = new_choice(qaw_poses, ID_QAW_RAISE),
+        },
+    })
+    wd_gui.register_tab({
+        device = "controls",
+        id = "controls",
+        rows = rows,
+    })
 end

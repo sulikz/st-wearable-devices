@@ -15,19 +15,19 @@
 		<text>Inspect key</text>
 	</string>
 	<string id="ui_mcm_wd_hold_key_desc">
-		<text>Tap: toggle Promin inspection. Hold: inspect the watch.</text>
+		<text>Tap: raise or lower the Promin.\nHold: look at the watch while held.</text>
 	</string>
 	<string id="ui_mcm_wd_tap_ms">
-		<text>Hold threshold (ms)</text>
+		<text>Hold threshold</text>
 	</string>
 	<string id="ui_mcm_wd_tap_ms_desc">
-		<text>This controls hold timeout for watch inspection.</text>
+		<text>A longer press counts as a hold.</text>
 	</string>
 	<string id="ui_mcm_wd_swap_hold_toggle">
-		<text>Swap which device inspection is toggled/held</text>
+		<text>Tap raises the watch</text>
 	</string>
 	<string id="ui_mcm_wd_gui_key">
-		<text>WD GUI key</text>
+		<text>Open WD menu</text>
 	</string>
 	<string id="ui_mcm_wd_gui_key_desc">
 		<text>Open/close WD configuration GUI.</text>
@@ -42,13 +42,13 @@
 		<text>Strict Rads</text>
 	</string>
 	<string id="ui_mcm_wd_strict_geiger_desc">
-		<text>With this option ON radiation bars will only work with an environmental module installed in the Promin.</text>
+		<text>Radiation readings need an environment module in the Promin.</text>
 	</string>
 	<string id="ui_mcm_wd_qaw_raise">
-		<text>Auto-raise on QAW</text>
+		<text>Auto-raise on Quick Action Wheel</text>
 	</string>
 	<string id="ui_mcm_wd_qaw_raise_desc">
-		<text>Auto-raise selected device whenever you activate Quick Action Wheel in order to preview healing items on the screen.</text>
+		<text>Raises selected device while QAW is active to preview consumable effects on the device screen.</text>
 	</string>
 	<string id="ui_mcm_lst_wd_qaw_raise_watch">
 		<text>Watch</text>
@@ -232,29 +232,14 @@
 	<string id="st_wd_slots_no_bracer">
 		<text>Wear the bracer first</text>
 	</string>
-	<string id="st_wd_customize_wrong_slot">
-		<text>Wrong slot for this device</text>
-	</string>
 	<string id="st_wd_customize_no_bracer">
-		<text>Wear the bracer first</text>
-	</string>
-	<string id="st_wd_customize_not_in_inventory">
-		<text>Item not in inventory</text>
+		<text>Needs a bracer</text>
 	</string>
 	<string id="st_wd_customize_attach_failed">
-		<text>Could not attach device</text>
-	</string>
-	<string id="st_wd_customize_not_registered">
-		<text>Device not registered</text>
-	</string>
-	<string id="st_wd_customize_no_promin">
-		<text>Mount the Promin first</text>
+		<text>Couldn't attach the device: try again</text>
 	</string>
 	<string id="st_wd_customize_module_locked">
 		<text>This tablet does not support that module</text>
-	</string>
-	<string id="st_wd_customize_module_installed">
-		<text>Module already installed</text>
 	</string>
 
 	<!-- Promin COMMS -->
@@ -292,20 +277,11 @@
 	<string id="st_wd_gui_bracer">
 		<text>Bracer</text>
 	</string>
-	<string id="st_wd_gui_bracer_position">
-		<text>Bracer Position</text>
-	</string>
-	<string id="st_wd_gui_scale">
-		<text>Scale</text>
-	</string>
 	<string id="st_wd_gui_grayscale_map_portraits">
 		<text>Grayscale Map/Portraits</text>
 	</string>
 	<string id="st_wd_gui_promin">
 		<text>Promin</text>
-	</string>
-	<string id="st_wd_gui_l_hand">
-		<text>L-Hand</text>
 	</string>
 	<string id="st_wd_gui_layout">
 		<text>Layout</text>
@@ -330,9 +306,6 @@
 	</string>
 	<string id="st_wd_gui_roll_z">
 		<text>Roll (Z)</text>
-	</string>
-	<string id="st_wd_gui_hand">
-		<text>Hand</text>
 	</string>
 	<string id="st_wd_gui_none">
 		<text>None</text>
@@ -388,9 +361,6 @@
 	<string id="st_wd_gui_watch">
 		<text>Watch</text>
 	</string>
-	<string id="st_wd_gui_vektor">
-		<text>Vektor</text>
-	</string>
 	<string id="st_wd_gui_dynamic">
 		<text>Dynamic</text>
 	</string>
@@ -411,9 +381,6 @@
 	</string>
 	<string id="st_wd_gui_clock">
 		<text>Clock</text>
-	</string>
-	<string id="st_wd_gui_appearance">
-		<text>Appearance</text>
 	</string>
 	<string id="st_wd_gui_regular">
 		<text>Regular</text>
@@ -464,10 +431,7 @@
 		<text>Bleeding</text>
 	</string>
 	<string id="st_wd_gui_heartbeat_health">
-		<text>Heartbeat - Health</text>
-	</string>
-	<string id="st_wd_gui_audio">
-		<text>Audio</text>
+		<text>Low health</text>
 	</string>
 	<string id="st_wd_gui_in_game">
 		<text>In-game</text>
@@ -493,38 +457,11 @@
 	<string id="st_wd_gui_arcs_monochromatic">
 		<text>Arcs Monochromatic</text>
 	</string>
-	<string id="st_wd_gui_forearm_position">
-		<text>Position along forearm</text>
-	</string>
 	<string id="st_wd_gui_millimeters">
 		<text>%+.1f mm</text>
 	</string>
 	<string id="st_wd_gui_title">
 		<text>Wearable Devices Settings</text>
-	</string>
-	<string id="st_wd_gui_anim_speed">
-		<text>Anim Speed</text>
-	</string>
-	<string id="st_wd_gui_pistols">
-		<text>Pistols</text>
-	</string>
-	<string id="st_wd_gui_smgs">
-		<text>SMGs</text>
-	</string>
-	<string id="st_wd_gui_shotguns">
-		<text>Shotguns</text>
-	</string>
-	<string id="st_wd_gui_rifles">
-		<text>Rifles</text>
-	</string>
-	<string id="st_wd_gui_snipers">
-		<text>Snipers</text>
-	</string>
-	<string id="st_wd_gui_other">
-		<text>Other</text>
-	</string>
-	<string id="st_wd_gui_r_hand">
-		<text>R-Hand</text>
 	</string>
 	<string id="st_wd_gui_minimap">
 		<text>Minimap</text>
@@ -561,9 +498,6 @@
 	</string>
 	<string id="st_wd_gui_air_filter_condition">
 		<text>Air filter condition</text>
-	</string>
-	<string id="st_wd_gui_hud">
-		<text>HUD</text>
 	</string>
 	<string id="st_wd_gui_red">
 		<text>Red</text>
@@ -613,6 +547,9 @@
 	<string id="st_wd_gui_colors">
 		<text>Colors</text>
 	</string>
+	<string id="st_wd_gui_scheme">
+		<text>Scheme</text>
+	</string>
 	<string id="st_wd_gui_element">
 		<text>Element</text>
 	</string>
@@ -638,16 +575,16 @@
 		<text>Reset</text>
 	</string>
 	<string id="st_wd_gui_speed_promin">
-		<text>Weapon &lt;-&gt; Promin</text>
+		<text>Promin raise speed</text>
 	</string>
 	<string id="st_wd_gui_speed_watch">
-		<text>Weapon &lt;-&gt; Watch</text>
+		<text>Watch raise speed</text>
 	</string>
 	<string id="st_wd_gui_speed_switch">
-		<text>Promin &lt;-&gt; Watch</text>
+		<text>Promin-watch swap speed</text>
 	</string>
 	<string id="st_wd_gui_confirm_delete">
-		<text>Delete %s? Press again to delete.</text>
+		<text>Press again to delete %s.</text>
 	</string>
 	<string id="st_wd_gui_delete_failed">
 		<text>Delete failed: %s</text>
@@ -660,6 +597,156 @@
 	</string>
 	<string id="st_wd_gui_export_failed">
 		<text>Export failed: could not write the file</text>
+	</string>
+	<string id="st_wd_gui_undo">
+		<text>Undo changes</text>
+	</string>
+	<string id="st_wd_gui_reset_row">
+		<text>Reset to default</text>
+	</string>
+	<string id="st_wd_gui_needs_promin">
+		<text>Needs the Promin.</text>
+	</string>
+	<string id="st_wd_gui_needs_watch">
+		<text>Needs a watch.</text>
+	</string>
+	<string id="st_wd_gui_needs_promin_watch">
+		<text>Needs the Promin and a watch.</text>
+	</string>
+	<string id="st_wd_gui_sounds">
+		<text>Sounds</text>
+	</string>
+	<string id="st_wd_gui_back">
+		<text>&lt; Back</text>
+	</string>
+	<string id="st_wd_gui_esc">
+		<text>Esc</text>
+	</string>
+	<string id="st_wd_gui_gauge_off">
+		<text>Only with the Classic layout.</text>
+	</string>
+	<string id="st_wd_gui_no_bracer_or_watch">
+		<text>No bracer or watch worn</text>
+	</string>
+	<string id="st_wd_gui_weapon_hand_empty">
+		<text>Hold a weapon to adjust</text>
+	</string>
+	<string id="st_wd_gui_hands_position">
+		<text>Hands position</text>
+	</string>
+	<string id="st_wd_gui_game_hud">
+		<text>Game HUD</text>
+	</string>
+	<string id="st_wd_gui_screen">
+		<text>Screen</text>
+	</string>
+	<string id="st_wd_gui_vitals">
+		<text>Vitals</text>
+	</string>
+	<string id="st_wd_gui_weapon">
+		<text>Weapon</text>
+	</string>
+	<string id="st_wd_gui_keys">
+		<text>Keys</text>
+	</string>
+	<string id="st_wd_gui_bay_map">
+		<text>Navigation</text>
+	</string>
+	<string id="st_wd_gui_bay_conn">
+		<text>Connectivity</text>
+	</string>
+	<string id="st_wd_gui_bay_side">
+		<text>Environment</text>
+	</string>
+	<string id="st_wd_gui_equip">
+		<text>Equip</text>
+	</string>
+	<string id="st_wd_gui_take_off">
+		<text>Take off</text>
+	</string>
+	<string id="st_wd_gui_nothing_fits">
+		<text>Nothing to equip</text>
+	</string>
+	<string id="st_wd_gui_more_fits">
+		<text>%d more</text>
+	</string>
+	<string id="ui_mcm_wd_swap_hold_toggle_desc">
+		<text>Hold then raises the Promin.</text>
+	</string>
+	<string id="st_wd_gui_loadout">
+		<text>Loadout</text>
+	</string>
+	<string id="st_wd_gui_press_key">
+		<text>Press a key</text>
+	</string>
+	<string id="st_wd_gui_slot_wrist">
+		<text>Watch</text>
+	</string>
+	<string id="st_wd_gui_slot_forearm">
+		<text>Tablet</text>
+	</string>
+	<string id="st_wd_gui_slot_side">
+		<text>Glowstick</text>
+	</string>
+	<string id="st_wd_gui_slot_patch">
+		<text>Accessory</text>
+	</string>
+	<string id="st_wd_gui_slot_empty">
+		<text>Empty</text>
+	</string>
+	<string id="st_wd_gui_slot_locked">
+		<text>Locked</text>
+	</string>
+	<string id="st_wd_gui_equipped">
+		<text>Equipped</text>
+	</string>
+	<string id="st_wd_gui_position">
+		<text>Position</text>
+	</string>
+	<string id="st_wd_gui_size">
+		<text>Size</text>
+	</string>
+	<string id="st_wd_gui_turn">
+		<text>Turn</text>
+	</string>
+	<string id="st_wd_gui_zoom">
+		<text>Zoom</text>
+	</string>
+	<string id="st_wd_gui_select">
+		<text>Select</text>
+	</string>
+	<string id="st_wd_gui_change_screen">
+		<text>Change screen</text>
+	</string>
+	<string id="st_wd_gui_elbow">
+		<text>Elbow</text>
+	</string>
+	<string id="st_wd_gui_wrist">
+		<text>Wrist</text>
+	</string>
+	<string id="st_wd_gui_smaller">
+		<text>Smaller</text>
+	</string>
+	<string id="st_wd_gui_bigger">
+		<text>Bigger</text>
+	</string>
+	<string id="st_wd_gui_inward">
+		<text>Inward</text>
+	</string>
+	<string id="st_wd_gui_outward">
+		<text>Outward</text>
+	</string>
+	<string id="st_wd_gui_move">
+		<text>Move</text>
+	</string>
+	<string id="st_wd_gui_customize_ui">
+		<text>Customize UI</text>
+	</string>
+	<string id="st_wd_gui_remove">
+		<text>Remove</text>
+	</string>
+	<string id="st_wd_gui_modules">
+		<text>Modules</text>
 	</string>
 
 	<!-- Colour presets -->
@@ -830,4 +917,52 @@
 		<text>Artyom</text>
 	</string>
 
+	<string id="st_wd_gui_settings">
+		<text>Settings</text>
+	</string>
+	<string id="st_wd_gui_inspect">
+		<text>Inspect</text>
+	</string>
+	<string id="st_wd_gui_other">
+		<text>Other</text>
+	</string>
+	<string id="st_wd_gui_off">
+		<text>Off</text>
+	</string>
+	<string id="st_wd_gui_on">
+		<text>On</text>
+	</string>
+	<string id="st_wd_gui_ms">
+		<text>%d ms</text>
+	</string>
+	<string id="st_wd_gui_default_value">
+		<text>Default: %s</text>
+	</string>
+	<string id="st_wd_gui_key_in_use">
+		<text>Key already in use: %s</text>
+	</string>
+	<string id="st_wd_gui_menu_key_desc">
+		<text>Hold Alt, Ctrl or Shift while pressing the key to bind a combination.</text>
+	</string>
+	<string id="st_wd_gui_anomaly_sound_desc">
+		<text>Anomaly sensor sound.</text>
+	</string>
+	<string id="st_wd_gui_artefact_sound_desc">
+		<text>Artefact sensor sound.</text>
+	</string>
+	<string id="st_wd_gui_bleeding_sound_desc">
+		<text>Biomonitor sound while you are bleeding.</text>
+	</string>
+	<string id="st_wd_gui_heartbeat_health_desc">
+		<text>Heartbeat sound when health is low.</text>
+	</string>
+	<string id="st_wd_gui_speed_promin_desc">
+		<text>Controls the speed animation</text>
+	</string>
+	<string id="st_wd_gui_speed_watch_desc">
+		<text>Controls the speed animation</text>
+	</string>
+	<string id="st_wd_gui_speed_switch_desc">
+		<text>Controls the speed animation</text>
+	</string>
 </string_table>

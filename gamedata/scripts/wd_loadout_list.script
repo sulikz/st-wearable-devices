@@ -1,0 +1,684 @@
+local COLORS = wd_menu_kit.COLORS
+local STYLES = wd_menu_kit.STYLES
+local SMALL_HEIGHT = wd_menu_kit.SMALL_HEIGHT
+local BODY_HEIGHT = wd_menu_kit.BODY_HEIGHT
+local INSET = 16
+local INDENT = 16
+local CONTENT_WIDTH = 384
+local BLOCK_GAP = 6
+local SLOT_HEIGHT = 52
+local EQUIPPED_HEIGHT = 44
+local EDGE_WIDTH = 3
+local MARK_WIDTH = 16
+local OPEN_MARK = "v"
+local SHUT_MARK = ">"
+local CONDITION_WIDTH = 60
+local CONTROL_HEIGHT = wd_menu_rows.CONTROL_HEIGHT
+local CONTROL_SPAN = wd_menu_rows.CONTROL_SPAN
+local GAP = 8
+local HEADING_HEIGHT = 28
+local FIT_INSET = 8
+local BAR_WIDTH = 6
+local ROW_WIDTH = INDENT + CONTENT_WIDTH
+local ROW_STYLE = { fill = COLORS.none, hover = COLORS.none, text = COLORS.ink }
+local TAKE_OFF_STYLE = { fill = COLORS.none, hover = COLORS.dark_shade, text = COLORS.ink_dark }
+local REMOVE_TEXTURE = "wd\\ui\\gui_remove"
+local TAKE_OFF_ICON = 20
+local REMOVE_ICON = 17
+local ALERT_SIZE = wd_menu_kit.ALERT_SIZE
+local ALERT_TEXT_LEFT = ALERT_SIZE + wd_menu_kit.ALERT_GAP
+local STATIC_STYLE = { fill = COLORS.control, hover = COLORS.control, text = COLORS.ink }
+local ICON_SIZE = 28
+local TEXT_LEFT = 58
+local GRID_CELL = 50
+local EQUIPMENT_ICONS = "ui\\ui_icon_equipment"
+local ICON_SHADER = "hud\\default"
+local ITEM_ICON_WIDTH = 46
+local ITEM_ICON_GAP = 10
+local ITEM_ICON_MARGIN = 3
+local EQUIP_INSET = 4
+local EQUIP_WIDTH = 52
+local EQUIP_LEFT = CONTENT_WIDTH - EQUIP_INSET - EQUIP_WIDTH
+local CONDITION_LEFT = EQUIP_LEFT - GAP - CONDITION_WIDTH
+local TILE_PAD = 3
+local TILE_TINT = GetARGB(230, 20, 20, 20)
+local ITEM_TEXT_LEFT = FIT_INSET + ITEM_ICON_WIDTH + ITEM_ICON_GAP
+local ITEM_TEXT_WIDTH = CONDITION_LEFT - ITEM_TEXT_LEFT - INSET
+local icon_rect = Frect()
+
+WIDTH = ROW_WIDTH + GAP + BAR_WIDTH
+ROW_PITCH = 36
+FIT_ROWS = 6
+SLOT_ICONS = { bracer = "bracer", forearm = "tablet", wrist = "watch", side = "glowstick", patch = "accessory" }
+
+local function get_centred_top(height)
+    return (ROW_PITCH - height) / 2
+end
+
+local function new_two_lines(layer, left, height, width, tint)
+    local top = (height - SMALL_HEIGHT - BODY_HEIGHT) / 2
+    local kicker = layer.new_text({ left = left, top = top, width = width, height = SMALL_HEIGHT, tint = tint })
+    local name = layer.new_text({ left = left, top = top + SMALL_HEIGHT, width = width, tint = tint })
+    return kicker, name
+end
+
+local function new_slot_row(kit, slot, on_open)
+    local layer = kit.new_floating_layer()
+    local row = { layer = layer }
+    row.back = layer.new_fill(COLORS.control, 0, 0, ROW_WIDTH, SLOT_HEIGHT)
+    row.edge = layer.new_fill(COLORS.amber, 0, 0, EDGE_WIDTH, SLOT_HEIGHT)
+    row.button = layer.new_button({
+        text = "",
+        left = 0,
+        top = 0,
+        width = ROW_WIDTH,
+        height = SLOT_HEIGHT,
+        style = ROW_STYLE,
+        on_click = function()
+            on_open(row.slot)
+        end,
+    })
+    local texture = "wd\\ui\\gui_slot_" .. SLOT_ICONS[slot]
+    row.icon = layer.new_fill(COLORS.ink_dim, INSET, (SLOT_HEIGHT - ICON_SIZE) / 2, ICON_SIZE, ICON_SIZE, texture)
+    local text_width = ROW_WIDTH - TEXT_LEFT - INSET - MARK_WIDTH - GAP
+    row.kicker, row.name = new_two_lines(layer, TEXT_LEFT, SLOT_HEIGHT, text_width, COLORS.ink_dim)
+    row.open_kicker = layer.new_text({
+        left = TEXT_LEFT,
+        top = (SLOT_HEIGHT - SMALL_HEIGHT) / 2,
+        width = text_width,
+        height = SMALL_HEIGHT,
+        tint = COLORS.amber,
+    })
+    row.mark = layer.new_text({
+        left = ROW_WIDTH - INSET - MARK_WIDTH,
+        top = (SLOT_HEIGHT - BODY_HEIGHT) / 2,
+        width = MARK_WIDTH,
+        align = "right",
+    })
+    return row
+end
+
+local function paint_slot_row(row, is_hot, is_open)
+    row.back.set_tint(is_hot and COLORS.amber_shade or COLORS.control)
+    row.edge.show(is_hot)
+    row.kicker.set_tint(is_hot and COLORS.amber or COLORS.ink_dim)
+    row.icon.set_tint(is_hot and COLORS.amber or row.is_empty and COLORS.ink_disabled or COLORS.ink_dim)
+    row.kicker.show(not is_open)
+    row.name.show(not is_open)
+    row.open_kicker.show(is_open)
+    row.mark.set(is_open and OPEN_MARK or SHUT_MARK)
+    row.mark.set_tint(is_hot and COLORS.amber or COLORS.ink_dim)
+end
+
+local function new_item_icon(layer, top, height)
+    local widget = CUIStatic()
+    widget:SetAutoDelete(true)
+    widget:SetStretchTexture(true)
+    widget:Show(false)
+    layer.container:AttachChild(widget)
+    return { widget = widget, layer = layer, top = top, height = height }
+end
+
+local function set_item_icon(icon, section)
+    if icon.section == section then
+        return
+    end
+    icon.section = section
+    local widget = icon.widget
+    local columns = section and ini_sys:r_float_ex(section, "inv_grid_width") or 0
+    local rows = section and ini_sys:r_float_ex(section, "inv_grid_height") or 0
+    if columns <= 0 or rows <= 0 then
+        widget:Show(false)
+        return
+    end
+    local column = ini_sys:r_float_ex(section, "inv_grid_x") or 0
+    local row = ini_sys:r_float_ex(section, "inv_grid_y") or 0
+    widget:InitTextureEx(ini_sys:r_string_ex(section, "icons_texture") or EQUIPMENT_ICONS, ICON_SHADER)
+    widget:SetTextureRect(
+        icon_rect:set(column * GRID_CELL, row * GRID_CELL, (column + columns) * GRID_CELL, (row + rows) * GRID_CELL)
+    )
+    local scale = math.min(ITEM_ICON_WIDTH / columns, icon.height / rows)
+    local width, height = columns * scale, rows * scale
+    local left, top = FIT_INSET + (ITEM_ICON_WIDTH - width) / 2, icon.top + (icon.height - height) / 2
+    wd_screen.place_widget(widget, icon.layer.get_rect(left, top, width, height))
+    widget:Show(true)
+end
+
+local function new_equipped(kit, on_take_off)
+    local layer = kit.new_floating_layer()
+    layer.new_fill(COLORS.amber, 0, 0, CONTENT_WIDTH, EQUIPPED_HEIGHT)
+    local tile_height = EQUIPPED_HEIGHT - 2 * ITEM_ICON_MARGIN
+    layer.new_fill(TILE_TINT, FIT_INSET - TILE_PAD, ITEM_ICON_MARGIN, ITEM_ICON_WIDTH + 2 * TILE_PAD, tile_height)
+    local icon = new_item_icon(layer, ITEM_ICON_MARGIN + TILE_PAD, tile_height - 2 * TILE_PAD)
+    local kicker, name = new_two_lines(layer, ITEM_TEXT_LEFT, EQUIPPED_HEIGHT, ITEM_TEXT_WIDTH, COLORS.ink_dark)
+    kicker.set(wd_text.get_upper(game.translate_string("st_wd_gui_equipped")))
+    local condition = layer.new_text({
+        left = CONDITION_LEFT,
+        top = (EQUIPPED_HEIGHT - SMALL_HEIGHT - BODY_HEIGHT) / 2 + SMALL_HEIGHT,
+        width = CONDITION_WIDTH,
+        align = "right",
+        tint = COLORS.ink_dark,
+    })
+    local take_off = layer.new_button({
+        icon = REMOVE_TEXTURE,
+        icon_inset = (EQUIPPED_HEIGHT - TAKE_OFF_ICON) / 2,
+        left = CONTENT_WIDTH - EQUIPPED_HEIGHT,
+        top = 0,
+        width = EQUIPPED_HEIGHT,
+        height = EQUIPPED_HEIGHT,
+        style = TAKE_OFF_STYLE,
+        tip = game.translate_string("st_wd_gui_take_off"),
+        on_click = on_take_off,
+    })
+    return { layer = layer, icon = icon, name = name, condition = condition, take_off = take_off }
+end
+
+local function new_button_row(kit, text, on_click)
+    local layer = kit.new_floating_layer()
+    local row = { layer = layer }
+    row.button = layer.new_button({
+        text = text,
+        left = 0,
+        top = get_centred_top(CONTROL_HEIGHT),
+        width = CONTENT_WIDTH,
+        height = CONTROL_HEIGHT,
+        on_click = on_click,
+    })
+    return row
+end
+
+local function new_bay_row(kit, on_open_fits, on_remove)
+    local layer = kit.new_floating_layer()
+    local left = CONTENT_WIDTH - CONTROL_SPAN
+    local top = get_centred_top(CONTROL_HEIGHT)
+    local row = { layer = layer }
+    local function new_bay_button(width)
+        return layer.new_button({
+            text = "",
+            left = left,
+            top = top,
+            width = width,
+            height = CONTROL_HEIGHT,
+            inset = FIT_INSET,
+            align = "left",
+            on_click = function()
+                on_open_fits(layer.to_window(left, top + CONTROL_HEIGHT))
+            end,
+        })
+    end
+    row.label = layer.new_text({ left = 0, top = get_centred_top(BODY_HEIGHT), width = left - GAP })
+    row.fits_button = new_bay_button(CONTROL_SPAN)
+    row.installed = new_bay_button(CONTROL_SPAN - CONTROL_HEIGHT)
+    row.remove = layer.new_button({
+        icon = REMOVE_TEXTURE,
+        icon_inset = (CONTROL_HEIGHT - REMOVE_ICON) / 2,
+        left = CONTENT_WIDTH - CONTROL_HEIGHT,
+        top = top,
+        width = CONTROL_HEIGHT,
+        height = CONTROL_HEIGHT,
+        tip = game.translate_string("st_wd_gui_remove"),
+        on_click = on_remove,
+    })
+    return row
+end
+
+local function set_bay_row(row, entry)
+    row.label.set(entry.label)
+    row.fits_button.show(not entry.is_installed)
+    row.installed.show(entry.is_installed)
+    row.remove.show(entry.is_installed)
+    if not entry.is_installed then
+        row.fits_button.set_text(entry.text)
+        row.fits_button.set_enabled(entry.is_enabled, STYLES.normal)
+        return
+    end
+    row.installed.set_text(entry.text)
+    row.installed.set_style(entry.is_enabled and STYLES.normal or STATIC_STYLE)
+end
+
+local function new_fit_row(kit, index, on_fit)
+    local layer = kit.new_floating_layer()
+    local top = get_centred_top(CONTROL_HEIGHT)
+    local row = { layer = layer }
+    row.button = layer.new_button({
+        text = "",
+        left = 0,
+        top = top,
+        width = CONTENT_WIDTH,
+        height = CONTROL_HEIGHT,
+        inset = ITEM_TEXT_LEFT,
+        text_width = ITEM_TEXT_WIDTH,
+        align = "left",
+        on_click = function()
+            on_fit(index, layer.to_window(0, top + CONTROL_HEIGHT))
+        end,
+        on_hover = function(hovered)
+            row.show_equip(hovered and row.can_equip)
+        end,
+    })
+    local equip_fill =
+        layer.new_fill(COLORS.amber, EQUIP_LEFT, top + EQUIP_INSET, EQUIP_WIDTH, CONTROL_HEIGHT - 2 * EQUIP_INSET)
+    row.equip = layer.new_text({
+        text = game.translate_string("st_wd_gui_equip"),
+        left = EQUIP_LEFT,
+        top = get_centred_top(SMALL_HEIGHT),
+        width = EQUIP_WIDTH,
+        height = SMALL_HEIGHT,
+        align = "center",
+        tint = COLORS.ink_dark,
+    })
+    function row.show_equip(flag)
+        equip_fill.show(flag)
+        row.equip.show(flag)
+    end
+    row.show_equip(false)
+    row.icon = new_item_icon(layer, top + ITEM_ICON_MARGIN, CONTROL_HEIGHT - 2 * ITEM_ICON_MARGIN)
+    row.condition = layer.new_text({
+        left = CONDITION_LEFT,
+        top = get_centred_top(BODY_HEIGHT),
+        width = CONDITION_WIDTH,
+        align = "right",
+        tint = COLORS.ink_dim,
+    })
+    return row
+end
+
+local function new_text_row(kit, cfg)
+    local layer = kit.new_floating_layer()
+    local left, height = cfg.left or 0, cfg.height or BODY_HEIGHT
+    local text = layer.new_text({
+        text = cfg.text,
+        left = left,
+        top = cfg.top or get_centred_top(height),
+        width = CONTENT_WIDTH - left,
+        height = height,
+        tint = cfg.tint,
+    })
+    return { layer = layer, text = text }
+end
+
+local function new_bar(kit, rect)
+    local layer = kit.new_floating_layer()
+    local left = rect.left + ROW_WIDTH + GAP
+    local bar = {
+        layer = layer,
+        left = left,
+        top = rect.top,
+        width = BAR_WIDTH,
+        height = rect.height,
+        is_shown = false,
+        thumb_rect = { left = left, top = rect.top, width = BAR_WIDTH, height = 0 },
+    }
+    layer.place(left, rect.top, BAR_WIDTH, rect.height)
+    layer.new_fill(COLORS.line, 0, 0, BAR_WIDTH, rect.height)
+    bar.thumb = layer.new_fill(COLORS.outline, 0, 0, BAR_WIDTH, 0)
+    return bar
+end
+
+function new_list(kit, cfg)
+    local rect = cfg.rect
+    local list = {
+        rect = rect,
+        hit_rect = { left = rect.left, top = rect.top, width = WIDTH, height = rect.height },
+        is_shown = false,
+        scroll = 0,
+        placed = {},
+        height = 0,
+        slot_rows = {},
+        shown_rows = {},
+        items = {},
+    }
+    for index, slot in ipairs(cfg.slots) do
+        list.slot_rows[index] = new_slot_row(kit, slot, cfg.on_open)
+    end
+    local equipped = new_equipped(kit, cfg.on_take_off)
+    local fits = {}
+    for index = 1, FIT_ROWS do
+        fits[index] = new_fit_row(kit, index, cfg.on_fit)
+    end
+    local nothing =
+        new_text_row(kit, { text = game.translate_string("st_wd_gui_nothing_fits"), tint = COLORS.ink_disabled })
+    local refusal = new_text_row(kit, { left = ALERT_TEXT_LEFT })
+    refusal.layer.new_fill(
+        COLORS.alert,
+        0,
+        get_centred_top(ALERT_SIZE),
+        ALERT_SIZE,
+        ALERT_SIZE,
+        wd_menu_kit.ALERT_TEXTURE
+    )
+    local rows_layer = kit.new_floating_layer()
+    local customize_ui = new_button_row(kit, game.translate_string("st_wd_gui_customize_ui"), cfg.on_customize_ui)
+    local bay_heading = new_text_row(kit, {
+        text = game.translate_string("st_wd_gui_modules"),
+        top = HEADING_HEIGHT - SMALL_HEIGHT - GAP / 2,
+        height = SMALL_HEIGHT,
+        tint = COLORS.ink_dim,
+    })
+    local bays = {}
+    for index = 1, #d_promin_config.BAYS do
+        bays[index] = new_bay_row(kit, function(left, top)
+            cfg.on_bay(index, left, top)
+        end, function()
+            cfg.on_remove_bay(index)
+        end)
+    end
+    local bar = new_bar(kit, rect)
+    list.bar = bar
+    local open_first, open_last, rows_top = nil, nil, 0
+    list.rows = wd_menu_rows.new_rows(kit, {
+        layer = rows_layer,
+        left = 0,
+        top = 0,
+        width = CONTENT_WIDTH,
+        pitch = ROW_PITCH,
+        get_items = function()
+            local shown = {}
+            for _, item in ipairs(list.items) do
+                if list.shown_rows[item.cell_index] then
+                    shown[#shown + 1] = item
+                end
+            end
+            return shown
+        end,
+        on_edited = cfg.on_edited,
+        set_status = cfg.set_status,
+    })
+    list.rows.show(false)
+
+    local function stack(part, height, left)
+        list.placed[#list.placed + 1] = { part = part, top = list.height, height = height, left = left or 0 }
+        list.height = list.height + height
+    end
+
+    local function stack_rows(first, span)
+        stack({ is_rows = true, first = first, last = first + span - 1 }, span * ROW_PITCH, INDENT)
+    end
+
+    local function stack_items()
+        rows_top = list.height
+        list.items = cfg.get_items()
+        local next_index = 1
+        for _, item in ipairs(list.items) do
+            if item.cell_index > next_index then
+                stack_rows(next_index, item.cell_index - next_index)
+            end
+            local span = item.ends and wd_menu_rows.ENDS_SPAN or 1
+            stack_rows(item.cell_index, span)
+            next_index = item.cell_index + span
+        end
+    end
+
+    local function stack_refusal()
+        stack(refusal, ROW_PITCH, INDENT)
+    end
+
+    local function stack_bays(entries, refused_bay)
+        stack(bay_heading, HEADING_HEIGHT, INDENT)
+        for index, entry in ipairs(entries) do
+            set_bay_row(bays[index], entry)
+            stack(bays[index], ROW_PITCH, INDENT)
+            if index == refused_bay then
+                stack_refusal()
+            end
+        end
+    end
+
+    local function stack_fits(objs, has_note, refused_fit)
+        local count = math.min(#objs, FIT_ROWS)
+        if count == 0 and has_note then
+            stack(nothing, ROW_PITCH, INDENT)
+        end
+        local refused_at = refused_fit and math.min(refused_fit, count)
+        if refused_at == 0 then
+            stack_refusal()
+        end
+        for index = 1, count do
+            local fit, obj = fits[index], objs[index]
+            if index == FIT_ROWS and #objs > FIT_ROWS then
+                fit.can_equip = false
+                fit.button.set_text(string.format(game.translate_string("st_wd_gui_more_fits"), #objs - FIT_ROWS + 1))
+                fit.condition.set("")
+                set_item_icon(fit.icon, nil)
+            else
+                local section = obj:section()
+                fit.can_equip = true
+                set_item_icon(fit.icon, section)
+                fit.button.set_text(ui_item.get_sec_name(section))
+                fit.condition.set(string.format("%d%%", math.floor(obj:condition() * 100 + 0.5)))
+            end
+            stack(fit, ROW_PITCH, INDENT)
+            if index == refused_at then
+                stack_refusal()
+            end
+        end
+    end
+
+    local function stack_content(content)
+        local equipped_item, refused = content.equipped, content.refusal
+        if refused then
+            refusal.text.set(refused.text)
+        end
+        if equipped_item then
+            set_item_icon(equipped.icon, equipped_item.section)
+            equipped.name.set(equipped_item.name)
+            equipped.condition.set(equipped_item.condition)
+            stack(equipped, EQUIPPED_HEIGHT, INDENT)
+        end
+        stack_fits(content.fits, not equipped_item, refused and refused.fit)
+        stack_items()
+        if content.customize_ui then
+            stack(customize_ui, ROW_PITCH, INDENT)
+        end
+        if content.bays then
+            stack_bays(content.bays, refused and refused.bay)
+        end
+        list.height = list.height + BLOCK_GAP
+    end
+
+    local function get_max_scroll()
+        for index, entry in ipairs(list.placed) do
+            if list.height - entry.top <= rect.height then
+                return index - 1
+            end
+        end
+        return 0
+    end
+
+    local function get_offset(scroll)
+        local first = list.placed[scroll + 1]
+        return first and first.top or 0
+    end
+
+    local function find_scroll(offset)
+        for index, entry in ipairs(list.placed) do
+            if entry.top >= offset then
+                return index - 1
+            end
+        end
+        return #list.placed
+    end
+
+    local function place_thumb()
+        local max_offset = get_offset(get_max_scroll())
+        local height = math.min(rect.height, rect.height * rect.height / list.height)
+        local share = max_offset > 0 and get_offset(list.scroll) / max_offset or 0
+        local thumb_rect = bar.thumb_rect
+        thumb_rect.top, thumb_rect.height = rect.top + (rect.height - height) * share, height
+        bar.thumb.place(0, thumb_rect.top - rect.top, BAR_WIDTH, height)
+    end
+
+    local function refresh_shown()
+        list.shown_rows = {}
+        local has_rows = false
+        for _, entry in ipairs(list.placed) do
+            local part = entry.part
+            local is_shown = list.is_shown and entry.is_in_view
+            if not part.is_rows then
+                part.layer.show(is_shown)
+            elseif is_shown then
+                has_rows = true
+                for cell_index = part.first, part.last do
+                    list.shown_rows[cell_index] = true
+                end
+            end
+        end
+        bar.is_shown = list.is_shown and list.height > rect.height
+        bar.layer.show(bar.is_shown)
+        list.rows.show(has_rows)
+        list.rows.refresh_cells()
+    end
+
+    local function lay_out()
+        list.scroll = math.max(0, math.min(list.scroll, get_max_scroll()))
+        local offset = get_offset(list.scroll)
+        local bottom = rect.top + rect.height
+        for index, entry in ipairs(list.placed) do
+            local top = rect.top + entry.top - offset
+            entry.is_in_view = index > list.scroll and top + entry.height <= bottom
+            if entry.is_in_view and not entry.part.is_rows then
+                entry.part.layer.place(rect.left + entry.left, top, ROW_WIDTH - entry.left, entry.height)
+            end
+        end
+        rows_layer.place(rect.left + INDENT, rect.top + rows_top - offset, CONTENT_WIDTH, list.height - rows_top)
+        place_thumb()
+        refresh_shown()
+    end
+
+    local function scroll_to(scroll)
+        scroll = math.max(0, math.min(scroll, get_max_scroll()))
+        if scroll ~= list.scroll then
+            list.scroll = scroll
+            lay_out()
+        end
+    end
+
+    function list.set(model)
+        local is_opening = model.open ~= nil and model.open ~= list.open
+        for _, entry in ipairs(list.placed) do
+            if not entry.part.is_rows then
+                entry.part.layer.show(false)
+            end
+        end
+        list.placed, list.height, list.open, list.items = {}, 0, model.open, {}
+        open_first, open_last, rows_top = nil, nil, 0
+        for index, row in ipairs(list.slot_rows) do
+            local entry = model.slots[index]
+            row.slot = entry and entry.slot
+            if entry then
+                local kicker = wd_text.get_upper(entry.kicker)
+                row.kicker.set(kicker)
+                row.open_kicker.set(kicker)
+                row.name.set(entry.name)
+                row.name.set_tint(entry.is_empty and COLORS.ink_disabled or COLORS.ink)
+                row.is_empty = entry.is_empty
+                stack(row, SLOT_HEIGHT)
+                list.height = list.height + BLOCK_GAP
+                if entry.slot == model.open then
+                    open_first = #list.placed
+                    stack_content(model.content)
+                    open_last = #list.placed
+                end
+            end
+        end
+        list.hot = nil
+        list.paint(nil)
+        lay_out()
+        if is_opening and not (list.placed[open_first].is_in_view and list.placed[open_last].is_in_view) then
+            scroll_to(open_first - 1)
+        end
+    end
+
+    function list.show(flag)
+        if flag == list.is_shown then
+            return
+        end
+        list.is_shown = flag
+        refresh_shown()
+    end
+
+    function list.paint(hot_slot)
+        local hot = hot_slot or false
+        if hot == list.hot then
+            return
+        end
+        list.hot = hot
+        for _, row in ipairs(list.slot_rows) do
+            local is_open = row.slot ~= nil and row.slot == list.open
+            paint_slot_row(row, is_open or row.slot ~= nil and row.slot == hot_slot, is_open)
+        end
+    end
+
+    function list.get_hovered_slot()
+        if not list.is_shown then
+            return nil
+        end
+        for _, entry in ipairs(list.placed) do
+            local part = entry.part
+            if entry.is_in_view and part.slot and part.button.hovered then
+                return part.slot
+            end
+        end
+        return nil
+    end
+
+    function list.scroll_by(steps)
+        scroll_to(list.scroll + steps)
+    end
+
+    local function scroll_page(direction)
+        if direction < 0 then
+            scroll_to(find_scroll(get_offset(list.scroll) - rect.height))
+            return
+        end
+        for index = list.scroll + 1, #list.placed do
+            if not list.placed[index].is_in_view then
+                scroll_to(index - 1)
+                return
+            end
+        end
+    end
+
+    local function press_bar(left, top)
+        if not wd_menu_kit.is_inside(bar, left, top) then
+            return
+        end
+        local thumb_rect = bar.thumb_rect
+        if top < thumb_rect.top then
+            scroll_page(-1)
+        elseif top > thumb_rect.top + thumb_rect.height then
+            scroll_page(1)
+        else
+            bar.grab = top - thumb_rect.top
+        end
+    end
+
+    local function drag_thumb(top)
+        local share = clamp((top - bar.grab - rect.top) / (rect.height - bar.thumb_rect.height), 0, 1)
+        scroll_to(find_scroll(share * get_offset(get_max_scroll())))
+    end
+
+    function list.update_pointer()
+        if not bar.is_shown then
+            bar.grab = nil
+            return
+        end
+        local pointer = kit.pointer
+        local left, top = pointer.left, pointer.top
+        if not pointer.is_down then
+            bar.grab = nil
+        elseif pointer.is_pressed and not kit.has_popup() then
+            press_bar(left, top)
+        elseif bar.grab then
+            drag_thumb(top)
+        end
+        local is_hot = bar.grab ~= nil or not kit.has_popup() and wd_menu_kit.is_inside(bar.thumb_rect, left, top)
+        bar.thumb.set_tint(is_hot and COLORS.amber or COLORS.outline)
+    end
+
+    function list.has_point(left, top)
+        return list.is_shown and wd_menu_kit.is_inside(list.hit_rect, left, top)
+    end
+
+    return list
+end

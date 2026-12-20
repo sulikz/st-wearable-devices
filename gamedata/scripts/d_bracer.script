@@ -224,6 +224,7 @@ end
 
 local function new_slide_field()
     local slide = wd_gui.new_ranged_slider(get_slide_position_range)
+    slide.default = 0
     slide.get = get_slide_position
     slide.set = set_slide_position
     slide.restore = restore_slide
@@ -231,11 +232,15 @@ local function new_slide_field()
     return slide
 end
 
+local function save_global_pose(names)
+    names.model_pos = names.slide
+    return d_bracer_config.save_global(names)
+end
+
 local function register_gui()
     local limits = d_bracer_config.LIMITS
     wd_gui.register_device({
         id = "bracer",
-        label = "st_wd_gui_bracer",
         is_worn = is_attachment_present,
         store = function()
             return d_bracer_config.transforms
@@ -246,7 +251,7 @@ local function register_gui()
         defaults = function()
             return d_bracer_config.DEFAULTS
         end,
-        save_global = d_bracer_config.save_global,
+        save_global = save_global_pose,
         on_apply = function()
             d_bracer_config.clamp_slide()
             reapply_transforms()
@@ -259,11 +264,9 @@ local function register_gui()
     wd_gui.register_tab({
         device = "bracer",
         id = "bracer_model",
-        label = "st_wd_gui_bracer_position",
-        default = true,
         rows = {
-            { "slide", nil, 0.0005, wd_gui.FOREARM_POSITION_LABEL },
-            { "model_scale", nil, 0.001, "st_wd_gui_scale" },
+            { "slide", nil, 0.0005 },
+            { "model_scale", nil, 0.001 },
         },
     })
 end

@@ -1,0 +1,760 @@
+local TYPE_WORLD = 1
+local ROOT_BONE_ID = 0
+local ROOT_NAME = "wd_loadout_view"
+local BOX_SETTLE_POSES = 128
+local SCREEN_UP = wd_frame.new_vec(0, 1, 0)
+local SCREEN_RIGHT = wd_frame.new_vec(1, 0, 0)
+local FOREARM_AXIS = wd_frame.new_vec(0, 0, 1)
+local SIDE_SPIN = math.pi / 2
+local ELEVATION = -0.35
+local VIEW_MARGIN = 0.03
+local CUTOUT_SHADERS = { ["wd\\aref"] = "wd\\ui_aref" }
+local LIT_SHADERS = {
+    ["wd\\ui_aref"] = "wd\\ui_highlight_aref",
+    ["wd\\body"] = "wd\\ui_highlight",
+    ["models\\model"] = "wd\\ui_highlight",
+    ["models\\selflightl"] = "wd\\ui_highlight",
+}
+local CUTOUT_RENDERER = "renderer_r4"
+local ARM_NAME = "wd_loadout_view_arm"
+local PARKED_SCALE = 0.0001
+local RIGHT_ARM_BONE = "r_clavicle"
+local EYE = wd_frame.new_vec(0, 0, -1)
+local BRACER_SLOT = "bracer"
+local ACCESSORY_SLOT = "patch"
+local TURN_EPSILON = 1e-6
+
+BOX_CORNERS = 8
+
+function get_box_corner(box, index)
+    local low, high = box.min, box.max
+    local bits = index - 1
+    local x = bits % 2 == 0 and low.x or high.x
+    local y = math.floor(bits / 2) % 2 == 0 and low.y or high.y
+    local z = bits < 4 and low.z or high.z
+    return x, y, z
+end
+
+local parked_arm = nil
+local copies = {}
+local models = {}
+local is_lightable = false
+local lit_slot = nil
+
+function is_supported(xml)
+    return xml.Init3dStatic ~= nil
+end
+
+local function copy_look(source, target, swaps_shaders)
+    for bone_id in pairs(source:list_bones()) do
+        target:set_bone_visible(bone_id, source:bone_visible(bone_id), false)
+    end
+    local shaders = source:get_shaders()
+    if not shaders or shaders.error then
+        return {}
+    end
+    for child_id, entry in pairs(shaders) do
+        if entry.texture then
+            target:set_shader(child_id, swaps_shaders and CUTOUT_SHADERS[entry.shader] or entry.shader, entry.texture)
+        end
+    end
+    local looks = target:get_shaders()
+    return looks and not looks.error and looks or {}
+end
+
+local function has_visible_bone(source)
+    for bone_id in pairs(source:list_bones()) do
+        if source:bone_visible(bone_id) then
+            return true
+        end
+    end
+    return false
+end
+
+local function copy_attachment(source, parent, name, parent_bone, swaps_shaders)
+    local copy = parent:add_attachment(name, source:get_model())
+    copy:set_type(TYPE_WORLD)
+    copy:set_parent_bone(parent_bone)
+    copy:set_position(source:get_position())
+    copy:set_rotation(source:get_rotation())
+    copy:set_scale(source:get_scale())
+    return copy_look(source, copy, swaps_shaders)
+end
+
+function drop_parked_arm()
+    parked_arm = nil
+    if db.actor:get_attachment(ARM_NAME) then
+        db.actor:remove_attachment(ARM_NAME)
+    end
+end
+
+function remove_arm(item)
+    drop_parked_arm()
+    if item:get_attachment(ARM_NAME) then
+        item:remove_attachment(ARM_NAME)
+    end
+end
+
+local function list_host_names()
+    local bracer_name = d_bracer_config.SECTION
+    if wd_attach.get(bracer_name) then
+        return { bracer_name }
+    end
+    if not wd_bare_wrist.get_bracer_frame() then
+        return {}
+    end
+    local body_name = wd_slots.get_mounted(wd_wrist_roll.MOUNT).bare.id
+    local names = { body_name }
+    for _, name in ipairs(wd_attach.list_mounted(wd_wrist_roll.MOUNT)) do
+        if name ~= body_name then
+            names[#names + 1] = name
+        end
+    end
+    return names
+end
+
+function get_host_object()
+    if d_bracer.is_worn() then
+        return d_bracer.get_worn_object()
+    end
+    if wd_bare_wrist.get_bracer_frame() then
+        return wd_slots.get_mounted_object(wd_wrist_roll.MOUNT)
+    end
+    return nil
+end
+
+function clear_mirror(item)
+    remove_arm(item)
+    for _, copy in ipairs(copies) do
+        if not copy.is_child and item:get_attachment(copy.name) then
+            item:remove_attachment(copy.name)
+        end
+    end
+    copies = {}
+    is_lightable, lit_slot = false, nil
+    item:set_bone_visible(ROOT_BONE_ID, true, true)
+end
+
+local function get_copy_slot(name)
+    if name == d_bracer_config.SECTION then
+        return BRACER_SLOT
+    end
+    return wd_attach.get_mount(name)
+end
+
+function mirror_loadout(item)
+    clear_mirror(item)
+    local names = list_host_names()
+    local host_name = names[1]
+    local host = wd_attach.get(host_name)
+    if not host then
+        return false
+    end
+    local root = item:add_attachment(ROOT_NAME, host:get_model())
+    root:set_type(TYPE_WORLD)
+    root:set_parent_bone(ROOT_BONE_ID)
+    local swaps_shaders = get_console():get_token("renderer") == CUTOUT_RENDERER
+    local looks = copy_look(host, root, swaps_shaders)
+    copies =
+        { { name = ROOT_NAME, source = host_name, slot = get_copy_slot(host_name), looks = looks, part_slots = {} } }
+    for _, name in ipairs(wd_attach.list_children(host_name)) do
+        local child = wd_attach.get(name)
+        if child and has_visible_bone(child) then
+            looks = copy_attachment(child, root, name, child:get_parent_bone(), swaps_shaders)
+            copies[#copies + 1] =
+                { name = name, slot = get_copy_slot(name), looks = looks, part_slots = {}, is_child = true }
+        end
+    end
+    for index = 2, #names do
+        local name = names[index]
+        local sibling = wd_attach.get(name)
+        if sibling and has_visible_bone(sibling) then
+            looks = copy_attachment(sibling, item, name, ROOT_BONE_ID, swaps_shaders)
+            copies[#copies + 1] =
+                { name = name, source = name, slot = get_copy_slot(name), looks = looks, part_slots = {} }
+        end
+    end
+    is_lightable = swaps_shaders
+    root:set_rotation(host:get_rotation())
+    root:set_scale(host:get_scale())
+    local position = host:get_position()
+    for _ = 1, BOX_SETTLE_POSES do
+        root:set_position(position)
+    end
+    item:set_bone_visible(ROOT_BONE_ID, false, true)
+    return true
+end
+
+local function is_same_vec(first, second)
+    return first.x == second.x and first.y == second.y and first.z == second.z
+end
+
+local function copy_offset(source, copy)
+    local position, rotation, scale = source:get_position(), source:get_rotation(), source:get_scale()
+    if
+        is_same_vec(position, copy:get_position())
+        and is_same_vec(rotation, copy:get_rotation())
+        and is_same_vec(scale, copy:get_scale())
+    then
+        return false
+    end
+    copy:set_position(position)
+    copy:set_rotation(rotation)
+    copy:set_scale(scale)
+    return true
+end
+
+function sync_mirror(item)
+    local is_moved = false
+    for _, copy in ipairs(copies) do
+        if not copy.is_child then
+            local source, attachment = wd_attach.get(copy.source), item:get_attachment(copy.name)
+            if source and attachment and copy_offset(source, attachment) then
+                is_moved = true
+            end
+        end
+    end
+    return is_moved
+end
+
+function is_mirror_stale(item)
+    for _, copy in ipairs(copies) do
+        if not copy.is_child then
+            local source, attachment = wd_attach.get(copy.source), item:get_attachment(copy.name)
+            if not (source and attachment) or source:get_model() ~= attachment:get_model() then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function read_offset_frame(attachment)
+    local position, rotation = attachment:get_position(), attachment:get_rotation()
+    return wd_frame.new_pose_frame(
+        { position.x, position.y, position.z },
+        { rotation.x, rotation.y, rotation.z },
+        attachment:get_scale().x
+    )
+end
+
+function read_host_frame(item)
+    return read_offset_frame(item:get_attachment(ROOT_NAME))
+end
+
+local function new_box(box)
+    return { min = wd_frame.new_vec(box.x1, box.y1, box.z1), max = wd_frame.new_vec(box.x2, box.y2, box.z2) }
+end
+
+function read_tube_frame(item)
+    return wd_bare_wrist.get_bracer_frame() or read_host_frame(item)
+end
+
+local function new_empty_box()
+    return {
+        min = wd_frame.new_vec(math.huge, math.huge, math.huge),
+        max = wd_frame.new_vec(-math.huge, -math.huge, -math.huge),
+    }
+end
+
+local function grow_box(box, x, y, z)
+    local low, high = box.min, box.max
+    low.x, low.y, low.z = math.min(low.x, x), math.min(low.y, y), math.min(low.z, z)
+    high.x, high.y, high.z = math.max(high.x, x), math.max(high.y, y), math.max(high.z, z)
+end
+
+local function is_empty_box(box)
+    return box.min.x > box.max.x
+end
+
+local function get_box_middle(box)
+    local low, high = box.min, box.max
+    return (low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2
+end
+
+local function new_model_part(mesh, vertices, child_id, box)
+    local positions = wd_ogf.read_positions(mesh, vertices)
+    local xs, ys, zs = positions.x, positions.y, positions.z
+    for index = 1, vertices.count do
+        grow_box(box, xs[index], ys[index], zs[index])
+    end
+    local part = { positions = positions, count = vertices.count, indices = nil, bone = nil, child_id = child_id }
+    local indices = wd_ogf.read_indices(mesh, vertices)
+    if indices and vertices.count > 0 then
+        local bones, weights = {}, {}
+        wd_ogf.read_slots_into(mesh, vertices, 1, bones, weights)
+        part.indices, part.bone = indices, mesh.bone_names[bones[1]]
+    end
+    return part
+end
+
+local function new_model(mesh)
+    local model = { mesh = mesh, box = new_empty_box(), parts = {} }
+    for child_id, child in ipairs(mesh.children) do
+        if child.vertices then
+            model.parts[#model.parts + 1] = new_model_part(mesh, child.vertices, child_id, model.box)
+        end
+    end
+    if is_empty_box(model.box) then
+        return nil
+    end
+    return model
+end
+
+local function read_model(visual)
+    local model = models[visual]
+    if model == nil then
+        local mesh = wd_mesh_cache.read_mesh(visual)
+        model = mesh and new_model(mesh) or false
+        models[visual] = model
+    end
+    return model or nil
+end
+
+function read_host_box(item)
+    local root = item:get_attachment(ROOT_NAME)
+    local model = read_model(root:get_model())
+    return model and model.box or new_box(root:get_visbox())
+end
+
+function read_box(item)
+    return new_box(item:bounding_box(false))
+end
+
+local function is_in_forearm(mesh, name, forearm_bone)
+    local cursor = name
+    for _ = 0, mesh.bone_count do
+        if cursor == forearm_bone then
+            return true
+        end
+        local bone_id = mesh.bone_ids[cursor]
+        if not bone_id then
+            return false
+        end
+        cursor = mesh.bone_parents[bone_id]
+    end
+    return false
+end
+
+local function new_arm(mesh)
+    local anchor = wd_ogf.get_bind_frame(mesh, d_bracer_config.ATT_BONE)
+    if not anchor then
+        return nil
+    end
+    local to_anchor = wd_frame.invert_frame(anchor)
+    local arm = { poses = {}, points = {} }
+    for bone_id = 0, mesh.bone_count - 1 do
+        local name = mesh.bone_names[bone_id]
+        local bind = wd_ogf.get_bind_frame(mesh, name)
+        if bind then
+            local pose = wd_frame.compose_frames(to_anchor, bind)
+            arm.poses[name] = pose
+            if is_in_forearm(mesh, name, wd_sleeve_mesh.FOREARM_BONE) then
+                arm.points[#arm.points + 1] = pose.c
+            end
+        end
+    end
+    return arm
+end
+
+local function new_vector(vec)
+    return vector():set(vec.x, vec.y, vec.z)
+end
+
+local function new_matrix(frame)
+    return matrix():set(new_vector(frame.i), new_vector(frame.j), new_vector(frame.k), new_vector(frame.c))
+end
+
+local function new_bone_pose(pose, arm_state)
+    return function()
+        arm_state.is_posed = true
+        return pose
+    end
+end
+
+function start_arm(visual)
+    drop_parked_arm()
+    if not list_host_names()[1] then
+        return nil
+    end
+    local mesh = visual and wd_mesh_cache.read_mesh(visual)
+    local arm = mesh and new_arm(mesh)
+    if not arm then
+        return nil
+    end
+    local attachment = db.actor:add_attachment(ARM_NAME, visual)
+    attachment:set_type(TYPE_WORLD)
+    attachment:set_scale(PARKED_SCALE)
+    local arm_state = { is_posed = false }
+    for bone_id, name in pairs(attachment:list_bones()) do
+        local pose = arm.poses[name:lower()]
+        if pose then
+            attachment:bone_callback(bone_id, new_bone_pose(new_matrix(pose), arm_state), true)
+        end
+    end
+    attachment:set_bone_visible(RIGHT_ARM_BONE, false, true)
+    parked_arm = arm_state
+    return arm.points
+end
+
+function settle_arm(item)
+    if not parked_arm then
+        return true
+    end
+    if not item then
+        drop_parked_arm()
+        return true
+    end
+    if not parked_arm.is_posed then
+        return false
+    end
+    parked_arm = nil
+    local arm = db.actor:get_attachment(ARM_NAME)
+    if not arm then
+        return true
+    end
+    for _ = 1, BOX_SETTLE_POSES do
+        arm:set_position(0, 0, 0)
+    end
+    arm:set_scale(1)
+    arm:set_parent(item)
+    return true
+end
+
+function list_view_points(host_frame, host_box, arm_points)
+    local points = {}
+    for _, point in ipairs(arm_points) do
+        points[#points + 1] = point
+    end
+    for index = 1, BOX_CORNERS do
+        points[#points + 1] = wd_frame.new_vec(wd_frame.transform_xyz(host_frame, get_box_corner(host_box, index)))
+    end
+    return points
+end
+
+function new_view_axes(tube_frame)
+    local scale = wd_frame.get_length(tube_frame.i)
+    local function get_unit(axis)
+        return wd_frame.new_vec(axis.x / scale, axis.y / scale, axis.z / scale)
+    end
+    return wd_frame.invert_frame({
+        i = get_unit(tube_frame.i),
+        j = get_unit(tube_frame.j),
+        k = get_unit(tube_frame.k),
+        c = wd_frame.new_vec(0, 0, 0),
+    })
+end
+
+function get_view_pivot(points, tube_point, axes)
+    local axis = wd_frame.new_vec(axes.i.z, axes.j.z, axes.k.z)
+    local low, high = math.huge, -math.huge
+    local tube_along = wd_frame.get_dot(tube_point, axis)
+    for _, point in ipairs(points) do
+        local along = wd_frame.get_dot(point, axis) - tube_along
+        low, high = math.min(low, along), math.max(high, along)
+    end
+    local middle = (low + high) / 2
+    return wd_frame.new_vec(
+        tube_point.x + axis.x * middle,
+        tube_point.y + axis.y * middle,
+        tube_point.z + axis.z * middle
+    )
+end
+
+function get_view_scale(points, pivot, axes, rect)
+    local up_share, depth_share = math.abs(math.cos(ELEVATION)), math.abs(math.sin(ELEVATION))
+    local half_width, half_height = 0, 0
+    for _, point in ipairs(points) do
+        local x, y, z = wd_frame.transform_xyz(axes, point.x - pivot.x, point.y - pivot.y, point.z - pivot.z)
+        local reach = math.sqrt(x * x + y * y)
+        local distance = math.sqrt(reach * reach + z * z)
+        half_width = math.max(half_width, distance)
+        half_height = math.max(half_height, up_share * reach + depth_share * distance)
+    end
+    return math.min(rect.width / (half_width + VIEW_MARGIN), rect.height / (half_height + VIEW_MARGIN)) / 2
+end
+
+function new_turn(swing, roll, axes)
+    local frame = wd_frame.rotate_frame(axes, FOREARM_AXIS, roll)
+    frame = wd_frame.rotate_frame(frame, SCREEN_UP, SIDE_SPIN + swing)
+    return wd_frame.rotate_frame(frame, SCREEN_RIGHT, ELEVATION)
+end
+
+local function get_turned_size(box, turn)
+    local middle_x, middle_y, middle_z = get_box_middle(box)
+    local left, bottom, right, top = math.huge, math.huge, -math.huge, -math.huge
+    for index = 1, BOX_CORNERS do
+        local corner_x, corner_y, corner_z = get_box_corner(box, index)
+        local x, y = wd_frame.transform_xyz(turn, corner_x - middle_x, corner_y - middle_y, corner_z - middle_z)
+        left, right = math.min(left, x), math.max(right, x)
+        bottom, top = math.min(bottom, y), math.max(top, y)
+    end
+    return right - left, top - bottom
+end
+
+function new_view(box, pivot, turn, rect, scale)
+    local low, high = box.min, box.max
+    local x, y = wd_frame.transform_xyz(
+        turn,
+        (low.x + high.x) / 2 - pivot.x,
+        (low.y + high.y) / 2 - pivot.y,
+        (low.z + high.z) / 2 - pivot.z
+    )
+    local mid_x, mid_y = rect.left + rect.width / 2, rect.top + rect.height / 2
+    local width, height = get_turned_size(box, turn)
+    return {
+        turn = turn,
+        pivot = pivot,
+        scale = scale,
+        mid_x = mid_x,
+        mid_y = mid_y,
+        widget = {
+            left = mid_x + x * scale - rect.width / 2,
+            top = mid_y - y * scale - rect.height / 2,
+            width = rect.width,
+            height = rect.height,
+        },
+        zoom = scale / math.min(rect.width / width, rect.height / height),
+    }
+end
+
+function get_shortest_turn(from, to)
+    return (to - from + math.pi) % (2 * math.pi) - math.pi
+end
+
+function get_facing_turn(normal, axes, swing, roll)
+    local x, y, z = wd_frame.transform_xyz(axes, normal.x, normal.y, normal.z)
+    local reach = math.sqrt(x * x + y * y)
+    if reach < TURN_EPSILON then
+        return swing, roll
+    end
+    local target = wd_frame.rotate_about_axis(EYE, SCREEN_RIGHT, -ELEVATION)
+    local lift = math.asin(math.max(-1, math.min(1, target.y / reach)))
+    local angle = math.atan2(y, x)
+    local best_swing, best_roll, best_cost = swing, roll, math.huge
+    for _, height in ipairs({ lift, math.pi - lift }) do
+        local next_roll = height - angle
+        local rolled = wd_frame.rotate_about_axis(wd_frame.new_vec(x, y, z), FOREARM_AXIS, next_roll)
+        local next_swing = wd_frame.get_signed_angle(rolled, target, SCREEN_UP) - SIDE_SPIN
+        local swing_change, roll_change = get_shortest_turn(swing, next_swing), get_shortest_turn(roll, next_roll)
+        local cost = math.abs(swing_change) + math.abs(roll_change)
+        if cost < best_cost then
+            best_swing, best_roll, best_cost = swing + swing_change, roll + roll_change, cost
+        end
+    end
+    return best_swing, best_roll
+end
+
+function project(view, point)
+    local pivot = view.pivot
+    local x, y, depth = wd_frame.transform_xyz(view.turn, point.x - pivot.x, point.y - pivot.y, point.z - pivot.z)
+    return view.mid_x + x * view.scale, view.mid_y - y * view.scale, depth
+end
+
+local function is_accessory_bone(name)
+    for _, bone in pairs(d_bracer_config.ACCESSORY_BONES) do
+        if bone == name then
+            return true
+        end
+    end
+    return false
+end
+
+local function get_direction(frame, x, y, z)
+    local direction = wd_frame.transform_dir(frame, wd_frame.new_vec(x, y, z))
+    local length = wd_frame.get_length(direction)
+    if length < TURN_EPSILON then
+        return nil
+    end
+    return wd_frame.new_vec(direction.x / length, direction.y / length, direction.z / length)
+end
+
+local function new_face(frame)
+    return { normal = get_direction(frame, 0, 1, 0) }
+end
+
+function get_radial_normal(tube_frame, point)
+    return get_direction(tube_frame, point.x, point.y, 0)
+end
+
+local function add_copy(hit_map, attachment, copy, frame, model)
+    local slot = copy.slot
+    if slot ~= BRACER_SLOT and not hit_map.faces[slot] then
+        hit_map.faces[slot] = new_face(frame)
+    end
+    if not model then
+        return
+    end
+    for _, part in ipairs(model.parts) do
+        local part_slot = is_accessory_bone(part.bone) and ACCESSORY_SLOT or slot
+        copy.part_slots[part.child_id] = part_slot
+        if part.indices and attachment:bone_visible(part.bone) then
+            hit_map.parts[#hit_map.parts + 1] = {
+                slot = part_slot,
+                model = part,
+                frame = frame,
+                lefts = {},
+                tops = {},
+                depths = {},
+            }
+        end
+    end
+end
+
+function new_hit_map(item)
+    local root = item:get_attachment(ROOT_NAME)
+    if not (root and copies[1]) then
+        return nil
+    end
+    local root_frame = read_offset_frame(root)
+    local root_model = read_model(root:get_model())
+    local root_mesh = root_model and root_model.mesh
+    local hit_map = { parts = {}, faces = {}, has_parts = root_model ~= nil, view = nil }
+    for index, copy in ipairs(copies) do
+        local attachment = (copy.is_child and root or item):get_attachment(copy.name)
+        if attachment and copy.slot then
+            local frame = index == 1 and root_frame or read_offset_frame(attachment)
+            if copy.is_child then
+                local bone_names = root_mesh and root_mesh.bone_names
+                local bone_frame = bone_names
+                    and wd_ogf.get_bind_frame(
+                        root_mesh,
+                        bone_names[attachment:get_parent_bone()] or bone_names[ROOT_BONE_ID]
+                    )
+                local parent_frame = bone_frame and wd_frame.compose_frames(root_frame, bone_frame) or root_frame
+                frame = wd_frame.compose_frames(parent_frame, frame)
+            end
+            add_copy(hit_map, attachment, copy, frame, read_model(attachment:get_model()))
+        end
+    end
+    return hit_map
+end
+
+local function project_part(part, view)
+    local frame, pivot, scale = part.frame, view.pivot, view.scale
+    local placed = { i = frame.i, j = frame.j, k = frame.k, c = wd_frame.subtract_vec(frame.c, pivot) }
+    local turned = wd_frame.compose_frames(view.turn, placed)
+    local axis_i, axis_j, axis_k, origin = turned.i, turned.j, turned.k, turned.c
+    local positions = part.model.positions
+    local xs, ys, zs = positions.x, positions.y, positions.z
+    local lefts, tops, depths = part.lefts, part.tops, part.depths
+    local mid_x, mid_y = view.mid_x, view.mid_y
+    local low_left, high_left, low_top, high_top = math.huge, -math.huge, math.huge, -math.huge
+    for index = 1, part.model.count do
+        local x, y, z = xs[index], ys[index], zs[index]
+        local left = mid_x + (x * axis_i.x + y * axis_j.x + z * axis_k.x + origin.x) * scale
+        local top = mid_y - (x * axis_i.y + y * axis_j.y + z * axis_k.y + origin.y) * scale
+        lefts[index], tops[index] = left, top
+        depths[index] = x * axis_i.z + y * axis_j.z + z * axis_k.z + origin.z
+        low_left, high_left = math.min(low_left, left), math.max(high_left, left)
+        low_top, high_top = math.min(low_top, top), math.max(high_top, top)
+    end
+    part.bounds = { left = low_left, top = low_top, right = high_left, bottom = high_top }
+end
+
+local function project_hit_map(hit_map, view)
+    if hit_map.view == view then
+        return
+    end
+    hit_map.view = view
+    for _, part in ipairs(hit_map.parts) do
+        project_part(part, view)
+    end
+end
+
+local function find_part_depth(part, left, top)
+    local bounds = part.bounds
+    if left < bounds.left or left > bounds.right or top < bounds.top or top > bounds.bottom then
+        return nil
+    end
+    local lefts, tops, depths, indices = part.lefts, part.tops, part.depths, part.model.indices
+    local nearest = nil
+    for corner = 1, #indices - 2, 3 do
+        local first, second, third = indices[corner] + 1, indices[corner + 1] + 1, indices[corner + 2] + 1
+        local first_left, first_top = lefts[first], tops[first]
+        local second_left, second_top = lefts[second], tops[second]
+        local third_left, third_top = lefts[third], tops[third]
+        local area = (second_top - third_top) * (first_left - third_left)
+            + (third_left - second_left) * (first_top - third_top)
+        if area ~= 0 then
+            local first_share = (
+                (second_top - third_top) * (left - third_left) + (third_left - second_left) * (top - third_top)
+            ) / area
+            local second_share = (
+                (third_top - first_top) * (left - third_left) + (first_left - third_left) * (top - third_top)
+            ) / area
+            local third_share = 1 - first_share - second_share
+            if first_share >= 0 and second_share >= 0 and third_share >= 0 then
+                local depth = first_share * depths[first] + second_share * depths[second] + third_share * depths[third]
+                if not nearest or depth < nearest then
+                    nearest = depth
+                end
+            end
+        end
+    end
+    return nearest
+end
+
+function find_slot_at(hit_map, view, left, top)
+    project_hit_map(hit_map, view)
+    local slot, nearest = nil, math.huge
+    for _, part in ipairs(hit_map.parts) do
+        local depth = find_part_depth(part, left, top)
+        if depth and depth < nearest then
+            slot, nearest = part.slot, depth
+        end
+    end
+    return slot
+end
+
+function get_slot_rect(hit_map, view, slot)
+    project_hit_map(hit_map, view)
+    local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+    for _, part in ipairs(hit_map.parts) do
+        if part.slot == slot then
+            local bounds = part.bounds
+            left, top = math.min(left, bounds.left), math.min(top, bounds.top)
+            right, bottom = math.max(right, bounds.right), math.max(bottom, bounds.bottom)
+        end
+    end
+    if left > right then
+        return nil
+    end
+    return { left = left, top = top, width = right - left, height = bottom - top }
+end
+
+local function light_copy(attachment, copy, slot, is_lit)
+    if not (attachment and copy.slot) then
+        return
+    end
+    for child_id, look in pairs(copy.looks) do
+        local lit_shader = LIT_SHADERS[look.shader]
+        if lit_shader and look.texture and (copy.part_slots[child_id] or copy.slot) == slot then
+            attachment:set_shader(child_id, is_lit and lit_shader or look.shader, look.texture)
+        end
+    end
+end
+
+local function light_slot(item, slot, is_lit)
+    local root = item:get_attachment(ROOT_NAME)
+    for _, copy in ipairs(copies) do
+        light_copy((copy.is_child and root or item):get_attachment(copy.name), copy, slot, is_lit)
+    end
+end
+
+function is_light_supported()
+    return is_lightable
+end
+
+function set_lit_slot(item, slot)
+    if slot == lit_slot or not (is_lightable and item) then
+        return
+    end
+    if lit_slot then
+        light_slot(item, lit_slot, false)
+    end
+    if slot then
+        light_slot(item, slot, true)
+    end
+    lit_slot = slot
+end

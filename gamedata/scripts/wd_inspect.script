@@ -655,6 +655,10 @@ local function get_raise_variant(hold)
     if wd_gui.is_open() then
         return VARIANT_BY_POSE[wd_gui.get_pose()] or ""
     end
+    local customize_pose = wd_customize.get_pose()
+    if customize_pose then
+        return VARIANT_BY_POSE[customize_pose]
+    end
     if requested_pose then
         return VARIANT_BY_POSE[requested_pose]
     end
@@ -1883,10 +1887,11 @@ local function on_before_number_key_press(key, _, dis, flags)
         return
     end
     local holding = press_pending or (state == ST_IDLE and watch_hold)
-    if not (holding or is_raised()) then
+    local screen_preview_pose = wd_customize.get_screen_preview_pose()
+    if not (screen_preview_pose or holding or is_raised()) then
         return
     end
-    local pose = POSE_BY_VARIANT[holding and get_raise_variant(true) or raise_variant]
+    local pose = screen_preview_pose or POSE_BY_VARIANT[holding and get_raise_variant(true) or raise_variant]
     for _, handler in ipairs(number_key_handlers) do
         if handler(number, pose) then
             flags.ret_value = false

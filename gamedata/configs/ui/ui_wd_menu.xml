@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+<w>
+	<button x="0" y="0" width="48" height="48" frame_mode="0">
+		<texture>ui_button_empty</texture>
+	</button>
+</w>

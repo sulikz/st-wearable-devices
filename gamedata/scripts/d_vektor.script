@@ -255,7 +255,7 @@ local function register_gui()
         status_bar = wd_gui.new_catalog_enum(
             d_vektor_config.STATUS_BARS,
             d_vektor_config.get_status_bar_index,
-            { no_apply = true, is_shown = is_classic_layout }
+            { no_apply = true, is_shown = is_classic_layout, off_hint = "st_wd_gui_gauge_off" }
         ),
         face_id = wd_faces.new_layout_field(d_vektor_config, host.refresh_face),
     }
@@ -307,8 +307,6 @@ local function register_gui()
     wd_gui.register_tab({
         device = "vektor",
         id = "vektor_screen",
-        autosave = true,
-        label = "st_wd_gui_vektor",
         rows = screen_rows,
     })
 

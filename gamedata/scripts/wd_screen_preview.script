@@ -1,0 +1,215 @@
+local PREVIEW_NAME = "wd_screen_preview"
+local LAYER_PREVIEW_NAME = PREVIEW_NAME .. "_layer_"
+local BACKDROP_NAME = PREVIEW_NAME .. "_backdrop"
+local BACKDROP_UI = "wd_screen_preview.get_backdrop_ui"
+local BACKDROP_GAP = 0.001
+local BACKDROP_BINDER = wd_screen.new_binder("wd\\ui_backdrop")
+local TYPE_CAMERA = 2
+local ROOT_BONE_ID = 0
+local PROMIN_UI = "d_promin_ui.get_ui"
+local PREVIEW_DEPTH = 0.05
+local DESIGN_HEIGHT = 1080
+local BASE_FOV = 83
+local FOV_COMMAND = "cam_attached_fov"
+local UI_WIDTH = 1024
+local UI_HEIGHT = 768
+
+local shown = nil
+
+class("UIWdScreenPreviewBackdrop")(CUIScriptWnd)
+
+function UIWdScreenPreviewBackdrop:__init()
+    super()
+    self:Show(true)
+    self:Enable(true)
+    self.fill = wd_panel.new_widget(self, wd_screen.FILL_ID, BACKDROP_BINDER)
+    self.fill:SetTextureColor(wd_menu_kit.COLORS.backdrop)
+    self.fill:Show(true)
+end
+
+function get_backdrop_ui()
+    return shown and shown.backdrop
+end
+
+function get_screen_rect(left, top, width, height)
+    local screen = wd_core.get_render_device()
+    local unit_x = DESIGN_HEIGHT * screen.width / screen.height / UI_WIDTH
+    local unit_y = DESIGN_HEIGHT / UI_HEIGHT
+    return { left = left * unit_x, top = top * unit_y, width = width * unit_x, height = height * unit_y }
+end
+
+function get_preview_box(rect, screen)
+    local scale = math.min(rect.width / screen.w, rect.height / screen.h)
+    local width, height = screen.w * scale, screen.h * scale
+    return {
+        left = rect.left + (rect.width - width) / 2,
+        top = rect.top + (rect.height - height) / 2,
+        width = width,
+        height = height,
+    }
+end
+
+local function new_preview_frame(rect, screen, depth)
+    local device = wd_core.get_render_device()
+    local design_width = DESIGN_HEIGHT * device.width / device.height
+    local fov_factor = get_console():get_float(FOV_COMMAND)
+    local unit = 2 * depth * math.tan(math.rad(BASE_FOV * fov_factor) / 2) / DESIGN_HEIGHT
+    local box = get_preview_box(rect, screen)
+    local scale = box.width / screen.w * unit
+    local center_x = (box.left + box.width / 2 - design_width / 2) * unit
+    local center_y = (DESIGN_HEIGHT / 2 - box.top - box.height / 2) * unit
+    return {
+        i = wd_frame.new_vec(scale, 0, 0),
+        j = wd_frame.new_vec(0, -scale, 0),
+        k = wd_frame.new_vec(0, 0, -scale),
+        c = wd_frame.new_vec(
+            center_x - scale * (screen.x + screen.w / 2),
+            center_y + scale * (screen.y + screen.h / 2),
+            depth
+        ),
+    }
+end
+
+local function read_root_frame(attachment)
+    local world = wd_frame.invert_frame(wd_frame.read_frame(attachment:get_transform()))
+    return wd_frame.compose_frames(world, wd_frame.read_frame(attachment:bone_transform(ROOT_BONE_ID)))
+end
+
+local function get_promin_source()
+    local promin = wd_attach.get(d_promin_config.SECTION)
+    if not promin then
+        return nil
+    end
+    return {
+        model = promin:get_model(),
+        ui = PROMIN_UI,
+        screen = d_promin_config.SCREEN,
+        layers = {},
+    }
+end
+
+local function get_vektor_source()
+    local body = wd_attach.get(d_vektor_config.SECTION)
+    if not body then
+        return nil
+    end
+    local source = d_vektor.get_host().get_screen_preview()
+    source.model = body:get_model()
+    return source
+end
+
+local function set_vektor_listener(listener)
+    d_vektor.get_host().set_screen_preview_listener(listener)
+end
+
+local SOURCES = {
+    promin = { get_source = get_promin_source, set_listener = function() end },
+    vektor = { get_source = get_vektor_source, set_listener = set_vektor_listener },
+}
+
+local function new_preview(owner, name, model, ui)
+    local attachment = owner:add_attachment(name, model)
+    attachment:set_type(TYPE_CAMERA)
+    for bone_id in pairs(attachment:list_bones()) do
+        attachment:set_bone_visible(bone_id, false, true)
+    end
+    attachment:set_ui_bone(ROOT_BONE_ID)
+    attachment:set_ui(ui)
+    return attachment
+end
+
+local function place_preview(attachment, root, frame)
+    local position, rotation, scale = wd_frame.get_pose(wd_frame.compose_frames(wd_frame.invert_frame(root), frame))
+    attachment:set_ui_position(position[1], position[2], position[3])
+    attachment:set_ui_rotation(rotation[1], rotation[2], rotation[3])
+    attachment:set_ui_scale(scale, scale, scale)
+end
+
+local function remove_previews()
+    if not shown then
+        return
+    end
+    SOURCES[shown.screen_id].set_listener(nil)
+    for _, name in ipairs(shown.names) do
+        if db.actor:get_attachment(name) then
+            db.actor:remove_attachment(name)
+        end
+    end
+    shown = nil
+end
+
+function is_shown()
+    return db.actor:get_attachment(PREVIEW_NAME) ~= nil
+end
+
+local function list_previews()
+    local previews = {}
+    for _, name in ipairs(shown.names) do
+        previews[#previews + 1] = db.actor:get_attachment(name)
+    end
+    local screen_preview = db.actor:get_attachment(PREVIEW_NAME)
+    previews[#previews + 1] = screen_preview and screen_preview:get_attachment(BACKDROP_NAME)
+    return previews
+end
+
+local preview_listener = {
+    release = function()
+        for _, attachment in ipairs(list_previews()) do
+            attachment:set_ui("")
+        end
+        shown.ui = nil
+    end,
+    apply = function()
+        if is_shown() then
+            show(shown.rect, shown.screen_id)
+        end
+    end,
+}
+
+local function hang_previews(screen_id, source)
+    remove_previews()
+    local names = { PREVIEW_NAME }
+    shown = { screen_id = screen_id, ui = source.ui, names = names, backdrop = UIWdScreenPreviewBackdrop() }
+    local screen_preview = new_preview(db.actor, PREVIEW_NAME, source.model, source.ui)
+    new_preview(screen_preview, BACKDROP_NAME, source.model, BACKDROP_UI)
+    for index, layer in ipairs(source.layers) do
+        names[index + 1] = LAYER_PREVIEW_NAME .. index
+        new_preview(db.actor, names[index + 1], source.model, layer.ui)
+    end
+    SOURCES[screen_id].set_listener(preview_listener)
+end
+
+function show(rect, screen_id)
+    local source = SOURCES[screen_id].get_source()
+    if not source then
+        return false
+    end
+    if not (shown and shown.screen_id == screen_id and shown.ui == source.ui and is_shown()) then
+        hang_previews(screen_id, source)
+    end
+    shown.rect, shown.screen = rect, source.screen
+    local frame = new_preview_frame(rect, source.screen, PREVIEW_DEPTH)
+    local screen_preview = db.actor:get_attachment(PREVIEW_NAME)
+    local root = read_root_frame(screen_preview)
+    place_preview(screen_preview, root, frame)
+    for index, layer in ipairs(source.layers) do
+        local layer_preview = db.actor:get_attachment(shown.names[index + 1])
+        place_preview(layer_preview, read_root_frame(layer_preview), wd_frame.compose_frames(frame, layer.frame))
+    end
+    local backdrop = screen_preview:get_attachment(BACKDROP_NAME)
+    wd_screen.place_widget(shown.backdrop.fill, 0, 0, rect.width, rect.height)
+    place_preview(
+        backdrop,
+        wd_frame.compose_frames(root, read_root_frame(backdrop)),
+        new_preview_frame(rect, { x = 0, y = 0, w = rect.width, h = rect.height }, PREVIEW_DEPTH + BACKDROP_GAP)
+    )
+    return true
+end
+
+function get_shown_screen()
+    return shown and shown.screen
+end
+
+function hide()
+    remove_previews()
+end

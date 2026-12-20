@@ -1,0 +1,8 @@
+#include "common.h"
+#include "wd_sample_ui.h"
+#include "wd_crt_input.h"
+
+float4 	main ( ui_vert_out I )	: COLOR0
+{
+	return wd_sample_ui(I.tc0) * I.c;
+}

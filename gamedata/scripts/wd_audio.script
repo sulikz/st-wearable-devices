@@ -1,16 +1,31 @@
 local LTX_SECTION = "wd_audio"
 local DEF_VOLUME = 100
-local PREVIEW_GAP_MS = 200
-local GUI_RANK = 5
 local ROW_STEP = 5
 
 local CUES = {
-    { id = "anomaly_blink", label = "st_wd_gui_anomaly", file = [[detectors\detector_8]] },
-    { id = "artefact_blink", label = "st_wd_gui_artefact", file = [[wd\beep]] },
-    { id = "bleed_warning", label = "st_wd_gui_bleeding", file = [[wd\monitor_beep]], volume = 80 },
+    {
+        id = "anomaly_blink",
+        label = "st_wd_gui_anomaly",
+        desc = "st_wd_gui_anomaly_sound_desc",
+        file = [[detectors\detector_8]],
+    },
+    {
+        id = "artefact_blink",
+        label = "st_wd_gui_artefact",
+        desc = "st_wd_gui_artefact_sound_desc",
+        file = [[wd\beep]],
+    },
+    {
+        id = "bleed_warning",
+        label = "st_wd_gui_bleeding",
+        desc = "st_wd_gui_bleeding_sound_desc",
+        file = [[wd\monitor_beep]],
+        volume = 80,
+    },
     {
         id = "heartbeat_health",
         label = "st_wd_gui_heartbeat_health",
+        desc = "st_wd_gui_heartbeat_health_desc",
         file = [[wd\heartbeat]],
         boost = 1.25,
         volume = 80,
@@ -79,19 +94,14 @@ local function register_gui()
     local rows = {}
     for _, cue in ipairs(TUNABLE_CUES) do
         local slider = wd_gui.new_percent_slider()
-        local allow_preview = wd_core.throttle(PREVIEW_GAP_MS)
-        slider.on_change = function()
-            if allow_preview() then
-                play(cue.id)
-            end
+        slider.on_release = function()
+            play(cue.id)
         end
         fields[cue.id] = slider
-        rows[#rows + 1] = { cue.id, nil, ROW_STEP, cue.label }
+        rows[#rows + 1] = { cue.id, nil, ROW_STEP, cue.label, cue.desc }
     end
     wd_gui.register_device({
         id = "audio",
-        label = "st_wd_gui_audio",
-        rank = GUI_RANK,
         store = function()
             return settings
         end,
@@ -103,7 +113,6 @@ local function register_gui()
     wd_gui.register_tab({
         device = "audio",
         id = "audio_volumes",
-        label = "st_wd_gui_audio",
         rows = rows,
     })
 end

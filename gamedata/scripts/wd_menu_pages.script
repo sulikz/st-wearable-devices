@@ -1,0 +1,356 @@
+local PROMIN_TABS = { "promin_skin" }
+local WATCH_TABS = { "watch_skin", "vektor_screen" }
+local WEAPON_TAB = "weapon_hand"
+local SPEED_TAB = "anim_speed"
+local AUDIO_TAB = "audio_volumes"
+local CONTROLS_TAB = "controls"
+local POSE_PROMIN = "promin"
+local POSE_WATCH = "watch"
+local COLOR_ROWS = { "color_scheme", "color_element", "color_red", "color_green", "color_blue", "color_alpha" }
+local TIME_ROWS = { "time_source", "time_format" }
+local WATCH_DISPLAY_ROWS = { "skin", "nixie", "clock", "keep_visible" }
+local VEKTOR_SCREEN_ROWS = { "pack", "face_id", "brightness", "status_bar", "time_source", "time_format" }
+
+local function is_any_worn(tab_ids)
+    for _, tab_id in ipairs(tab_ids) do
+        if wd_gui.is_tab_worn(tab_id) then
+            return true
+        end
+    end
+    return false
+end
+
+local function is_all_worn(tab_groups)
+    for _, tab_ids in ipairs(tab_groups) do
+        if not is_any_worn(tab_ids) then
+            return false
+        end
+    end
+    return true
+end
+
+local function get_bracer_pose()
+    return is_any_worn(PROMIN_TABS) and POSE_PROMIN or POSE_WATCH
+end
+
+local function get_weapon_title()
+    local title = game.translate_string("st_wd_gui_hands_position")
+    if #wd_gui.get_tab_rows(WEAPON_TAB) == 0 then
+        return title
+    end
+    return title .. ": " .. game.translate_string(wd_gui.resolve(wd_gui.get_tab(WEAPON_TAB).label))
+end
+
+local HAND_POSITIONS = {
+    {
+        id = "promin",
+        label = "st_wd_gui_promin",
+        title = "st_wd_gui_hands_position",
+        worn_tabs = PROMIN_TABS,
+        pose = POSE_PROMIN,
+        groups = { { tab = "promin_hand" } },
+    },
+    {
+        id = "watch",
+        label = "st_wd_gui_watch",
+        title = "st_wd_gui_hands_position",
+        worn_tabs = WATCH_TABS,
+        pose = POSE_WATCH,
+        groups = { { tab = "watch_hand" } },
+    },
+    {
+        id = "weapon",
+        label = "st_wd_gui_weapon",
+        pose = get_bracer_pose,
+        get_title = get_weapon_title,
+        groups = { { empty_hint = "st_wd_gui_weapon_hand_empty", tab = WEAPON_TAB } },
+    },
+}
+
+local DEVICE_SHEETS = {
+    promin = {
+        {
+            id = "promin_ui",
+            label = "st_wd_gui_customize_ui",
+            worn_tabs = PROMIN_TABS,
+            groups = {
+                { label = "st_wd_gui_screen", tab = "promin_skin", names = { "pack", "theme", "brightness" } },
+                { label = "st_wd_gui_colors", tab = "promin_skin", names = { "grayscale", unpack(COLOR_ROWS) } },
+            },
+        },
+    },
+    watch = {
+        {
+            id = "watch_display",
+            worn_tabs = { "watch_skin" },
+            groups = {
+                { tab = "watch_skin", names = WATCH_DISPLAY_ROWS },
+                { label = "st_wd_gui_time", tab = "watch_skin", names = TIME_ROWS },
+            },
+        },
+        {
+            id = "vektor_wrist",
+            worn_tabs = { "vektor_screen" },
+            groups = { { tab = "vektor_screen", names = { "keep_visible" } } },
+        },
+        {
+            id = "vektor_ui",
+            label = "st_wd_gui_customize_ui",
+            worn_tabs = { "vektor_screen" },
+            groups = {
+                { label = "st_wd_gui_screen", tab = "vektor_screen", names = VEKTOR_SCREEN_ROWS },
+                { label = "st_wd_gui_colors", tab = "vektor_screen", names = COLOR_ROWS },
+            },
+        },
+    },
+}
+
+local PAGES = {
+    { id = "loadout", label = "st_wd_gui_loadout", is_loadout = true, groups = {} },
+    {
+        id = "hands",
+        label = "st_wd_gui_hands_position",
+        is_compact = true,
+        positions = HAND_POSITIONS,
+    },
+    {
+        id = "hud",
+        label = "st_wd_gui_game_hud",
+        groups = {
+            {
+                label = "st_wd_gui_vitals",
+                toggles = { "hud_bhs", "hud_bhs_inv", "hud_psy", "hud_rad", "hud_status", "hud_toxic" },
+            },
+            { label = "st_wd_gui_weapon", toggles = { "hud_ammo", "hud_fire" } },
+            {
+                label = "st_wd_gui_game_hud",
+                toggles = { "hud_minimap", "hud_companions", "hud_npc_info", "hud_radio" },
+            },
+        },
+    },
+    {
+        id = "settings",
+        label = "st_wd_gui_settings",
+        has_help = true,
+        groups = {
+            { label = "st_wd_gui_keys", tab = CONTROLS_TAB, names = { "hold_key", "gui_key" } },
+            {
+                label = "st_wd_gui_inspect",
+                tab = CONTROLS_TAB,
+                names = { "qaw_raise", "tap_ms", "swap_hold_toggle" },
+            },
+            {
+                tab = SPEED_TAB,
+                names = { "anm_speed_promin" },
+                needs = { PROMIN_TABS },
+                off_hint = "st_wd_gui_needs_promin",
+            },
+            {
+                tab = SPEED_TAB,
+                names = { "anm_speed_watch" },
+                needs = { WATCH_TABS },
+                off_hint = "st_wd_gui_needs_watch",
+            },
+            {
+                tab = SPEED_TAB,
+                names = { "anm_speed_switch" },
+                needs = { PROMIN_TABS, WATCH_TABS },
+                off_hint = "st_wd_gui_needs_promin_watch",
+            },
+            {
+                label = "st_wd_gui_sounds",
+                tab = AUDIO_TAB,
+                names = { "anomaly_blink", "artefact_blink", "bleed_warning", "heartbeat_health" },
+            },
+            { label = "st_wd_gui_other", tab = CONTROLS_TAB, names = { "strict_geiger" } },
+        },
+    },
+}
+local PAGE_BY_ID = {}
+for _, page in ipairs(PAGES) do
+    PAGE_BY_ID[page.id] = page
+end
+
+local current = PAGES[1]
+local current_position = HAND_POSITIONS[1]
+
+function get_list()
+    return PAGES
+end
+
+function get_page(page_id)
+    return PAGE_BY_ID[page_id]
+end
+
+function is_available(sheet)
+    return sheet.worn_tabs == nil or is_any_worn(sheet.worn_tabs)
+end
+
+function get_current()
+    return current
+end
+
+function set_current(page_id)
+    current = PAGE_BY_ID[page_id]
+end
+
+local function get_available(sheets)
+    local available = {}
+    for _, sheet in ipairs(sheets) do
+        if is_available(sheet) then
+            available[#available + 1] = sheet
+        end
+    end
+    return available
+end
+
+function get_positions(page)
+    return get_available(page.positions)
+end
+
+function set_position(position)
+    current_position = position
+end
+
+function get_sheet(page)
+    if not page.positions then
+        return page
+    end
+    return is_available(current_position) and current_position or get_positions(page)[1]
+end
+
+function get_device_sheets(device_id)
+    return get_available(DEVICE_SHEETS[device_id] or {})
+end
+
+local function get_named_rows(rows, names)
+    if not names then
+        return rows
+    end
+    local named = {}
+    for _, name in ipairs(names) do
+        for _, row in ipairs(rows) do
+            if row[1] == name then
+                named[#named + 1] = row
+            end
+        end
+    end
+    return named
+end
+
+local function get_group_rows(group)
+    return get_named_rows(wd_gui.get_tab_rows(group.tab), group.names)
+end
+
+local function get_toggle_rows(ids)
+    local rows = {}
+    local toggles = wd_gui.get_global_list()
+    for _, id in ipairs(ids) do
+        for _, toggle in ipairs(toggles) do
+            if toggle.id == id then
+                rows[#rows + 1] = { id, nil, nil, toggle.label }
+            end
+        end
+    end
+    return rows
+end
+
+local function get_shown_rows(group)
+    if group.toggles then
+        return get_toggle_rows(group.toggles)
+    end
+    if not wd_gui.is_tab_worn(group.tab) then
+        return {}
+    end
+    local shown = {}
+    for _, row in ipairs(get_group_rows(group)) do
+        if wd_gui.is_field_shown(group.tab, row[1]) or wd_gui.get_field_off_hint(group.tab, row[1]) then
+            shown[#shown + 1] = row
+        end
+    end
+    return shown
+end
+
+function get_title(sheet)
+    if sheet.get_title then
+        return sheet.get_title()
+    end
+    return game.translate_string(sheet.title or sheet.label)
+end
+
+local function add_group(items, group, rows, cell_index, has_help)
+    local group_hint = #rows == 0 and group.empty_hint
+    local function add(item)
+        item.cell_index = cell_index
+        items[#items + 1] = item
+        cell_index = cell_index + 1
+    end
+    if group.label then
+        add({ heading = game.translate_string(group.label) })
+    end
+    if group_hint then
+        add({ hint = game.translate_string(group_hint) })
+    end
+    local is_group_off = group.needs ~= nil and not is_all_worn(group.needs)
+    for _, row in ipairs(rows) do
+        local is_field_off = group.tab ~= nil and not wd_gui.is_field_shown(group.tab, row[1])
+        local is_off = is_group_off or is_field_off
+        local hint = is_group_off and group.off_hint or is_field_off and wd_gui.get_field_off_hint(group.tab, row[1])
+        local hint_text = hint and game.translate_string(hint)
+        add({
+            row = row,
+            tab = group.tab,
+            is_toggle = group.toggles ~= nil,
+            is_off = is_off,
+            off_hint = hint_text,
+            has_line = has_help or hint == nil,
+        })
+        if hint and not has_help then
+            add({ hint = hint_text, has_line = true })
+        end
+    end
+    return cell_index
+end
+
+function get_items(sheet)
+    local items = {}
+    local cell_index = 1
+    for _, group in ipairs(sheet.groups) do
+        local rows = get_shown_rows(group)
+        if #rows > 0 or group.empty_hint then
+            cell_index = add_group(items, group, rows, cell_index, sheet.has_help == true)
+        end
+    end
+    return items
+end
+
+local function get_edited_rows(group)
+    if not group.tab or not wd_gui.is_tab_edited(group.tab) then
+        return {}
+    end
+    local edited = {}
+    for _, row in ipairs(get_group_rows(group)) do
+        if wd_gui.is_row_edited(group.tab, row) then
+            edited[#edited + 1] = row
+        end
+    end
+    return edited
+end
+
+function can_undo(sheet)
+    for _, group in ipairs(sheet.groups) do
+        if #get_edited_rows(group) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+function undo_sheet(sheet)
+    for _, group in ipairs(sheet.groups) do
+        local rows = get_edited_rows(group)
+        if #rows > 0 then
+            wd_gui.restore_rows(group.tab, rows, "saved")
+        end
+    end
+end

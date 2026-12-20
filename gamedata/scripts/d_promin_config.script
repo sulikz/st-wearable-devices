@@ -237,6 +237,8 @@ local cfg = wd_config.new({
     emblems = EMBLEMS,
     on_load = function()
         wd_screen_colors.load_screen("promin")
+        wd_gui.clear_tab_edited("promin_skin")
+        wd_gui.clear_tab_edited("promin_hand")
     end,
 })
 

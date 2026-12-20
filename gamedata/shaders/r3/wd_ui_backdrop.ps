@@ -1,0 +1,7 @@
+#include "common.h"
+#include "wd_crt_input.h"
+
+float4 	main ( ui_vert_out I )	: SV_Target
+{
+	return s_base.Sample( smp_base, I.tc0 ) * I.c;
+}

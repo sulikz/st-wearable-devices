@@ -1,0 +1,10 @@
+#include "common.h"
+#include "sload.h"
+#include "wd_ui_grade.h"
+
+float4 main(p_bumped I) : SV_TARGET
+{
+	float4 color = s_base.Sample(smp_base, I.tcdh.xy);
+	clip(color.a - 0.5f);
+	return float4(wd_grade(color.rgb), 1.0f);
+}

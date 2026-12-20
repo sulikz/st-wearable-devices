@@ -78,21 +78,6 @@ local function unequip_if_slotted(obj)
     unequip_grace_until = time_global() + UNEQUIP_GRACE_MS
 end
 
-local function get_unslotted_glowstick(section)
-    if not db.actor then
-        return nil
-    end
-    local slotted = get_slotted_glowstick()
-    local slotted_id = slotted and slotted:id()
-    local found = nil
-    db.actor:iterate_inventory(function(_owner, item)
-        if found == nil and item:section() == section and item:id() ~= slotted_id then
-            found = item
-        end
-    end, db.actor)
-    return found or db.actor:object(section)
-end
-
 local function is_mounted_item_slotted()
     local slotted = get_slotted_glowstick()
     return slotted ~= nil and slotted:id() == owner.get_id()
@@ -172,6 +157,7 @@ local function get_desc(model)
         name = ATT_NAME,
         model = model,
         parent = d_bracer_config.SECTION,
+        mount = SLOT,
         transforms = transforms,
     }
 end
@@ -331,7 +317,6 @@ function register()
         id = "glowstick",
         slot = SLOT,
         matches_section = is_glowstick_section,
-        get_object = get_unslotted_glowstick,
         owner = owner,
         is_present = is_attachment_present,
         resync = resync_attachment,

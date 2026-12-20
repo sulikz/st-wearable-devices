@@ -3,6 +3,7 @@ local HAND_SECTION = "wd_promin_hand"
 local ATT_NAME = "wd_promin"
 local TRADER_MIN_SUPPLY = 3
 local ATT_MODULE_NAME = "wd_promin_module"
+local SLOT = "forearm"
 local MODULES_KEY = "wd_promin_modules"
 local NO_PARENT_ID = 65535
 local UI_BONE = "screen_bone"
@@ -61,6 +62,7 @@ local function attach_model()
     local desc = {
         name = ATT_NAME,
         model = d_promin_config.get_model(),
+        mount = SLOT,
         ui = d_promin_config.get_ui_module() .. ".get_ui",
         ui_bone = UI_BONE,
         transforms = d_promin_config.transforms,
@@ -202,6 +204,7 @@ local function sync_module_attachment()
             name = get_bay_attachment_name(bay_id),
             model = get_bay_model(bay_id),
             parent = d_bracer_config.SECTION,
+            mount = SLOT,
             transforms = d_promin_config.transforms,
         })
     end
@@ -847,8 +850,6 @@ local function register_gui()
     wd_gui.register_device(device_spec)
     local hand_spec = {
         id = HAND_SECTION,
-        label = "st_wd_gui_l_hand",
-        rank = 2,
         is_worn = function()
             return wd_slots.is_bracer_worn() or wd_bare_wrist.is_active()
         end,
@@ -870,9 +871,10 @@ local function register_gui()
                 watch_hand_rot = d_watch_config.DEFAULTS.hand_rot,
             }, { __index = d_promin_config.get_defaults() })
         end,
-        save_global = function()
-            local promin_ok = d_promin_config.save_global()
-            local watch_ok = d_watch_config.save_global()
+        save_global = function(names)
+            local promin_ok = not (names.hand_pos or names.hand_rot) or d_promin_config.save_global(names)
+            local watch_names = { hand_pos = names.watch_hand_pos, hand_rot = names.watch_hand_rot }
+            local watch_ok = next(watch_names) == nil or d_watch_config.save_global(watch_names)
             return promin_ok and watch_ok
         end,
         on_apply = function() end,
@@ -905,8 +907,6 @@ local function register_gui()
     wd_gui.register_tab({
         device = SECTION,
         id = "promin_skin",
-        autosave = true,
-        label = "st_wd_gui_promin",
         rows = skin_rows,
     })
     local function get_hand_rows(pos_field, rot_field)
@@ -919,18 +919,15 @@ local function register_gui()
             { rot_field, 3, 0.5, "st_wd_gui_roll_z" },
         }
     end
-    local HAND_ROWS = {
-        promin = get_hand_rows("hand_pos", "hand_rot"),
-        watch = get_hand_rows("watch_hand_pos", "watch_hand_rot"),
-        free = {},
-    }
     wd_gui.register_tab({
         device = HAND_SECTION,
         id = "promin_hand",
-        label = "st_wd_gui_hand",
-        rows = function()
-            return HAND_ROWS[wd_gui.get_pose()] or HAND_ROWS.free
-        end,
+        rows = get_hand_rows("hand_pos", "hand_rot"),
+    })
+    wd_gui.register_tab({
+        device = HAND_SECTION,
+        id = "watch_hand",
+        rows = get_hand_rows("watch_hand_pos", "watch_hand_rot"),
     })
     wd_gui.register_tab({
         device = SECTION,
@@ -1068,7 +1065,7 @@ end
 function register()
     wd_slots.register_device({
         id = "promin",
-        slot = "forearm",
+        slot = SLOT,
         matches_section = function(section)
             return d_promin_config.get_tier_of(section) ~= nil
         end,

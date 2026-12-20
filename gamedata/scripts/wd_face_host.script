@@ -128,6 +128,7 @@ function new(spec)
     local preview_face_id = nil
     local attached_model = nil
     local unposed_pose = nil
+    local screen_preview_listener = nil
     local driven_angles = {}
     local screens = {}
     local screen_uis = {}
@@ -418,10 +419,46 @@ function new(spec)
         attach_layers(face_id)
         screen_face_id = nil
         wd_attach.set_ui(anchor.body, screen_uis[face_id])
+        if screen_preview_listener then
+            screen_preview_listener.apply()
+        end
     end
 
     local function is_face_stale(face_id)
         return screen_face_id ~= nil and face_id ~= screen_face_id
+    end
+
+    function host.get_screen_preview()
+        local face_id = get_shown_face_id()
+        local body_transforms = get_transforms()
+        local screen_frame = wd_frame.invert_frame(
+            wd_frame.new_pose_frame(body_transforms.ui_pos, body_transforms.ui_rot, body_transforms.ui_scale)
+        )
+        local preview_layers = {}
+        for _, entry in ipairs(layers) do
+            if entry.face_id == face_id then
+                local transforms = get_layer_transforms(entry, body_transforms)
+                local layer_frame = wd_frame.new_pose_frame(
+                    transforms.ui_pos,
+                    { get_driven_rotation(entry.layer, 0) },
+                    transforms.ui_scale
+                )
+                preview_layers[#preview_layers + 1] = {
+                    ui = entry.ui,
+                    frame = wd_frame.compose_frames(screen_frame, layer_frame),
+                }
+            end
+        end
+        local rect = config.SCREEN.rect
+        return {
+            ui = screen_uis[face_id],
+            screen = { x = rect.x, y = rect.y, w = rect.width, h = rect.height },
+            layers = preview_layers,
+        }
+    end
+
+    function host.set_screen_preview_listener(listener)
+        screen_preview_listener = listener
     end
 
     function host.is_target_face(face_id)
@@ -525,6 +562,9 @@ function new(spec)
     end
 
     function host.close()
+        if screen_preview_listener then
+            screen_preview_listener.release()
+        end
         for _, screen_hud in pairs(screens) do
             screen_hud.close()
         end

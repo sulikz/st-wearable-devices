@@ -11,40 +11,35 @@ local OFFSET_ROT_ANMS = { [[wd\right_hand_pitch.anm]], [[wd\right_hand_yaw.anm]]
 local WEAPON_GROUPS = {
     {
         id = "pistol",
-        label = "st_wd_gui_pistols",
         kind = "w_pistol",
         pos = { 0.078, 0.046, 0.024 },
         rot = { -55, 21, -16 },
     },
-    { id = "smg", label = "st_wd_gui_smgs", kind = "w_smg", pos = { 0.09, 0.04, -0.01 }, rot = { -70.5, 22.5, -15 } },
+    { id = "smg", kind = "w_smg", pos = { 0.09, 0.04, -0.01 }, rot = { -70.5, 22.5, -15 } },
     {
         id = "shotgun",
-        label = "st_wd_gui_shotguns",
         kind = "w_shotgun",
         pos = { 0.094, -0.084, 0.174 },
         rot = { -56, 25.5, -14 },
     },
     {
         id = "rifle",
-        label = "st_wd_gui_rifles",
         kind = "w_rifle",
         pos = { 0.122, 0.044, 0.13 },
         rot = { -59.5, 20, -12 },
     },
     {
         id = "sniper",
-        label = "st_wd_gui_snipers",
         kind = "w_sniper",
         pos = { 0.126, -0.024, -0.024 },
         rot = { -62, 22.5, -9 },
     },
-    { id = "other", label = "st_wd_gui_other", pos = { 0.102, 0.03, 0.098 }, rot = { -55.5, 18.5, -23 } },
+    { id = "other", pos = { 0.102, 0.03, 0.098 }, rot = { -55.5, 18.5, -23 } },
 }
 
 DEFAULTS = {}
 local FIELDS = {}
 local GROUP_BY_KIND = {}
-local GROUP_BY_ID = {}
 local GROUP_ROWS = {}
 local POS_KEY = {}
 local ROT_KEY = {}
@@ -53,7 +48,6 @@ for _, group in ipairs(WEAPON_GROUPS) do
     local rot_key = "highport_rot_" .. group.id
     POS_KEY[group.id] = pos_key
     ROT_KEY[group.id] = rot_key
-    GROUP_BY_ID[group.id] = group
     GROUP_ROWS[group.id] = {
         { pos_key, 1, 0.002, "st_wd_gui_position_x" },
         { pos_key, 2, 0.002, "st_wd_gui_position_y" },
@@ -71,7 +65,7 @@ for _, group in ipairs(WEAPON_GROUPS) do
     FIELDS[#FIELDS + 1] = { rot_key, true }
 end
 local DEVICE_ID = "wd_highport"
-local TAB_ID = "wd_highport_offsets"
+local TAB_ID = "weapon_hand"
 local FALLBACK_GROUP = "other"
 local WEAPON_STORE_SECTION = "wd_highport_weapons"
 
@@ -156,10 +150,11 @@ local function get_weapon_traits(section)
         local base = ini_sys:r_string_ex(section, "parent_section")
         local kind = own_kind or (base and ini_sys:r_string_ex(base, "kind"))
         local class = ini_sys:r_string_ex(section, "class") or (base and ini_sys:r_string_ex(base, "class"))
+        local is_hands = wd_hands_empty.is_managed_section(section)
         traits = {
             group = GROUP_BY_KIND[kind] or "other",
             sight_base = resolve_sight_base(section, base),
-            carryable = kind ~= "w_melee" and class ~= "II_BOLT" and not wd_hands_empty.is_managed_section(section),
+            highport_eligible = kind ~= "w_melee" and class ~= "II_BOLT" and not is_hands,
         }
         traits_by_section[section] = traits
     end
@@ -180,18 +175,18 @@ local function get_sight_base(section)
     return get_weapon_traits(section).sight_base
 end
 
-local function is_carryable(section)
-    return section ~= nil and get_weapon_traits(section).carryable
+local function is_highport_eligible(section)
+    return section ~= nil and get_weapon_traits(section).highport_eligible
 end
 
-local function wants_carry(section)
+local function wants_highport(section)
     if not wd_inspect.is_pose_up() then
         return false
     end
     if not (db.actor and db.actor:alive()) then
         return false
     end
-    if not is_carryable(section) then
+    if not is_highport_eligible(section) then
         return false
     end
     return not game.actor_weapon_lowered()
@@ -304,11 +299,15 @@ function load_weapon_overrides()
     end
 end
 
-function save_weapon_override()
+local function get_held_section()
     local item = db.actor and db.actor:active_item()
-    local section = item and item:section()
+    return item and item:section()
+end
+
+function save_weapon_override()
+    local section = get_held_section()
     if not section then
-        return false, "no weapon in hand"
+        return
     end
     local weapon = get_sight_base(section) or section
     local group = get_weapon_group(section)
@@ -319,14 +318,14 @@ function save_weapon_override()
     if weapon ~= section then
         weapon_overrides[section] = nil
     end
-    if not persist_weapon_overrides() then
-        return false, "save FAILED"
-    end
-    return true, "saved " .. weapon
+    persist_weapon_overrides()
 end
 
 local function is_gui_previewing()
-    if not (wd_gui and wd_gui.is_open and wd_gui.is_open()) then
+    if wd_gui.is_tab_edited(TAB_ID) then
+        return true
+    end
+    if not wd_gui.is_open() then
         return false
     end
     local device = wd_gui.get_active_device_spec()
@@ -349,6 +348,7 @@ local function get_weapon_offsets(weapon, group, previewing)
 end
 
 local last_preview_weapon = nil
+local was_highport_eligible = false
 local seeded_groups = {}
 local current_group = nil
 
@@ -356,9 +356,9 @@ function get_current_group()
     return current_group
 end
 
-local function set_group_tab(group)
+local function set_current_group(group)
     current_group = group
-    wd_gui.show_tab(TAB_ID)
+    wd_gui.refresh_window()
 end
 
 local function seed_group_sliders(weapon, group)
@@ -368,6 +368,7 @@ local function seed_group_sliders(weapon, group)
     transforms[POS_KEY[group]] = wd_transforms.copy_axes(pos)
     transforms[ROT_KEY[group]] = wd_transforms.copy_axes(rot)
     seeded_groups[group] = true
+    wd_gui.clear_tab_edited(TAB_ID)
 end
 
 local function restore_seeded_groups()
@@ -379,6 +380,15 @@ local function restore_seeded_groups()
         transforms[ROT_KEY[group]] = wd_transforms.copy_axes(saved[ROT_KEY[group]])
     end
     seeded_groups = {}
+    wd_gui.clear_tab_edited(TAB_ID)
+end
+
+local function refresh_gui_on_eligible_change(section)
+    local is_eligible = is_highport_eligible(section)
+    if is_eligible ~= was_highport_eligible then
+        was_highport_eligible = is_eligible
+        wd_gui.refresh_window()
+    end
 end
 
 local function clear_preview_seed()
@@ -396,7 +406,7 @@ local function sync_gui_to_weapon(weapon, group, previewing)
     end
     last_preview_weapon = weapon
     seed_group_sliders(weapon, group)
-    set_group_tab(group)
+    set_current_group(group)
 end
 
 local function drive_offsets(weapon)
@@ -415,10 +425,10 @@ function actor_on_update()
     local now = time_global()
     local item = db.actor and db.actor:active_item()
     local section = item and item:section()
-    local blend_move_wanted = wants_carry(section)
-    local highport_wanted = blend_move_wanted and wd_inspect.is_pose_held()
+    local blend_move_wanted = wants_highport(section)
+    local highport_playing = blend_move_wanted and wd_inspect.is_pose_held()
     set_blend_move_override(blend_move_wanted, item)
-    if highport_wanted then
+    if highport_playing then
         if release_at ~= 0 then
             release_at = 0
             last_fired_power = nil
@@ -433,9 +443,14 @@ function actor_on_update()
             last_fired_power = power
         end
         drive_offsets(section)
+        refresh_gui_on_eligible_change(section)
         return
     end
-    clear_preview_seed()
+    local is_edit_kept = last_preview_weapon ~= nil and section == last_preview_weapon and wd_gui.is_tab_edited(TAB_ID)
+    if not is_edit_kept then
+        clear_preview_seed()
+    end
+    refresh_gui_on_eligible_change(section)
     if raise_started_at ~= 0 and release_at == 0 then
         release_at = now
         game.stop_hud_anm(ANM_HIGHPORT, false)
@@ -487,8 +502,6 @@ local function register_gui()
     end
     wd_gui.register_device({
         id = DEVICE_ID,
-        label = "st_wd_gui_r_hand",
-        rank = 3,
         store = function()
             return transforms
         end,
@@ -501,16 +514,15 @@ local function register_gui()
         device = DEVICE_ID,
         id = TAB_ID,
         label = function()
-            return GROUP_BY_ID[current_group].label
+            local section = get_held_section()
+            local weapon = get_sight_base(section) or section
+            return ini_sys:r_string_ex(weapon, "inv_name_short") or ini_sys:r_string_ex(weapon, "inv_name")
         end,
         rows = function()
-            if wd_gui.is_pose_free() then
-                return nil
-            end
-            return GROUP_ROWS[current_group]
+            return is_highport_eligible(get_held_section()) and GROUP_ROWS[current_group] or {}
         end,
     })
-    set_group_tab(FALLBACK_GROUP)
+    set_current_group(FALLBACK_GROUP)
 end
 
 local function suppress_cover_tilt(_, flags)

@@ -20,10 +20,9 @@ ROOM = {
 }
 
 BRACER_ROLL_RANGE = { -20, 86 }
-SLIDE_RANGE = { -0.04, 0.015 }
+SLIDE_RANGE = { -0.05, 0.015 }
 
 local KEEP_VISIBLE_LABEL = "st_wd_gui_keep_watch_visible"
-local ROLL_LABEL = "st_wd_gui_roll"
 local TWIST_BONE = "l_forearm_twist"
 local PROXY_NAME = "wd_wrist_roll_proxy"
 local IDLE_ANM = "anm_idle"
@@ -614,11 +613,8 @@ local function get_roll_text(value)
     return string.format(game.translate_string("st_wd_gui_degrees"), value)
 end
 
-local function restore_settings(source_name)
-    copy_settings(settings, source_name == "default" and SETTING_DEFAULTS or saved)
-end
-
 local function bind_setting(slider, key)
+    slider.default = SETTING_DEFAULTS[key]
     slider.no_apply = true
     slider.get = function()
         return settings[key]
@@ -627,7 +623,9 @@ local function bind_setting(slider, key)
         settings[key] = value
     end
     slider.save = save_gui_settings
-    slider.restore = restore_settings
+    slider.restore = function(source_name)
+        settings[key] = (source_name == "default" and SETTING_DEFAULTS or saved)[key]
+    end
     return slider
 end
 
@@ -639,8 +637,14 @@ local function new_gui_fields()
     slide.text = wd_gui.get_mm_text
     slide.is_shown = is_slide_shown
     slide.on_change = wd_bare_wrist.update
+    local keep_visible = wd_gui.new_check(is_enabled, set_enabled)
+    keep_visible.restore = function(source_name)
+        if source_name == "default" then
+            set_enabled(true)
+        end
+    end
     return {
-        [ENABLED_KEY] = wd_gui.new_check(is_enabled, set_enabled),
+        [ENABLED_KEY] = keep_visible,
         [ROLL_KEY] = roll,
         [SLIDE_KEY] = slide,
     }
@@ -651,9 +655,9 @@ function add_gui_rows(fields, rows)
     for key, field in pairs(gui_fields) do
         fields[key] = field
     end
-    rows[#rows + 1] = { SLIDE_KEY, nil, 0.001, wd_gui.FOREARM_POSITION_LABEL }
+    rows[#rows + 1] = { SLIDE_KEY, nil, 0.001 }
     rows[#rows + 1] = { ENABLED_KEY, nil, 1, KEEP_VISIBLE_LABEL }
-    rows[#rows + 1] = { ROLL_KEY, nil, 1, ROLL_LABEL }
+    rows[#rows + 1] = { ROLL_KEY, nil, 1 }
 end
 
 function register()

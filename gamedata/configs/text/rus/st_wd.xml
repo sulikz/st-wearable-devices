@@ -15,19 +15,19 @@
 		<text>Клавиша осмотра</text>
 	</string>
 	<string id="ui_mcm_wd_hold_key_desc">
-		<text>Короткое нажатие: осмотр «Проміня». Удержание: осмотр часов.</text>
+		<text>Нажатие: поднять или опустить «Промінь».\nУдержание: смотреть на часы, пока клавиша зажата.</text>
 	</string>
 	<string id="ui_mcm_wd_tap_ms">
-		<text>Порог удержания (мс)</text>
+		<text>Порог удержания</text>
 	</string>
 	<string id="ui_mcm_wd_tap_ms_desc">
-		<text>Время удержания клавиши, после которого включается осмотр часов.</text>
+		<text>Более долгое нажатие считается удержанием.</text>
 	</string>
 	<string id="ui_mcm_wd_swap_hold_toggle">
-		<text>Поменять короткое нажатие и удержание местами</text>
+		<text>Нажатие поднимает часы</text>
 	</string>
 	<string id="ui_mcm_wd_gui_key">
-		<text>Клавиша настройки устройств</text>
+		<text>Открыть меню WD</text>
 	</string>
 	<string id="ui_mcm_wd_gui_key_desc">
 		<text>Открыть или закрыть окно настройки носимых устройств.</text>
@@ -42,13 +42,13 @@
 		<text>Радиация только с датчиком</text>
 	</string>
 	<string id="ui_mcm_wd_strict_geiger_desc">
-		<text>Показания радиации доступны только при установленном модуле окружающей среды в «Проміне».</text>
+		<text>Показания радиации только с модулем среды в «Проміне».</text>
 	</string>
 	<string id="ui_mcm_wd_qaw_raise">
-		<text>Поднимать устройство при открытии колеса действий</text>
+		<text>Поднимать при колесе быстрых действий</text>
 	</string>
 	<string id="ui_mcm_wd_qaw_raise_desc">
-		<text>Автоматически поднимать выбранное устройство при открытии колеса быстрых действий для просмотра эффекта лечебных предметов.</text>
+		<text>Поднимает выбранное устройство, пока открыто колесо быстрых действий, для предпросмотра эффектов расходников на экране устройства.</text>
 	</string>
 	<string id="ui_mcm_lst_wd_qaw_raise_watch">
 		<text>Часы</text>
@@ -212,29 +212,14 @@
 	<string id="st_wd_slots_no_bracer">
 		<text>Сначала наденьте нарукавник</text>
 	</string>
-	<string id="st_wd_customize_wrong_slot">
-		<text>Неподходящий слот для этого устройства</text>
-	</string>
 	<string id="st_wd_customize_no_bracer">
-		<text>Сначала наденьте нарукавник</text>
-	</string>
-	<string id="st_wd_customize_not_in_inventory">
-		<text>Предмет отсутствует в инвентаре</text>
+		<text>Нужен нарукавник</text>
 	</string>
 	<string id="st_wd_customize_attach_failed">
-		<text>Не удалось присоединить устройство</text>
-	</string>
-	<string id="st_wd_customize_not_registered">
-		<text>Устройство не опознано</text>
-	</string>
-	<string id="st_wd_customize_no_promin">
-		<text>Сначала установите «Промінь»</text>
+		<text>Не удалось присоединить устройство: попробуйте ещё раз</text>
 	</string>
 	<string id="st_wd_customize_module_locked">
 		<text>Этот планшет не совместим с этим модулем</text>
-	</string>
-	<string id="st_wd_customize_module_installed">
-		<text>Модуль уже подключён</text>
 	</string>
 
 	<!-- Promin COMMS -->
@@ -272,20 +257,11 @@
 	<string id="st_wd_gui_bracer">
 		<text>Нарукавник</text>
 	</string>
-	<string id="st_wd_gui_bracer_position">
-		<text>Положение нарукавника</text>
-	</string>
-	<string id="st_wd_gui_scale">
-		<text>Масштаб</text>
-	</string>
 	<string id="st_wd_gui_grayscale_map_portraits">
 		<text>Ч/б карта и портреты</text>
 	</string>
 	<string id="st_wd_gui_promin">
 		<text>Промінь</text>
-	</string>
-	<string id="st_wd_gui_l_hand">
-		<text>Левая рука</text>
 	</string>
 	<string id="st_wd_gui_layout">
 		<text>Макет</text>
@@ -310,9 +286,6 @@
 	</string>
 	<string id="st_wd_gui_roll_z">
 		<text>Крен (Z)</text>
-	</string>
-	<string id="st_wd_gui_hand">
-		<text>Рука</text>
 	</string>
 	<string id="st_wd_gui_none">
 		<text>Нет</text>
@@ -368,9 +341,6 @@
 	<string id="st_wd_gui_watch">
 		<text>Часы</text>
 	</string>
-	<string id="st_wd_gui_vektor">
-		<text>Вектор</text>
-	</string>
 	<string id="st_wd_gui_dynamic">
 		<text>Авто</text>
 	</string>
@@ -391,9 +361,6 @@
 	</string>
 	<string id="st_wd_gui_clock">
 		<text>Показывать</text>
-	</string>
-	<string id="st_wd_gui_appearance">
-		<text>Оформление</text>
 	</string>
 	<string id="st_wd_gui_regular">
 		<text>Обычный</text>
@@ -444,10 +411,7 @@
 		<text>Кровотечение</text>
 	</string>
 	<string id="st_wd_gui_heartbeat_health">
-		<text>Пульс: здоровье</text>
-	</string>
-	<string id="st_wd_gui_audio">
-		<text>Звуки</text>
+		<text>Низкое здоровье</text>
 	</string>
 	<string id="st_wd_gui_in_game">
 		<text>Игровое</text>
@@ -473,38 +437,11 @@
 	<string id="st_wd_gui_arcs_monochromatic">
 		<text>Монохромные дуги</text>
 	</string>
-	<string id="st_wd_gui_forearm_position">
-		<text>На предплечье</text>
-	</string>
 	<string id="st_wd_gui_millimeters">
 		<text>%+.1f мм</text>
 	</string>
 	<string id="st_wd_gui_title">
 		<text>Настройки носимых устройств</text>
-	</string>
-	<string id="st_wd_gui_anim_speed">
-		<text>Скорость анимаций</text>
-	</string>
-	<string id="st_wd_gui_pistols">
-		<text>Пистолеты</text>
-	</string>
-	<string id="st_wd_gui_smgs">
-		<text>Пистолеты-пулемёты</text>
-	</string>
-	<string id="st_wd_gui_shotguns">
-		<text>Дробовики</text>
-	</string>
-	<string id="st_wd_gui_rifles">
-		<text>Винтовки</text>
-	</string>
-	<string id="st_wd_gui_snipers">
-		<text>Снайперские винтовки</text>
-	</string>
-	<string id="st_wd_gui_other">
-		<text>Прочее</text>
-	</string>
-	<string id="st_wd_gui_r_hand">
-		<text>Правая рука</text>
 	</string>
 	<string id="st_wd_gui_minimap">
 		<text>Мини-карта</text>
@@ -541,9 +478,6 @@
 	</string>
 	<string id="st_wd_gui_air_filter_condition">
 		<text>Состояние фильтра</text>
-	</string>
-	<string id="st_wd_gui_hud">
-		<text>Интерфейс</text>
 	</string>
 	<string id="st_wd_gui_red">
 		<text>Красный</text>
@@ -593,6 +527,9 @@
 	<string id="st_wd_gui_colors">
 		<text>Цвета</text>
 	</string>
+	<string id="st_wd_gui_scheme">
+		<text>Схема</text>
+	</string>
 	<string id="st_wd_gui_element">
 		<text>Элемент</text>
 	</string>
@@ -618,16 +555,16 @@
 		<text>Сбросить</text>
 	</string>
 	<string id="st_wd_gui_speed_promin">
-		<text>Оружие &lt;-&gt; Промінь</text>
+		<text>Скорость подъёма «Проміня»</text>
 	</string>
 	<string id="st_wd_gui_speed_watch">
-		<text>Оружие &lt;-&gt; Часы</text>
+		<text>Скорость подъёма часов</text>
 	</string>
 	<string id="st_wd_gui_speed_switch">
-		<text>Промінь &lt;-&gt; Часы</text>
+		<text>Скорость смены «Промінь» — часы</text>
 	</string>
 	<string id="st_wd_gui_confirm_delete">
-		<text>Удалить %s? Нажмите ещё раз для удаления.</text>
+		<text>Нажмите ещё раз, чтобы удалить %s.</text>
 	</string>
 	<string id="st_wd_gui_delete_failed">
 		<text>Не удалось удалить: %s</text>
@@ -640,6 +577,156 @@
 	</string>
 	<string id="st_wd_gui_export_failed">
 		<text>Ошибка экспорта: не удалось записать файл</text>
+	</string>
+	<string id="st_wd_gui_undo">
+		<text>Отменить изменения</text>
+	</string>
+	<string id="st_wd_gui_reset_row">
+		<text>Вернуть по умолчанию</text>
+	</string>
+	<string id="st_wd_gui_needs_promin">
+		<text>Нужен «Промінь».</text>
+	</string>
+	<string id="st_wd_gui_needs_watch">
+		<text>Нужны часы.</text>
+	</string>
+	<string id="st_wd_gui_needs_promin_watch">
+		<text>Нужны «Промінь» и часы.</text>
+	</string>
+	<string id="st_wd_gui_sounds">
+		<text>Звуки</text>
+	</string>
+	<string id="st_wd_gui_back">
+		<text>&lt; Назад</text>
+	</string>
+	<string id="st_wd_gui_esc">
+		<text>Esc</text>
+	</string>
+	<string id="st_wd_gui_gauge_off">
+		<text>Только с макетом «Классический».</text>
+	</string>
+	<string id="st_wd_gui_no_bracer_or_watch">
+		<text>Нет нарукавника или часов</text>
+	</string>
+	<string id="st_wd_gui_weapon_hand_empty">
+		<text>Возьмите оружие в руки для настройки</text>
+	</string>
+	<string id="st_wd_gui_hands_position">
+		<text>Положение рук</text>
+	</string>
+	<string id="st_wd_gui_game_hud">
+		<text>Интерфейс игры</text>
+	</string>
+	<string id="st_wd_gui_screen">
+		<text>Экран</text>
+	</string>
+	<string id="st_wd_gui_vitals">
+		<text>Состояние</text>
+	</string>
+	<string id="st_wd_gui_weapon">
+		<text>Оружие</text>
+	</string>
+	<string id="st_wd_gui_keys">
+		<text>Клавиши</text>
+	</string>
+	<string id="st_wd_gui_bay_map">
+		<text>Навигация</text>
+	</string>
+	<string id="st_wd_gui_bay_conn">
+		<text>Связь</text>
+	</string>
+	<string id="st_wd_gui_bay_side">
+		<text>Среда</text>
+	</string>
+	<string id="st_wd_gui_equip">
+		<text>Надеть</text>
+	</string>
+	<string id="st_wd_gui_take_off">
+		<text>Снять</text>
+	</string>
+	<string id="st_wd_gui_nothing_fits">
+		<text>Нечего надеть</text>
+	</string>
+	<string id="st_wd_gui_more_fits">
+		<text>Ещё %d</text>
+	</string>
+	<string id="ui_mcm_wd_swap_hold_toggle_desc">
+		<text>Удержание тогда поднимает «Промінь».</text>
+	</string>
+	<string id="st_wd_gui_loadout">
+		<text>Снаряжение</text>
+	</string>
+	<string id="st_wd_gui_press_key">
+		<text>Нажмите клавишу</text>
+	</string>
+	<string id="st_wd_gui_slot_wrist">
+		<text>Часы</text>
+	</string>
+	<string id="st_wd_gui_slot_forearm">
+		<text>Планшет</text>
+	</string>
+	<string id="st_wd_gui_slot_side">
+		<text>Химсвет</text>
+	</string>
+	<string id="st_wd_gui_slot_patch">
+		<text>Аксессуар</text>
+	</string>
+	<string id="st_wd_gui_slot_empty">
+		<text>Пусто</text>
+	</string>
+	<string id="st_wd_gui_slot_locked">
+		<text>Недоступно</text>
+	</string>
+	<string id="st_wd_gui_equipped">
+		<text>Надето</text>
+	</string>
+	<string id="st_wd_gui_position">
+		<text>Положение</text>
+	</string>
+	<string id="st_wd_gui_size">
+		<text>Размер</text>
+	</string>
+	<string id="st_wd_gui_turn">
+		<text>Поворот</text>
+	</string>
+	<string id="st_wd_gui_zoom">
+		<text>Масштаб</text>
+	</string>
+	<string id="st_wd_gui_select">
+		<text>Выбор</text>
+	</string>
+	<string id="st_wd_gui_change_screen">
+		<text>Сменить экран</text>
+	</string>
+	<string id="st_wd_gui_elbow">
+		<text>Локоть</text>
+	</string>
+	<string id="st_wd_gui_wrist">
+		<text>Запястье</text>
+	</string>
+	<string id="st_wd_gui_smaller">
+		<text>Меньше</text>
+	</string>
+	<string id="st_wd_gui_bigger">
+		<text>Больше</text>
+	</string>
+	<string id="st_wd_gui_inward">
+		<text>Внутрь</text>
+	</string>
+	<string id="st_wd_gui_outward">
+		<text>Наружу</text>
+	</string>
+	<string id="st_wd_gui_move">
+		<text>Сдвиг</text>
+	</string>
+	<string id="st_wd_gui_customize_ui">
+		<text>Настроить интерфейс</text>
+	</string>
+	<string id="st_wd_gui_remove">
+		<text>Отключить</text>
+	</string>
+	<string id="st_wd_gui_modules">
+		<text>Модули</text>
 	</string>
 
 	<!-- Colour presets -->
@@ -810,4 +897,52 @@
 		<text>Артём</text>
 	</string>
 
+	<string id="st_wd_gui_settings">
+		<text>Настройки</text>
+	</string>
+	<string id="st_wd_gui_inspect">
+		<text>Осмотр</text>
+	</string>
+	<string id="st_wd_gui_other">
+		<text>Прочее</text>
+	</string>
+	<string id="st_wd_gui_off">
+		<text>Выкл</text>
+	</string>
+	<string id="st_wd_gui_on">
+		<text>Вкл</text>
+	</string>
+	<string id="st_wd_gui_ms">
+		<text>%d мс</text>
+	</string>
+	<string id="st_wd_gui_default_value">
+		<text>По умолчанию: %s</text>
+	</string>
+	<string id="st_wd_gui_key_in_use">
+		<text>Клавиша уже занята: %s</text>
+	</string>
+	<string id="st_wd_gui_menu_key_desc">
+		<text>Удерживайте Alt, Ctrl или Shift при нажатии клавиши, чтобы назначить сочетание.</text>
+	</string>
+	<string id="st_wd_gui_anomaly_sound_desc">
+		<text>Звук датчика аномалий.</text>
+	</string>
+	<string id="st_wd_gui_artefact_sound_desc">
+		<text>Звук датчика артефактов.</text>
+	</string>
+	<string id="st_wd_gui_bleeding_sound_desc">
+		<text>Звук биомонитора при кровотечении.</text>
+	</string>
+	<string id="st_wd_gui_heartbeat_health_desc">
+		<text>Звук сердцебиения при низком здоровье.</text>
+	</string>
+	<string id="st_wd_gui_speed_promin_desc">
+		<text>Управляет скоростью анимации</text>
+	</string>
+	<string id="st_wd_gui_speed_watch_desc">
+		<text>Управляет скоростью анимации</text>
+	</string>
+	<string id="st_wd_gui_speed_switch_desc">
+		<text>Управляет скоростью анимации</text>
+	</string>
 </string_table>
