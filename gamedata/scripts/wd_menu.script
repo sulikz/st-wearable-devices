@@ -1,0 +1,332 @@
+local ROW_PITCH = 36
+local FULL_ROWS_GAP = 48
+local COMPACT_ROWS_TOP = 168
+local COMPACT_WIDTH = 500
+local HAND_BUTTON_TOP = 110
+local HAND_BUTTON_HEIGHT = 29
+local HAND_BUTTON_PADDING = 16
+local HAND_BUTTON_GAP = 8
+local BUTTON_HEIGHT = 29
+local BUTTON_MIN_WIDTH = 96
+local BUTTON_PADDING = 16
+local STATUS_GAP = 24
+local FOOTER_CENTRE = 20
+local ROWS_WIDTH = 700
+local ROW_INDENT = 20
+local VALUE_SPAN = 260
+local HELP_GAP = 56
+local HELP_TITLE_GAP = 10
+local HELP_LINES = 3
+local HELP_LINE_PITCH = 20
+local HELP_INFO_GAP = 12
+
+local STYLES = wd_menu_kit.STYLES
+local COLORS = wd_menu_kit.COLORS
+local INSET = wd_menu_kit.WINDOW_INSET
+local FULL_ROWS = {
+    left = INSET,
+    top = wd_menu_kit.CONTENT_TOP + FULL_ROWS_GAP,
+    width = ROWS_WIDTH,
+    pitch = ROW_PITCH,
+    indent = ROW_INDENT,
+    heading_height = wd_menu_kit.HEADING_HEIGHT,
+    control_span = VALUE_SPAN,
+    has_value_column = true,
+}
+local HELP_RULE_LEFT = INSET + ROWS_WIDTH + HELP_GAP / 2
+local HELP_LEFT = HELP_GAP / 2
+local HELP_WIDTH = wd_menu_kit.WINDOW_WIDTH - INSET - HELP_RULE_LEFT - HELP_LEFT
+local HELP_DESCRIPTION_TOP = wd_menu_kit.BODY_HEIGHT + HELP_TITLE_GAP
+local COMPACT_LEFT = wd_menu_kit.WINDOW_WIDTH - COMPACT_WIDTH
+local COMPACT_ROWS = {
+    left = COMPACT_LEFT + INSET,
+    top = COMPACT_ROWS_TOP,
+    width = COMPACT_WIDTH - 2 * INSET,
+    pitch = ROW_PITCH,
+}
+
+function open_page(window, page)
+    wd_menu_pages.set_current(page.id)
+    local cursor = GetCursorPosition()
+    window:on_close()
+    wd_gui.toggle()
+    SetCursorPosition(cursor)
+end
+
+local window
+
+class("UIWdMenu")(CUIScriptWnd)
+
+function UIWdMenu:__init()
+    super()
+    self.swallow_toggle_key = false
+    self:init_controls()
+end
+
+function UIWdMenu:init_controls()
+    self:SetWndRect(Frect():set(0, 0, 1024, 768))
+    self:SetAutoDelete(true)
+    local kit = wd_menu_kit.new_kit(self)
+    self.kit = kit
+    local undo_text = game.translate_string("st_wd_gui_undo")
+    self.undo_width = math.max(BUTTON_MIN_WIDTH, kit.measure(undo_text, wd_menu_kit.BODY_HEIGHT) + 2 * BUTTON_PADDING)
+    self.chrome = wd_menu_kit.new_chrome(kit, {
+        status_width = COMPACT_ROWS.width - self.undo_width - STATUS_GAP,
+        on_close = function()
+            self:on_close()
+        end,
+        on_pick = function(page)
+            self:on_page(page)
+        end,
+    })
+    self.hand_buttons = self:new_hand_buttons()
+    self.footer = kit.new_floating_layer()
+    self.btn_undo = self.footer.new_button({
+        text = undo_text,
+        left = 0,
+        top = 0,
+        width = self.undo_width,
+        height = BUTTON_HEIGHT,
+        style = STYLES.quiet,
+        on_click = function()
+            self:on_undo()
+        end,
+    })
+    local size = kit.size
+    local footer_top = size.height - FOOTER_CENTRE - BUTTON_HEIGHT / 2
+    self.footer.place(size.width - INSET - self.undo_width, footer_top, self.undo_width, BUTTON_HEIGHT)
+    self.footer.show(true)
+    self.help = self:new_help(footer_top - STATUS_GAP - FULL_ROWS.top)
+    self.full_rows = self:new_rows(FULL_ROWS)
+    self.compact_rows = self:new_rows(COMPACT_ROWS)
+    kit.add_tips()
+end
+
+function UIWdMenu:new_rows(rows_cfg)
+    return wd_menu_rows.new_rows(self.kit, {
+        left = rows_cfg.left,
+        top = rows_cfg.top,
+        width = rows_cfg.width,
+        pitch = rows_cfg.pitch,
+        indent = rows_cfg.indent,
+        heading_height = rows_cfg.heading_height,
+        control_span = rows_cfg.control_span,
+        has_value_column = rows_cfg.has_value_column,
+        get_items = function()
+            return wd_menu_pages.get_items(self.sheet)
+        end,
+        on_edited = function()
+            self.chrome.status.set("")
+            self:refresh_edited()
+            self:refresh_help()
+        end,
+        on_hover = function(item)
+            self.help_item = item
+            self:refresh_help()
+        end,
+        set_status = function(text)
+            self.chrome.status.set(text)
+        end,
+    })
+end
+
+function UIWdMenu:new_help(height)
+    local layer = self.kit.new_floating_layer()
+    layer.place(HELP_RULE_LEFT, FULL_ROWS.top, HELP_LEFT + HELP_WIDTH, height)
+    layer.new_fill(COLORS.line, 0, 0, 1, height)
+    local info = self.kit.new_floating_layer()
+    local function new_info_line(top, tint)
+        return info.new_text({
+            left = 0,
+            top = top,
+            width = HELP_WIDTH,
+            height = wd_menu_kit.SMALL_HEIGHT,
+            tint = tint,
+        })
+    end
+    return {
+        layer = layer,
+        info = info,
+        title = layer.new_text({ left = HELP_LEFT, top = 0, width = HELP_WIDTH }),
+        description = layer.new_text({
+            left = HELP_LEFT,
+            top = HELP_DESCRIPTION_TOP,
+            width = HELP_WIDTH,
+            height = wd_menu_kit.SMALL_HEIGHT,
+            lines = HELP_LINES,
+        }),
+        default = new_info_line(0, COLORS.ink_dim),
+        notice = new_info_line(HELP_LINE_PITCH, COLORS.ink_dim),
+    }
+end
+
+local function get_help_text(text_id)
+    if not text_id then
+        return ""
+    end
+    return (game.translate_string(text_id):gsub("\\n", "\n"))
+end
+
+function UIWdMenu:refresh_help()
+    local help, item = self.help, self.help_item
+    local has_help = self.page.has_help == true
+    help.layer.show(has_help)
+    help.info.show(has_help and item ~= nil)
+    if not (has_help and item) then
+        help.title.set("")
+        help.description.set("")
+        return
+    end
+    local name, tab = item.row[1], item.tab
+    local description = get_help_text(item.row[5])
+    help.title.set(game.translate_string(item.row[4]))
+    help.description.set(description)
+    local lines = description == "" and 0 or help.description.line_count
+    local info_top = FULL_ROWS.top + HELP_DESCRIPTION_TOP + lines * HELP_LINE_PITCH + HELP_INFO_GAP
+    help.info.place(HELP_RULE_LEFT + HELP_LEFT, info_top, HELP_WIDTH, 2 * HELP_LINE_PITCH)
+    local default = wd_gui.run_in_tab(tab, wd_gui.get_default_text, name)
+    help.default.set(default and string.format(game.translate_string("st_wd_gui_default_value"), default) or "")
+    local conflict = wd_gui.run_in_tab(tab, wd_gui.get_field_conflict, name)
+    help.notice.set_tint(conflict and COLORS.amber or COLORS.ink_dim)
+    help.notice.set(
+        conflict and string.format(game.translate_string("st_wd_gui_key_in_use"), conflict) or item.off_hint or ""
+    )
+end
+
+function UIWdMenu:new_hand_buttons()
+    local hand_buttons = {}
+    for _, position in ipairs(wd_menu_pages.get_page("hands").positions) do
+        local label = game.translate_string(position.label)
+        local layer = self.kit.new_floating_layer()
+        local width = self.kit.measure(label, wd_menu_kit.BODY_HEIGHT) + 2 * HAND_BUTTON_PADDING
+        hand_buttons[#hand_buttons + 1] = {
+            position = position,
+            layer = layer,
+            width = width,
+            button = layer.new_button({
+                text = label,
+                left = 0,
+                top = 0,
+                width = width,
+                height = HAND_BUTTON_HEIGHT,
+                on_click = function()
+                    self:on_position(position)
+                end,
+            }),
+        }
+    end
+    return hand_buttons
+end
+
+function UIWdMenu:refresh_hand_buttons()
+    local page = self.page
+    local shown = {}
+    for _, position in ipairs(page.positions and wd_menu_pages.get_positions(page) or {}) do
+        shown[position] = true
+    end
+    local left = COMPACT_ROWS.left
+    for _, hand_button in ipairs(self.hand_buttons) do
+        hand_button.is_shown = shown[hand_button.position] == true
+        hand_button.layer.show(hand_button.is_shown)
+        if hand_button.is_shown then
+            hand_button.layer.place(left, HAND_BUTTON_TOP, hand_button.width, HAND_BUTTON_HEIGHT)
+            hand_button.button.set_style(hand_button.position == self.sheet and STYLES.primary or STYLES.normal)
+            left = left + hand_button.width + HAND_BUTTON_GAP
+        end
+    end
+end
+
+function UIWdMenu:refresh_edited()
+    self.btn_undo.set_enabled(wd_menu_pages.can_undo(self.sheet), STYLES.quiet)
+    self.chrome.tabs.refresh(self.page)
+end
+
+function UIWdMenu:refresh_tab_view()
+    self.chrome.status.set("")
+    self.chrome.title.set(wd_menu_pages.get_title(self.sheet))
+    self.rows.refresh()
+    self:refresh_edited()
+    self:refresh_help()
+end
+
+function UIWdMenu:show_sheet()
+    local sheet = wd_menu_pages.get_sheet(self.page)
+    self.sheet = sheet
+    self.help_item = nil
+    self.rows.close()
+    wd_gui.set_active_tab(sheet.groups[1].tab)
+    wd_gui.preview_pose(wd_gui.resolve(sheet.pose) or "free")
+    self:refresh_hand_buttons()
+    self:refresh_tab_view()
+end
+
+function UIWdMenu:set_compact(is_compact)
+    self.chrome.set_panel_left(is_compact and COMPACT_LEFT or 0)
+    self.full_rows.show(not is_compact)
+    self.compact_rows.show(is_compact)
+    self.rows = is_compact and self.compact_rows or self.full_rows
+end
+
+function UIWdMenu:set_page(page)
+    self.page = page
+    wd_menu_pages.set_current(page.id)
+    self:set_compact(page.is_compact == true)
+    self:show_sheet()
+end
+
+function UIWdMenu:on_open()
+    self:set_page(wd_menu_pages.get_current())
+end
+
+function UIWdMenu:on_page(page)
+    if page.is_loadout then
+        open_page(self, page)
+        return
+    end
+    self:set_page(page)
+end
+
+function UIWdMenu:on_position(position)
+    wd_menu_pages.set_position(position)
+    self:show_sheet()
+end
+
+function UIWdMenu:on_undo()
+    wd_menu_pages.undo_sheet(self.sheet)
+    self:refresh_tab_view()
+end
+
+function UIWdMenu:on_close()
+    self.rows.close()
+    wd_gui.save_edited()
+    wd_gui.close_window(self)
+end
+
+function UIWdMenu:Update()
+    CUIScriptWnd.Update(self)
+    self.kit.update_pointer()
+    self.rows.update_pointer()
+    self.kit.run_clicks()
+    if not rawequal(wd_gui.GUI, self) then
+        return
+    end
+    self.kit.refresh_hover()
+end
+
+function UIWdMenu:OnKeyboard(dik, action)
+    local result = CUIScriptWnd.OnKeyboard(self, dik, action)
+    if action ~= ui_events.WINDOW_KEY_PRESSED then
+        return result
+    end
+    if self.rows.on_keyboard(dik, action) then
+        return true
+    end
+    return wd_gui.on_window_key(self, dik) or result
+end
+
+function get_window()
+    if not window or not window.kit.is_screen_ratio_current() then
+        window = UIWdMenu()
+    end
+    return window
+end

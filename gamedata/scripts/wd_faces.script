@@ -116,7 +116,11 @@ function new_layout_field(config, on_change)
     end, function()
         return get_index_of(get_offered_layouts(config), get_layout(config))
     end, function(index)
-        return get_offered_faces(config, get_offered_layouts(config)[index])[1]
+        local layout = get_offered_layouts(config)[index]
+        if layout == get_layout(config) then
+            return get_face_id(config)
+        end
+        return get_offered_faces(config, layout)[1]
     end, { no_apply = true })
     field.on_change = on_change
     return field

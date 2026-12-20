@@ -1,8 +1,6 @@
 local DROP_POLL_MS = 200
 
-local REASON_STRINGS = {
-    no_bracer = "st_wd_slots_no_bracer",
-}
+local NO_BRACER_TEXT = "st_wd_slots_no_bracer"
 
 local devices = {}
 local loadout = {}
@@ -44,16 +42,6 @@ local function find_device_by_section(section)
     return nil
 end
 
-local function get_device_object(spec, section)
-    if not (db and db.actor) then
-        return nil
-    end
-    if spec and spec.get_object then
-        return spec.get_object(section)
-    end
-    return db.actor:object(section)
-end
-
 local function is_mounted_object(spec, item)
     return spec.is_attached() and item:id() == spec.get_id()
 end
@@ -90,35 +78,16 @@ local function record_loadout(spec)
     loadout[spec.slot] = { section = spec.get_section(), id = spec.get_id() }
 end
 
-function can_mount(section, spec)
-    spec = spec or find_device_by_section(section)
-    if not spec then
-        return false, "not_registered"
-    end
-    if not (spec.bare or is_bracer_worn()) then
-        return false, "no_bracer"
-    end
-    if not get_device_object(spec, section) then
-        return false, "not_in_inventory"
-    end
-    return true
-end
-
 function mount(obj, silent)
-    if not obj then
-        return false, "not_registered"
-    end
-    local section = obj:section()
-    local spec = find_device_by_section(section)
-    if spec and is_mounted_object(spec, obj) then
+    local spec = find_device_by_section(obj:section())
+    if is_mounted_object(spec, obj) then
         return true
     end
-    local ok, reason = can_mount(section, spec)
-    if not ok then
-        if not silent and REASON_STRINGS[reason] then
-            notify(REASON_STRINGS[reason])
+    if not (spec.bare or is_bracer_worn()) then
+        if not silent then
+            notify(NO_BRACER_TEXT)
         end
-        return false, reason
+        return false, "no_bracer"
     end
     local occupant = get_mounted(spec.slot)
     if occupant ~= nil and occupant ~= spec then

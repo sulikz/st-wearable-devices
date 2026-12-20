@@ -96,7 +96,7 @@ DEFAULTS = {
 }
 
 LIMITS = {
-    bare_scale = { 1.25, 1.6 },
+    bare_scale = { 1.25, 1.8 },
 }
 
 local cfg = wd_config.new({
@@ -109,6 +109,7 @@ local cfg = wd_config.new({
     limits = LIMITS,
     on_load = function()
         wd_screen_colors.load_screen("vektor")
+        wd_gui.clear_tab_edited("vektor_screen")
     end,
 })
 

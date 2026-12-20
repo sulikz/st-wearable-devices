@@ -331,22 +331,7 @@ local function register_flag_toggle(flag)
     })
 end
 
-local function register_gui()
-    wd_gui.register_device({
-        id = "hud",
-        label = "st_wd_gui_hud",
-        rank = 1,
-    })
-    wd_gui.register_tab({
-        device = "hud",
-        id = "hud_globals",
-        label = "st_wd_gui_hud",
-        globals = true,
-    })
-end
-
 function register()
-    register_gui()
     for _, flag in ipairs(FLAGS) do
         if not flag.is_available or flag.is_available() then
             register_flag_toggle(flag)

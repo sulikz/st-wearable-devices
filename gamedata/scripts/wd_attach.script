@@ -51,6 +51,29 @@ function get_from(parent, name)
     return get(name)
 end
 
+local function list_names_with(map, value)
+    local names = {}
+    for name, entry in pairs(map) do
+        if entry == value then
+            names[#names + 1] = name
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+function list_children(parent_name)
+    return list_names_with(parents, parent_name)
+end
+
+function list_mounted(mount)
+    return list_names_with(mounts, mount)
+end
+
+function get_mount(name)
+    return mounts[name]
+end
+
 function has_attachment(name)
     return get(name) ~= nil
 end

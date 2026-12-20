@@ -1,0 +1,848 @@
+local CAPTION_GAP = 12
+local DROPDOWN_MARK = "v"
+local TRACK_WIDTH = 100
+local TRACK_HEIGHT = 3
+local THUMB_WIDTH = 4
+local THUMB_HEIGHT = 18
+local VALUE_GAP = 10
+local VALUE_WIDTH = 64
+local CHECK_WIDTH = 36
+local CHECK_HEIGHT = 18
+local KNOB_SIZE = 14
+local KNOB_INSET = (CHECK_HEIGHT - KNOB_SIZE) / 2
+local ICON_SIZE = 24
+local ICON_GAP = 4
+local MAX_SEGMENTS = 5
+local SEGMENT_PADDING = 10
+local LINE_WIDTH = 1
+local ENDS_KEY = "slider_ends"
+local REVERT_TEXTURE = "wd\\ui\\gui_revert"
+local ICONS = {
+    { can = "can_revert", on_click = "on_revert", texture = REVERT_TEXTURE },
+    { can = "can_export", on_click = "on_export", texture = "wd\\ui\\gui_export" },
+    { can = "can_delete", on_click = "on_delete", texture = "wd\\ui\\gui_delete" },
+}
+local ICON_PITCH = ICON_SIZE + ICON_GAP
+local ALERT_INSET = 6
+local CANCEL_KEYS = {
+    [DIK_keys.MOUSE_1] = true,
+    [DIK_keys.MOUSE_2] = true,
+    [DIK_keys.MOUSE_3] = true,
+    [DIK_keys.DIK_CAPITAL] = true,
+}
+
+local COLORS = wd_menu_kit.COLORS
+local STYLES = wd_menu_kit.STYLES
+
+ENDS_SPAN = 2
+CONTROL_SPAN = 194
+CONTROL_HEIGHT = 29
+
+local function get_row_top(rows, cell)
+    return rows.top + (cell.index - 1) * rows.pitch
+end
+
+local function get_centred_top(rows, cell, height)
+    return get_row_top(rows, cell) + (rows.pitch - height) / 2
+end
+
+local function show_all(items, flag)
+    for _, item in ipairs(items) do
+        item.show(flag)
+    end
+end
+
+local function get_off_tint(is_off, tint)
+    return is_off and COLORS.ink_disabled or tint
+end
+
+local function new_slider_control(rows, cell, has_ends)
+    local layer = rows.layer
+    local row_top = get_row_top(rows, cell)
+    local hit_top = has_ends and row_top + rows.pitch or row_top
+    local track = {
+        left = has_ends and rows.row_left or rows.control_left,
+        top = hit_top,
+        width = has_ends and rows.row_width or rows.track_width,
+        height = rows.pitch,
+    }
+    local middle = has_ends and hit_top + wd_menu_kit.SMALL_HEIGHT + THUMB_HEIGHT / 2 or row_top + rows.pitch / 2
+    local track_left, track_top, thumb_top = track.left, middle - TRACK_HEIGHT / 2, middle - THUMB_HEIGHT / 2
+    local track_bar = layer.new_fill(COLORS.control, track_left, track_top, track.width, TRACK_HEIGHT)
+    local filled_bar = layer.new_fill(COLORS.accent, track_left, track_top, 0, TRACK_HEIGHT)
+    local thumb = layer.new_fill(COLORS.ink, track_left, thumb_top, THUMB_WIDTH, THUMB_HEIGHT)
+    local words = nil
+    if has_ends then
+        local half = track.width / 2
+        local function new_word(left, align)
+            return layer.new_text({
+                left = left,
+                top = hit_top,
+                width = half,
+                height = wd_menu_kit.SMALL_HEIGHT,
+                align = align,
+                tint = COLORS.ink_dim,
+            })
+        end
+        words = { new_word(track.left), new_word(track.left + half, "right") }
+    end
+    local control = { track = track, words = words }
+    local items = { track_bar, filled_bar, thumb }
+    if words then
+        items[4], items[5] = words[1], words[2]
+    else
+        control.value = layer.new_text({
+            left = rows.value_left,
+            top = get_centred_top(rows, cell, wd_menu_kit.BODY_HEIGHT),
+            width = rows.value_width,
+            align = rows.value_align,
+        })
+        items[4] = control.value
+    end
+
+    function control.show(flag)
+        show_all(items, flag)
+    end
+
+    function control.refresh(name, comp, is_off)
+        local low, high = wd_gui.get_field_range(name)
+        local filled = clamp((wd_gui.get_field(name, comp) - low) / (high - low), 0, 1) * track.width
+        filled_bar.place(track_left, track_top, filled, TRACK_HEIGHT)
+        thumb.place(track_left + filled - THUMB_WIDTH / 2, thumb_top, THUMB_WIDTH, THUMB_HEIGHT)
+        filled_bar.set_tint(is_off and COLORS.line or COLORS.accent)
+        thumb.set_tint(get_off_tint(is_off, COLORS.ink))
+        if words then
+            words[1].set(cell.item.ends[1])
+            words[2].set(cell.item.ends[2])
+            return
+        end
+        control.value.set(wd_gui.get_field_text(name, comp))
+        control.value.set_tint(get_off_tint(is_off, COLORS.ink))
+    end
+
+    return control
+end
+
+local function new_dropdown_control(rows, cell, width)
+    local left = rows.control_left
+    local top = get_centred_top(rows, cell, CONTROL_HEIGHT)
+    local control = {}
+    local button = rows.layer.new_button({
+        text = "",
+        left = left,
+        top = top,
+        width = width,
+        height = CONTROL_HEIGHT,
+        inset = CAPTION_GAP,
+        text_width = width - 2 * CAPTION_GAP - rows.kit.measure(DROPDOWN_MARK, wd_menu_kit.BODY_HEIGHT),
+        align = "left",
+        on_click = function()
+            rows.on_dropdown(cell, math.min(left, rows.right - wd_menu_kit.DROPDOWN_WIDTH), top + CONTROL_HEIGHT)
+        end,
+    })
+    local mark = rows.layer.new_text({
+        text = DROPDOWN_MARK,
+        left = left,
+        top = get_centred_top(rows, cell, wd_menu_kit.BODY_HEIGHT),
+        width = width - CAPTION_GAP,
+        align = "right",
+    })
+
+    control.button = button
+
+    function control.show(flag)
+        button.show(flag)
+        mark.show(flag)
+    end
+
+    function control.refresh(name, comp, is_off)
+        button.set_text(wd_gui.get_field_text(name, comp))
+        button.set_enabled(not is_off, STYLES.normal)
+        mark.set_tint(get_off_tint(is_off, COLORS.ink))
+        control.text = button.text
+    end
+
+    return control
+end
+
+local function new_segments_control(rows, cell, count, segment_width)
+    local control = { buttons = {} }
+    local left = rows.right - count * segment_width
+    for index = 1, count do
+        control.buttons[index] = rows.layer.new_button({
+            text = "",
+            left = left + (index - 1) * segment_width,
+            top = get_centred_top(rows, cell, CONTROL_HEIGHT),
+            width = segment_width - LINE_WIDTH,
+            height = CONTROL_HEIGHT,
+            on_click = function()
+                rows.on_choice(cell, index)
+            end,
+        })
+    end
+
+    function control.show(flag)
+        show_all(control.buttons, flag)
+    end
+
+    function control.refresh(name, _, is_off)
+        local labels, current = wd_gui.get_field_choices(name)
+        for index, button in ipairs(control.buttons) do
+            button.set_text(labels[index])
+            button.set_enabled(not is_off, index == current and STYLES.primary or STYLES.normal)
+        end
+    end
+
+    return control
+end
+
+local function new_check_control(rows, cell)
+    local left = rows.right - CHECK_WIDTH
+    local top = get_centred_top(rows, cell, CHECK_HEIGHT)
+    local button = rows.layer.new_button({
+        text = "",
+        left = left,
+        top = top,
+        width = CHECK_WIDTH,
+        height = CHECK_HEIGHT,
+        on_click = function()
+            rows.on_check(cell)
+        end,
+    })
+    local knob = rows.layer.new_fill(COLORS.ink, left, top, KNOB_SIZE, KNOB_SIZE)
+    local control = {}
+
+    function control.show(flag)
+        button.show(flag)
+        knob.show(flag)
+    end
+
+    function control.refresh(_, _, is_off)
+        local checked = rows.is_checked(cell.item)
+        local knob_left = checked and rows.right - KNOB_INSET - KNOB_SIZE or left + KNOB_INSET
+        button.set_enabled(not is_off, checked and STYLES.primary or STYLES.normal)
+        knob.set_tint(is_off and COLORS.ink_disabled or checked and COLORS.ink_dark or COLORS.outline)
+        knob.place(knob_left, top + KNOB_INSET, KNOB_SIZE, KNOB_SIZE)
+    end
+
+    return control
+end
+
+local function new_key_control(rows, cell)
+    local top = get_centred_top(rows, cell, CONTROL_HEIGHT)
+    local button = rows.layer.new_button({
+        left = rows.control_left,
+        top = top,
+        width = rows.control_span,
+        height = CONTROL_HEIGHT,
+        on_click = function()
+            rows.on_capture(cell)
+        end,
+    })
+    local outline = rows.layer.new_outline(COLORS.amber)
+    outline.place({ left = rows.control_left, top = top, width = rows.control_span, height = CONTROL_HEIGHT })
+    local alert_size = wd_menu_kit.ALERT_SIZE
+    local alert = rows.layer.new_fill(
+        COLORS.amber,
+        rows.right - ALERT_INSET - alert_size,
+        top + (CONTROL_HEIGHT - alert_size) / 2,
+        alert_size,
+        alert_size,
+        wd_menu_kit.ALERT_TEXTURE
+    )
+    local control = { button = button, is_conflicted = false }
+
+    local function show_alert(flag)
+        outline.show(flag)
+        alert.show(flag)
+    end
+
+    function control.show(flag)
+        button.show(flag)
+        if not flag then
+            show_alert(false)
+        end
+    end
+
+    function control.refresh(name, comp)
+        local capturing = rows.captured_cell == cell
+        control.is_conflicted = not capturing and wd_gui.get_field_conflict(name) ~= nil
+        show_alert(control.is_conflicted)
+        button.set_style(capturing and STYLES.primary or STYLES.normal)
+        button.set_text(capturing and game.translate_string("st_wd_gui_press_key") or wd_gui.get_field_text(name, comp))
+    end
+
+    return control
+end
+
+local function new_control(rows, cell, layout)
+    local kind = layout.kind
+    if kind == "slider" then
+        return new_slider_control(rows, cell, layout.key == ENDS_KEY)
+    elseif kind == "dropdown" then
+        return new_dropdown_control(rows, cell, rows.control_span - layout.icon_count * ICON_PITCH)
+    elseif kind == "segments" then
+        return new_segments_control(rows, cell, layout.count, layout.segment_width)
+    elseif kind == "check" then
+        return new_check_control(rows, cell)
+    end
+    return new_key_control(rows, cell)
+end
+
+local function get_icon_count(definition)
+    local count = 0
+    for _, icon in ipairs(ICONS) do
+        if definition[icon.can] then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function new_icons(rows, cell, definition)
+    local icons = {}
+    local left = rows.right - get_icon_count(definition) * ICON_PITCH + ICON_GAP
+    for _, icon in ipairs(ICONS) do
+        if definition[icon.can] then
+            icons[icon.can] = rows.layer.new_button({
+                icon = icon.texture,
+                left = left,
+                top = get_centred_top(rows, cell, ICON_SIZE),
+                width = ICON_SIZE,
+                height = ICON_SIZE,
+                style = STYLES.quiet,
+                on_click = function()
+                    rows[icon.on_click](cell)
+                end,
+            })
+            left = left + ICON_PITCH
+        end
+    end
+    return icons
+end
+
+local function get_segment_width(rows, item, labels)
+    local widest = 0
+    for _, label in ipairs(labels) do
+        widest = math.max(widest, rows.kit.measure(label, wd_menu_kit.BODY_HEIGHT))
+    end
+    if rows.has_value_column then
+        local column_segment = rows.control_span / #labels
+        return widest + 2 * SEGMENT_PADDING <= column_segment and column_segment or nil
+    end
+    local segment_width = math.ceil(widest + 2 * SEGMENT_PADDING)
+    local caption_width = rows.kit.measure(game.translate_string(item.row[4]), wd_menu_kit.BODY_HEIGHT)
+    if caption_width + CAPTION_GAP + #labels * segment_width > rows.row_width then
+        return nil
+    end
+    return segment_width
+end
+
+local function get_choice_layout(rows, item, name)
+    local icon_count = get_icon_count(wd_gui.get_field_desc(name))
+    if icon_count > 0 then
+        return { kind = "dropdown", key = "dropdown_icons" .. icon_count, icon_count = icon_count }
+    end
+    local labels = wd_gui.get_field_choices(name)
+    local segment_width = #labels <= MAX_SEGMENTS and get_segment_width(rows, item, labels)
+    if not segment_width then
+        return { kind = "dropdown", key = "dropdown", icon_count = 0 }
+    end
+    return {
+        kind = "segments",
+        key = "segments" .. #labels .. "x" .. segment_width,
+        count = #labels,
+        segment_width = segment_width,
+    }
+end
+
+local function get_layout(rows, item)
+    if item.is_toggle then
+        return { kind = "check", key = "check" }
+    end
+    if item.ends then
+        return { kind = "slider", key = ENDS_KEY }
+    end
+    local name = item.row[1]
+    local widget = wd_gui.get_field_widget(name)
+    if widget == "cycle" then
+        return get_choice_layout(rows, item, name)
+    end
+    return { kind = widget, key = widget }
+end
+
+local function get_caption_width(rows, layout)
+    if rows.has_value_column then
+        return rows.reset_left - CAPTION_GAP - rows.row_left
+    elseif layout.kind == "check" then
+        return rows.row_width - CHECK_WIDTH - CAPTION_GAP
+    elseif layout.kind == "segments" then
+        return rows.row_width - layout.count * layout.segment_width - CAPTION_GAP
+    elseif layout.key == ENDS_KEY then
+        return rows.row_width - ICON_SIZE - CAPTION_GAP
+    end
+    return rows.control_left - rows.row_left - CAPTION_GAP
+end
+
+local function new_caption(rows, cell, key)
+    if key == "heading" then
+        return rows.layer.new_text({
+            left = rows.left,
+            top = get_centred_top(rows, cell, rows.heading_height),
+            width = rows.width,
+            height = rows.heading_height,
+        })
+    end
+    if key == "hint" then
+        return rows.layer.new_text({
+            left = rows.row_left,
+            top = get_centred_top(rows, cell, 2 * wd_menu_kit.SMALL_HEIGHT),
+            width = rows.row_width,
+            height = wd_menu_kit.SMALL_HEIGHT,
+            lines = 2,
+            tint = COLORS.ink_dim,
+        })
+    end
+    return rows.layer.new_text({
+        left = rows.row_left,
+        top = get_centred_top(rows, cell, wd_menu_kit.BODY_HEIGHT),
+        width = get_caption_width(rows, cell.layout),
+    })
+end
+
+local function new_reset(rows, cell)
+    return rows.layer.new_button({
+        icon = REVERT_TEXTURE,
+        left = rows.reset_left,
+        top = get_centred_top(rows, cell, ICON_SIZE),
+        width = ICON_SIZE,
+        height = ICON_SIZE,
+        style = STYLES.quiet,
+        tip = game.translate_string("st_wd_gui_reset_row"),
+        on_click = function()
+            rows.on_reset_row(cell)
+        end,
+    })
+end
+
+local function can_reset(rows, cell)
+    local item = cell.item
+    if not (item and item.row) or item.is_toggle or item.is_off then
+        return false
+    end
+    if not rows.has_value_column and cell.kind ~= "slider" then
+        return false
+    end
+    return wd_gui.is_row_off_default(item.tab, item.row)
+end
+
+local function refresh_icons(rows, cell, definition)
+    local icons = nil
+    if definition then
+        icons = cell.icon_sets[definition]
+        if not icons and get_icon_count(definition) > 0 then
+            icons = new_icons(rows, cell, definition)
+            cell.icon_sets[definition] = icons
+        end
+    end
+    cell.icons = icons
+    for set_definition, set in pairs(cell.icon_sets) do
+        local is_current = set == icons
+        for can_name, button in pairs(set) do
+            local can = is_current and set_definition[can_name]
+            button.show(can and can() or false)
+        end
+    end
+end
+
+local function refresh_control(rows, cell)
+    local item = cell.item
+    local row = item and item.row
+    local layout = row and get_layout(rows, item)
+    local key = layout and layout.key
+    cell.layout = layout
+    cell.kind = layout and layout.kind
+    if key and not cell.controls[key] then
+        cell.controls[key] = new_control(rows, cell, layout)
+    end
+    for control_key, control in pairs(cell.controls) do
+        control.show(control_key == key)
+    end
+    cell.control = key and cell.controls[key]
+    refresh_icons(rows, cell, row and not item.is_toggle and wd_gui.get_field_desc(row[1]))
+    cell.reset.show(can_reset(rows, cell))
+    if key then
+        cell.control.refresh(row[1], row[2], item.is_off)
+    end
+end
+
+local function refresh_caption(rows, cell)
+    local item = cell.item
+    local key = item and (item.hint and "hint" or item.heading and "heading" or cell.layout.key)
+    if key and not cell.captions[key] then
+        cell.captions[key] = new_caption(rows, cell, key)
+    end
+    for caption_key, caption in pairs(cell.captions) do
+        caption.show(caption_key == key)
+    end
+    cell.caption = key and cell.captions[key]
+    if not key then
+        return
+    end
+    cell.caption.set(item.hint or item.heading or item.caption or game.translate_string(item.row[4]))
+    if item.row then
+        cell.caption.set_tint(get_off_tint(item.is_off, COLORS.ink))
+    end
+end
+
+local function place_columns(rows)
+    rows.indent = rows.indent or 0
+    rows.heading_height = rows.heading_height or wd_menu_kit.BODY_HEIGHT
+    rows.control_span = rows.control_span or CONTROL_SPAN
+    rows.right = rows.left + rows.width
+    rows.row_left = rows.left + rows.indent
+    rows.row_width = rows.right - rows.row_left
+    rows.control_left = rows.right - rows.control_span
+    if rows.has_value_column then
+        rows.track_width = rows.control_span - VALUE_WIDTH - VALUE_GAP
+        rows.value_left = rows.right - VALUE_WIDTH
+        rows.value_width = VALUE_WIDTH
+        rows.value_align = "right"
+        rows.reset_left = rows.control_left - ICON_GAP - ICON_SIZE
+        return
+    end
+    rows.track_width = TRACK_WIDTH
+    rows.value_left = rows.control_left + TRACK_WIDTH + VALUE_GAP
+    rows.reset_left = rows.right - ICON_SIZE
+    rows.value_width = rows.reset_left - ICON_GAP - rows.value_left
+end
+
+function new_rows(kit, rows)
+    rows.kit = kit
+    place_columns(rows)
+    rows.cells = {}
+    rows.layer = rows.layer or kit.new_layer()
+    rows.dropdown = wd_menu_kit.new_dropdown(kit)
+
+    function rows.refresh_cell(cell)
+        local item = cell.item
+        cell.line.show(item ~= nil and item.has_line == true)
+        if item and item.tab then
+            wd_gui.run_in_tab(item.tab, refresh_control, rows, cell)
+        else
+            refresh_control(rows, cell)
+        end
+        refresh_caption(rows, cell)
+    end
+
+    function rows.refresh_cells()
+        local cells = rows.cells
+        for _, cell in pairs(cells) do
+            cell.item = nil
+        end
+        for _, item in ipairs(rows.get_items()) do
+            local cell = cells[item.cell_index]
+            if not cell then
+                cell = { index = item.cell_index, controls = {}, captions = {}, icon_sets = {} }
+                local line_top = get_row_top(rows, cell) + rows.pitch - LINE_WIDTH
+                cell.line = rows.layer.new_fill(COLORS.line, rows.row_left, line_top, rows.row_width, LINE_WIDTH)
+                cell.reset = new_reset(rows, cell)
+                cells[item.cell_index] = cell
+            end
+            cell.item = item
+        end
+        for _, cell in pairs(cells) do
+            rows.refresh_cell(cell)
+        end
+    end
+
+    function rows.refresh()
+        rows.is_delete_armed = nil
+        rows.refresh_cells()
+    end
+
+    function rows.show(flag)
+        if not flag then
+            rows.close()
+        end
+        rows.is_shown = flag
+        rows.layer.show(flag)
+    end
+
+    local function finish_edit(item)
+        rows.refresh()
+        rows.on_edited(item)
+    end
+
+    local function edit_field(cell, edit, ...)
+        local item = cell.item
+        wd_gui.run_in_tab(item.tab, edit, item.row[1], ...)
+        finish_edit(item)
+    end
+
+    function rows.is_checked(item)
+        local name = item.row[1]
+        if item.is_toggle then
+            return wd_gui.get_global(name) and true or false
+        end
+        return wd_gui.get_check(name)
+    end
+
+    function rows.on_choice(cell, index)
+        edit_field(cell, wd_gui.select_field, index)
+    end
+
+    local function show_preview(index)
+        local preview = rows.preview
+        if index == preview.index then
+            return
+        end
+        preview.index = index
+        local tab, name = preview.item.tab, preview.item.row[1]
+        local value = index == preview.current and preview.value
+            or wd_gui.run_in_tab(tab, wd_gui.get_choice_value, name, index)
+        wd_gui.run_in_tab(tab, wd_gui.preview_field, name, value)
+        rows.on_edited(preview.item)
+    end
+
+    local function refresh_preview()
+        local dropdown = rows.dropdown
+        local current = rows.preview.current
+        if dropdown.is_open() then
+            show_preview(dropdown.get_hovered_option() or current)
+            return
+        end
+        show_preview(current)
+        rows.preview = nil
+    end
+
+    function rows.on_dropdown(cell, left, top)
+        local item = cell.item
+        local labels, current = wd_gui.run_in_tab(item.tab, wd_gui.get_field_choices, item.row[1])
+        local window_left, window_top = rows.layer.to_window(left, top)
+        rows.dropdown_cell = cell
+        rows.preview = current
+                and {
+                    item = item,
+                    current = current,
+                    index = current,
+                    value = wd_gui.run_in_tab(item.tab, wd_gui.get_choice_value, item.row[1], current),
+                }
+            or nil
+        rows.dropdown.open({
+            labels = labels,
+            current = current,
+            left = window_left,
+            top = window_top,
+            on_pick = function(index)
+                rows.preview = nil
+                rows.on_choice(cell, index)
+            end,
+        })
+    end
+
+    function rows.close()
+        rows.captured_cell = nil
+        rows.dragged_cell = nil
+        rows.hovered_row = nil
+        rows.dropdown.close()
+        if rows.preview then
+            refresh_preview()
+        end
+    end
+
+    function rows.on_slide(cell, value)
+        local item = cell.item
+        local name = item.row[1]
+        wd_gui.run_in_tab(item.tab, wd_gui.set_field, name, item.row[2], value)
+        if wd_gui.run_in_tab(item.tab, wd_gui.get_field_desc, name).refresh_rows then
+            rows.refresh_cells()
+        else
+            rows.refresh_cell(cell)
+        end
+        rows.on_edited(item)
+    end
+
+    function rows.on_check(cell)
+        local item = cell.item
+        if not item.is_toggle then
+            edit_field(cell, wd_gui.set_check, not wd_gui.run_in_tab(item.tab, rows.is_checked, item))
+            return
+        end
+        wd_gui.set_global(item.row[1], not rows.is_checked(item))
+        finish_edit(item)
+    end
+
+    function rows.on_capture(cell)
+        rows.captured_cell = cell
+        rows.refresh()
+    end
+
+    local function finish_capture(dik)
+        local cell = rows.captured_cell
+        local item = cell.item
+        local definition = wd_gui.run_in_tab(item.tab, wd_gui.get_field_desc, item.row[1])
+        local value = dik
+        if dik == DIK_keys.DIK_ESCAPE then
+            value = definition.unbound
+        elseif CANCEL_KEYS[dik] then
+            value = nil
+        elseif definition.read_key then
+            value = definition.read_key(dik)
+            if value == nil then
+                return
+            end
+        end
+        rows.captured_cell = nil
+        if value == nil then
+            rows.refresh()
+            return
+        end
+        edit_field(cell, wd_gui.set_field, nil, value)
+    end
+
+    local function get_allowed_field(cell, can_name)
+        local item = cell.item
+        local definition = wd_gui.run_in_tab(item.tab, wd_gui.get_field_desc, item.row[1])
+        local can = definition[can_name]
+        if not can or not can() then
+            return nil
+        end
+        return definition
+    end
+
+    function rows.on_revert(cell)
+        local definition = get_allowed_field(cell, "can_revert")
+        if not definition then
+            return
+        end
+        definition.revert()
+        wd_gui.run_in_tab(cell.item.tab, wd_gui.mark_edited, cell.item.row[1])
+        finish_edit(cell.item)
+    end
+
+    function rows.on_export(cell)
+        local definition = get_allowed_field(cell, "can_export")
+        if definition then
+            rows.set_status(definition.export())
+        end
+    end
+
+    function rows.on_delete(cell)
+        local definition = get_allowed_field(cell, "can_delete")
+        if not definition then
+            return
+        end
+        local armed = rows.is_delete_armed
+        local text = armed and definition.delete() or definition.confirm_delete()
+        finish_edit(cell.item)
+        rows.is_delete_armed = not armed
+        rows.set_status(text)
+    end
+
+    function rows.on_reset_row(cell)
+        wd_gui.restore_rows(cell.item.tab, { cell.item.row }, "default")
+        finish_edit(cell.item)
+    end
+
+    function rows.get_track_cell(left, top)
+        for _, cell in pairs(rows.cells) do
+            local track = cell.kind == "slider" and not cell.item.is_off and cell.control.track
+            if track and wd_menu_kit.is_inside(track, left, top) then
+                return cell
+            end
+        end
+        return nil
+    end
+
+    local function start_drag(left, top)
+        if rows.captured_cell then
+            finish_capture(DIK_keys.MOUSE_1)
+        end
+        rows.dragged_cell = not kit.has_popup() and rows.get_track_cell(left, top) or nil
+        rows.drag_value = nil
+    end
+
+    local function drag_slider(left)
+        local cell = rows.dragged_cell
+        local row = cell.item.row
+        local low, high = wd_gui.run_in_tab(cell.item.tab, wd_gui.get_field_range, row[1])
+        local step = row[3] * wd_gui.get_step_scale()
+        local track = cell.control.track
+        local ratio = clamp((left - track.left) / track.width, 0, 1)
+        local value = math.min(low + math.floor(ratio * (high - low) / step + 0.5) * step, high)
+        if value ~= rows.drag_value then
+            rows.drag_value = value
+            rows.on_slide(cell, value)
+        end
+    end
+
+    local function refresh_hover(left, top)
+        if left < rows.row_left or left > rows.right or kit.has_popup() then
+            return
+        end
+        local cell = rows.cells[math.floor((top - rows.top) / rows.pitch) + 1]
+        local item = cell and cell.item
+        if item and item.row and item.row ~= rows.hovered_row then
+            rows.hovered_row = item.row
+            rows.on_hover(item)
+        end
+    end
+
+    local function finish_drag(cell)
+        local item = cell.item
+        local definition = wd_gui.run_in_tab(item.tab, wd_gui.get_field_desc, item.row[1])
+        if definition.on_release then
+            definition.on_release()
+        end
+    end
+
+    function rows.update_pointer()
+        local pointer = kit.pointer
+        if rows.preview then
+            refresh_preview()
+        end
+        if rows.is_shown and rows.on_hover then
+            refresh_hover(rows.layer.from_window(pointer.left, pointer.top))
+        end
+        if not (rows.is_shown and pointer.is_down) then
+            local released = rows.dragged_cell
+            rows.dragged_cell = nil
+            if released then
+                finish_drag(released)
+            end
+            if pointer.is_released and rows.dropdown.is_open() and not rows.dropdown.has_cursor() then
+                rows.dropdown.close()
+            end
+            return
+        end
+        if not pointer.is_pressed and not rows.dragged_cell then
+            return
+        end
+        local left, top = rows.layer.from_window(pointer.left, pointer.top)
+        if pointer.is_pressed then
+            start_drag(left, top)
+        end
+        if rows.dragged_cell then
+            drag_slider(left)
+        end
+    end
+
+    function rows.on_keyboard(dik, action)
+        if action ~= ui_events.WINDOW_KEY_PRESSED then
+            return false
+        end
+        if rows.captured_cell then
+            finish_capture(dik)
+            return true
+        end
+        if dik == DIK_keys.DIK_ESCAPE and rows.dropdown.is_open() then
+            rows.dropdown.close()
+            return true
+        end
+        return false
+    end
+
+    rows.show(true)
+    return rows
+end

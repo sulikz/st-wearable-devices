@@ -1,73 +1,9 @@
-SLOT_BY_INDEX = { "wrist", "forearm", "side" }
-ACCESSORY_BY_INDEX = { "patch" }
 BRACER_SLOT = "bracer"
-SLOTS_BY_BAG = { slots = SLOT_BY_INDEX, accessories = ACCESSORY_BY_INDEX, bracer = { BRACER_SLOT } }
-CELL_PATH_BY_BAG = { bracer = "cont_bracer" }
 REFRESH_SYNC_MS = 1500
 REFRESH_STEP_MS = 300
+SCALE_WHEEL_STEP = 0.01
 
-function decide_drop(from_id, from_idx, to_id, to_idx, item_slot, is_module)
-    if from_id == "modules" then
-        if to_id == "modules" then
-            return { act = "none" }
-        end
-        return { act = "remove", index = from_idx }
-    end
-    if is_module then
-        if from_id ~= "devices" then
-            return { act = "none" }
-        end
-        if to_id == "modules" then
-            return { act = "install" }
-        end
-        if SLOTS_BY_BAG[to_id] then
-            return { act = "reject", reason = "wrong_slot" }
-        end
-        return { act = "none" }
-    end
-    if item_slot == nil then
-        return { act = "none" }
-    end
-    local to_slots = SLOTS_BY_BAG[to_id]
-    if from_id == "devices" then
-        if to_id == "modules" then
-            return { act = "reject", reason = "wrong_slot" }
-        end
-        if not to_slots then
-            return { act = "none" }
-        end
-        if to_slots[to_idx] ~= item_slot then
-            return { act = "reject", reason = "wrong_slot" }
-        end
-        return { act = "mount", slot = item_slot }
-    end
-    if SLOTS_BY_BAG[from_id] then
-        if to_slots then
-            if to_slots[to_idx] == item_slot then
-                return { act = "none" }
-            end
-            return { act = "reject", reason = "wrong_slot" }
-        end
-        return { act = "unmount", slot = item_slot }
-    end
-    return { act = "none" }
-end
-
-function decide_activate(from_id, from_idx, item_slot, is_module)
-    if from_id == "modules" then
-        return { act = "remove", index = from_idx }
-    end
-    if is_module then
-        return { act = "install" }
-    end
-    if item_slot == nil then
-        return { act = "none" }
-    end
-    if SLOTS_BY_BAG[from_id] then
-        return { act = "unmount", slot = item_slot }
-    end
-    return { act = "mount", slot = item_slot }
-end
+local MODULES_SLOT = "forearm"
 
 local function run_slot_change(slot, callback)
     if wd_slots.is_in_place(slot) then
@@ -85,65 +21,59 @@ function get_bay_ids()
     return bay_ids
 end
 
-function get_module_cell_sections(installed, bay_ids)
-    local section_by_bay = {}
-    for _, name in ipairs(installed) do
+local function get_installed_by_bay()
+    local installed_by_bay = {}
+    for _, name in ipairs(d_promin.get_installed_modules()) do
         local module = d_promin_config.get_module(name)
         if module then
-            section_by_bay[module.bay] = module.section
+            installed_by_bay[module.bay] = { section = module.section, name = name }
         end
     end
-    local sections = {}
-    for index, bay_id in ipairs(bay_ids) do
-        sections[index] = section_by_bay[bay_id] or false
-    end
-    return sections
+    return installed_by_bay
 end
 
-function get_module_cell_restricted(bay_ids, active_bay_ids)
-    local active = {}
-    for _, bay_id in ipairs(active_bay_ids) do
+local function list_bay_fits(installed_by_bay)
+    local fits_by_bay = {}
+    for _, obj in ipairs(list_backpack_objects()) do
+        local module = d_promin_config.get_module_of_section(obj:section())
+        local installed = module and installed_by_bay[module.bay]
+        if module and not (installed and installed.section == module.section) then
+            local bay_fits = fits_by_bay[module.bay] or {}
+            bay_fits[#bay_fits + 1] = obj
+            fits_by_bay[module.bay] = bay_fits
+        end
+    end
+    return fits_by_bay
+end
+
+function list_bay_entries()
+    local installed_by_bay, active = get_installed_by_bay(), {}
+    local fits_by_bay = list_bay_fits(installed_by_bay)
+    for _, bay_id in ipairs(d_promin.get_active_bay_ids()) do
         active[bay_id] = true
     end
-    local restricted = {}
-    for index, bay_id in ipairs(bay_ids) do
-        restricted[index] = not active[bay_id]
+    local views = {}
+    for index, bay in ipairs(d_promin_config.BAYS) do
+        local installed, is_active = installed_by_bay[bay.id], active[bay.id] == true
+        local section = installed and installed.section
+        local empty_text = is_active and "st_wd_gui_slot_empty" or "st_wd_gui_slot_locked"
+        views[index] = {
+            label = game.translate_string("st_wd_gui_bay_" .. bay.id),
+            text = section and ui_item.get_sec_name(section) or game.translate_string(empty_text),
+            is_installed = section ~= nil,
+            is_enabled = is_active and fits_by_bay[bay.id] ~= nil,
+        }
     end
-    return restricted
+    return views
 end
 
-function get_install_reject_reason(installed, active_bay_ids, module)
-    for _, name in ipairs(installed) do
-        if name == module.name then
-            return "module_installed"
-        end
-    end
+function get_install_reject_reason(active_bay_ids, module)
     for _, bay_id in ipairs(active_bay_ids) do
         if bay_id == module.bay then
             return nil
         end
     end
     return "module_locked"
-end
-
-local function get_promin_missing_reason()
-    if not d_bracer.is_worn() then
-        return "no_bracer"
-    end
-    if not d_promin.is_worn() then
-        return "no_promin"
-    end
-    return nil
-end
-
-local function get_installed_name_at_bay(bay_id)
-    for _, name in ipairs(d_promin.get_installed_modules()) do
-        local module = d_promin_config.get_module(name)
-        if module and module.bay == bay_id then
-            return name
-        end
-    end
-    return nil
 end
 
 function list_backpack_objects()
@@ -170,35 +100,8 @@ local function get_mounted_object(slot)
     return wd_slots.get_mounted_object(slot)
 end
 
-local function mount_object(slot, obj_id)
-    local obj = db.actor:object_id(obj_id)
-    if not obj then
-        return false, "not_in_inventory"
-    end
-    if slot == BRACER_SLOT then
-        return d_bracer.wear(obj)
-    end
-    return wd_slots.mount(obj, true)
-end
-
-local function unmount_slot(slot)
-    if slot == BRACER_SLOT then
-        d_bracer.take_off()
-        return
-    end
-    wd_slots.unmount(slot)
-end
-
-local function get_item_traits(bag_id, obj)
-    if not obj then
-        return bag_id == "modules", nil
-    end
-    local section = obj:section()
-    local is_module = bag_id == "modules" or d_promin_config.get_module_of_section(section) ~= nil
-    if d_bracer.is_bracer_section(section) then
-        return is_module, BRACER_SLOT
-    end
-    return is_module, wd_slots.get_slot_of(section)
+local function get_refusal_text(reason)
+    return game.translate_string("st_wd_customize_" .. reason)
 end
 
 local function refresh_after_slot_change(win, slot)
@@ -208,69 +111,290 @@ local function refresh_after_slot_change(win, slot)
     win:refresh()
 end
 
-function apply_decision(win, decision, obj)
-    if decision.act == "mount" then
-        local obj_id = obj:id()
-        run_slot_change(decision.slot, function()
-            local ok, reason = mount_object(decision.slot, obj_id)
-            if win.closed then
-                return
-            end
-            if not ok then
-                win:set_status(game.translate_string("st_wd_customize_" .. reason))
-            end
-            refresh_after_slot_change(win, decision.slot)
-        end)
-    elseif decision.act == "unmount" then
-        run_slot_change(decision.slot, function()
-            unmount_slot(decision.slot)
-            if win.closed then
-                return
-            end
-            refresh_after_slot_change(win, decision.slot)
-        end)
-    elseif decision.act == "install" then
-        local module = d_promin_config.get_module_of_section(obj:section())
-        local reason = get_promin_missing_reason()
-            or get_install_reject_reason(d_promin.get_installed_modules(), d_promin.get_active_bay_ids(), module)
-        if reason then
-            win:set_status(game.translate_string("st_wd_customize_" .. reason))
+function mount_item(win, slot, obj, fit_index)
+    local obj_id = obj:id()
+    run_slot_change(slot, function()
+        local item = db.actor:object_id(obj_id)
+        if not item then
             return
         end
-        wd_inspect.run_swap(function()
-            d_promin.install_module(obj)
-            if win.closed then
-                return
-            end
-            win:schedule_sync_refresh()
-            win:refresh()
-        end)
-    elseif decision.act == "remove" then
-        local name = get_installed_name_at_bay(get_bay_ids()[decision.index])
-        if not name then
+        local ok, reason
+        if slot == BRACER_SLOT then
+            ok, reason = d_bracer.wear(item)
+        else
+            ok, reason = wd_slots.mount(item, true)
+        end
+        if win.closed then
             return
         end
-        wd_inspect.run_swap(function()
-            local installed = d_promin.get_installed_modules()
-            for index = 1, #installed do
-                if installed[index] == name then
-                    d_promin.remove_module_at(index)
-                    break
-                end
-            end
-            if win.closed then
-                return
-            end
-            win:schedule_sync_refresh()
-            win:refresh()
-        end)
-    elseif decision.act == "reject" then
-        win:set_status(game.translate_string("st_wd_customize_" .. decision.reason))
+        if not ok then
+            win:set_refusal({ slot = slot, fit = fit_index, text = get_refusal_text(reason) })
+        end
+        refresh_after_slot_change(win, slot)
+    end)
+end
+
+function take_off_slot(win, slot)
+    run_slot_change(slot, function()
+        if slot == BRACER_SLOT then
+            d_bracer.take_off()
+        else
+            wd_slots.unmount(slot)
+        end
+        if win.closed then
+            return
+        end
+        refresh_after_slot_change(win, slot)
+    end)
+end
+
+function install_module(win, obj, bay_index)
+    local module = d_promin_config.get_module_of_section(obj:section())
+    local reason = get_install_reject_reason(d_promin.get_active_bay_ids(), module)
+    if reason then
+        win:set_refusal({ slot = MODULES_SLOT, bay = bay_index, text = get_refusal_text(reason) })
+        return
     end
+    wd_inspect.run_swap(function()
+        d_promin.install_module(obj)
+        if win.closed then
+            return
+        end
+        win:schedule_sync_refresh()
+        win:refresh()
+    end)
+end
+
+function remove_bay_module(win, index)
+    local installed = get_installed_by_bay()[get_bay_ids()[index]]
+    if not installed then
+        return
+    end
+    wd_inspect.run_swap(function()
+        local names = d_promin.get_installed_modules()
+        for name_index = 1, #names do
+            if names[name_index] == installed.name then
+                d_promin.remove_module_at(name_index)
+                break
+            end
+        end
+        if win.closed then
+            return
+        end
+        win:schedule_sync_refresh()
+        win:refresh()
+    end)
 end
 
 local GUI = nil
-local BACK_TEXTURE = "wd_customize_main"
+local INSET = wd_menu_kit.WINDOW_INSET
+local COLORS = wd_menu_kit.COLORS
+local SMALL_HEIGHT = wd_menu_kit.SMALL_HEIGHT
+local LINE_WIDTH = 1
+local STAGE_TOP = wd_menu_kit.CONTENT_TOP
+local LIST_STAGE_LEFT = INSET + wd_loadout_list.WIDTH
+local LIST_STAGE_WIDTH = wd_menu_kit.WINDOW_WIDTH - LIST_STAGE_LEFT
+local DRAWER_WIDTH = 420
+local DRAWER_LEFT = wd_menu_kit.WINDOW_WIDTH - DRAWER_WIDTH
+local DRAWER_STAGE_WIDTH = DRAWER_LEFT - INSET
+local DRAWER_TEXT_LEFT = DRAWER_LEFT + 22
+local DRAWER_TEXT_WIDTH = 376
+local DRAWER_KICKER_TOP = 70
+local DRAWER_TITLE_TOP = 88
+local DRAWER_TITLE_HEIGHT = 29
+local DRAWER_ROWS_TOP = 132
+local DRAWER_ROWS_PITCH = 36
+local DRAWER_CONTROL_SPAN = 260
+local BACK_WIDTH = 96
+local BACK_HEIGHT = 32
+local STAGE_INSET = 12
+local MIN_ZOOM = 1
+local MAX_ZOOM = 2.5
+local ZOOM_STEP = 1.1
+local TURN_RATE = 0.01
+local TURN_EASE_MS = 200
+local DOUBLE_CLICK_MS = 300
+
+view_angle = { swing = 0, roll = 0, zoom = MIN_ZOOM }
+
+local ZOOM_STEPS = {
+    [ui_events.WINDOW_MOUSE_WHEEL_UP] = ZOOM_STEP,
+    [ui_events.WINDOW_MOUSE_WHEEL_DOWN] = 1 / ZOOM_STEP,
+}
+local TAG_HEIGHT = 24
+local TAG_INSET = 6
+local VALUE_TAG_OFFSET = 18
+local VALUE_TAG_WIDTH = 160
+local HINT_HEIGHT = 32
+local HINT_INSET = 14
+local HINT_ICON = 28
+local HINT_WORD_GAP = 4
+local HINT_GROUP_GAP = 14
+local HINT_KEY = 22
+local HINT_NOTE = "note"
+local HINT_MOVE = "move"
+local HINT_VIEW = "view"
+local MOUSE_TEXTURE = "wd\\ui\\gui_mouse"
+local MOUSE_DRAG = { base = "wd\\ui\\gui_mouse_drag", lit = "wd\\ui\\gui_mouse_drag_left" }
+local MOUSE_WHEEL = { base = MOUSE_TEXTURE, lit = "wd\\ui\\gui_mouse_wheel" }
+local MOUSE_CLICK = { base = MOUSE_TEXTURE, lit = "wd\\ui\\gui_mouse_left" }
+local HINT_PAIRS = {
+    [HINT_MOVE] = { { MOUSE_DRAG, "st_wd_gui_move" }, { MOUSE_WHEEL, "st_wd_gui_size" } },
+    [HINT_VIEW] = {
+        { MOUSE_DRAG, "st_wd_gui_turn" },
+        { MOUSE_WHEEL, "st_wd_gui_zoom" },
+        { MOUSE_CLICK, "st_wd_gui_select" },
+    },
+}
+local AXIS_EPSILON = 1e-6
+local BRACER_TAB = "bracer_model"
+local ROLL_FIELD = "roll"
+local SLIDE_FIELD = "slide"
+local BRACER_SCALE_FIELD = "model_scale"
+local BARE_SCALE_FIELD = "bare_scale"
+local WATCH_SLOT = "wrist"
+local LIST_SLOTS = { BRACER_SLOT, "forearm", WATCH_SLOT, "side", "patch" }
+local PLACEMENT = {
+    [BRACER_SLOT] = { tabs = { BRACER_TAB }, rows = { SLIDE_FIELD, BRACER_SCALE_FIELD } },
+    [WATCH_SLOT] = { tabs = { "watch_skin", "vektor_screen" }, rows = { SLIDE_FIELD, BARE_SCALE_FIELD, ROLL_FIELD } },
+}
+local SIZE_SLIDER = { caption = "st_wd_gui_size", ends = { "st_wd_gui_smaller", "st_wd_gui_bigger" } }
+local SLIDERS = {
+    [SLIDE_FIELD] = { caption = "st_wd_gui_position", ends = { "st_wd_gui_elbow", "st_wd_gui_wrist" } },
+    [BRACER_SCALE_FIELD] = SIZE_SLIDER,
+    [BARE_SCALE_FIELD] = SIZE_SLIDER,
+    [ROLL_FIELD] = { caption = "st_wd_gui_roll", ends = { "st_wd_gui_outward", "st_wd_gui_inward" } },
+}
+local SHEET_DEVICE_BY_SLOT = { forearm = "promin", wrist = "watch" }
+local CUSTOMIZE_UI_SCREEN_IDS = { promin_ui = "promin", vektor_ui = "vektor" }
+local SCREEN_PREVIEW_KEYS = {
+    promin = {
+        get_count = function()
+            return #d_promin.get_available_pages()
+        end,
+    },
+    vektor = {
+        get_count = function()
+            return #wd_faces.get_offered_faces(d_vektor_config, wd_faces.get_layout(d_vektor_config))
+        end,
+    },
+}
+local SCREEN_PREVIEW_POSES = { promin = wd_inspect.POSE_PROMIN, vektor = wd_inspect.POSE_WATCH }
+local SLOT_POSES = { wrist = wd_inspect.POSE_WATCH, patch = wd_inspect.POSE_WATCH }
+local ELEMENT_FIELD = "color_element"
+local is_inside = wd_menu_kit.is_inside
+
+local function get_clipped_rect(rect, bounds)
+    local left, top = math.max(rect.left, bounds.left), math.max(rect.top, bounds.top)
+    local right = math.min(rect.left + rect.width, bounds.left + bounds.width)
+    local bottom = math.min(rect.top + rect.height, bounds.top + bounds.height)
+    return { left = left, top = top, width = math.max(right - left, 0), height = math.max(bottom - top, 0) }
+end
+
+local function get_slot_label(slot)
+    return game.translate_string(slot == BRACER_SLOT and "st_wd_gui_bracer" or "st_wd_gui_slot_" .. slot)
+end
+
+local function get_item_slot(obj)
+    local section = obj:section()
+    if d_bracer.is_bracer_section(section) then
+        return BRACER_SLOT
+    end
+    return wd_slots.get_slot_of(section)
+end
+
+local function format_percent(value)
+    return string.format("%d%%", math.floor(value * 100 + 0.5))
+end
+
+local function get_item_label(obj)
+    return ui_item.get_sec_name(obj:section()) .. "  " .. format_percent(obj:condition())
+end
+
+local function get_placement_tab(slot, field)
+    for _, tab_id in ipairs(PLACEMENT[slot].tabs) do
+        if slot == BRACER_SLOT or wd_gui.is_tab_worn(tab_id) then
+            return wd_gui.is_field_shown(tab_id, field) and tab_id or nil
+        end
+    end
+    return nil
+end
+
+local function find_row(tab_id, name)
+    for _, row in ipairs(wd_gui.get_tab_rows(tab_id)) do
+        if row[1] == name then
+            return row
+        end
+    end
+    return nil
+end
+
+local function get_tag_text(tab_id, name)
+    if SLIDERS[name] == SIZE_SLIDER then
+        return format_percent(wd_gui.run_in_tab(tab_id, wd_gui.get_field, name))
+    end
+    return wd_gui.run_in_tab(tab_id, wd_gui.get_field_text, name)
+end
+
+local function get_customize_ui_sheet(slot)
+    if not get_mounted_object(slot) then
+        return nil
+    end
+    for _, sheet in ipairs(wd_menu_pages.get_device_sheets(SHEET_DEVICE_BY_SLOT[slot])) do
+        if CUSTOMIZE_UI_SCREEN_IDS[sheet.id] then
+            return sheet
+        end
+    end
+    return nil
+end
+
+local function find_hovered_choice(rows, field)
+    local dropdown = rows.dropdown
+    local item = dropdown.is_open() and rows.dropdown_cell.item
+    if not (item and item.row[1] == field) then
+        return nil
+    end
+    return dropdown.get_hovered_option()
+end
+
+function get_slide_rate(transforms)
+    local pose = wd_frame.new_pose_frame(transforms.model_pos, transforms.model_rot, transforms.model_scale)
+    local inverse = wd_frame.invert_frame(pose)
+    local _, _, along = wd_frame.transform_xyz(inverse, -1, 0, 0)
+    return along - inverse.c.z
+end
+
+local function project_xyz(view, frame, across, up, along)
+    return wd_loadout_view.project(view, wd_frame.new_vec(wd_frame.transform_xyz(frame, across, up, along)))
+end
+
+local function get_projected_rect(view, frame, box)
+    local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+    for index = 1, wd_loadout_view.BOX_CORNERS do
+        local point_left, point_top = project_xyz(view, frame, wd_loadout_view.get_box_corner(box, index))
+        left, right = math.min(left, point_left), math.max(right, point_left)
+        top, bottom = math.min(top, point_top), math.max(bottom, point_top)
+    end
+    return { left = left, top = top, width = right - left, height = bottom - top }
+end
+
+local function is_same_box(first, second)
+    for _, corner in ipairs({ "min", "max" }) do
+        local one, other = first[corner], second[corner]
+        if one.x ~= other.x or one.y ~= other.y or one.z ~= other.z then
+            return false
+        end
+    end
+    return true
+end
+
+local function get_row_count(items)
+    local last = items[#items]
+    if not last then
+        return 0
+    end
+    return last.cell_index + (last.ends and wd_menu_rows.ENDS_SPAN or 1) - 1
+end
 
 class("UIWdCustomize")(CUIScriptWnd)
 
@@ -281,6 +405,9 @@ end
 
 function UIWdCustomize:__finalize()
     self.closed = true
+    if not rawequal(GUI, self) then
+        return
+    end
     Unregister_UI("UIWdCustomize")
     GUI = nil
 end
@@ -291,100 +418,1066 @@ function UIWdCustomize:InitControls()
     self:AllowMovement(true)
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_wd_customize.xml")
-    self.xml = xml
-    self.back = xml:InitStatic("back", self)
-    wd_themes.bind(self.back, BACK_TEXTURE, "hud\\default")
-    wd_screen.rescale_texture_rect(self.back, wd_themes.get_descr_file(BACK_TEXTURE))
-    xml:InitStatic("bracer_open", self)
-    for index = 1, #SLOT_BY_INDEX do
-        xml:InitStatic("device_open_" .. index, self)
-        xml:InitStatic((ACCESSORY_BY_INDEX[index] and "accessory_open_" or "accessory_restricted_") .. index, self)
+    local kit = wd_menu_kit.new_kit(self)
+    self.kit = kit
+    self.page = wd_menu_pages.get_page("loadout")
+    self.chrome = wd_menu_kit.new_chrome(kit, {
+        status_width = DRAWER_STAGE_WIDTH,
+        on_close = function()
+            self:on_close()
+        end,
+        on_pick = function(page)
+            self:on_page(page)
+        end,
+    })
+    self.chrome.title.show(false)
+    local size, body = kit.size, self.chrome.body
+    self.stage = { left = LIST_STAGE_LEFT, top = STAGE_TOP, width = LIST_STAGE_WIDTH, height = size.height - STAGE_TOP }
+    self.screen_preview_margins = body.new_surround(COLORS.backdrop)
+    if wd_loadout_view.is_supported(xml) then
+        self.stage_clip = xml:InitScrollView("bracer_clip", body.container)
+        self.stage_clip:Enable(false)
+        self.stage_view = xml:Init3dStatic("bracer_view", self.stage_clip)
+        self.stage_clip:ScrollToBegin()
     end
-    self.module_restricted = {}
-    for index = 1, #get_bay_ids() do
-        xml:InitStatic("module_open_" .. index, self)
-        self.module_restricted[index] = xml:InitStatic("module_restricted_" .. index, self)
+    self.frame = body.new_surround(COLORS.backdrop)
+    self.host_rect = { left = 0, top = 0, width = 0, height = 0 }
+    self.slot_hit = {}
+    if self.stage_view then
+        local tube_middle = d_bracer_config.VIEW_PIVOT
+        self.tube_middle = wd_frame.new_vec(tube_middle[1], tube_middle[2], tube_middle[3])
+        self.outline_layer = kit.new_floating_layer()
+        self.outline_layer.place(0, 0, size.width, size.height)
+        self.hover_outline = self.outline_layer.new_outline(COLORS.ink_disabled)
+        self.hover_outline.show(false)
     end
-    self.status = xml:InitTextWnd("status", self)
-    self.btn_gui = xml:Init3tButton("btn_gui", self)
-    self:Register(self.btn_gui, "btn_gui")
-    self:AddCallback("btn_gui", ui_events.BUTTON_CLICKED, self.on_open_gui, self)
-    self.btn_close = xml:Init3tButton("btn_close", self)
-    self:Register(self.btn_close, "btn_close")
-    self:AddCallback("btn_close", ui_events.BUTTON_CLICKED, self.on_close, self)
-    self.CC = {}
-    for bag_id, slots in pairs(SLOTS_BY_BAG) do
-        local container = utils_ui.UICellContainer(
-            bag_id,
-            self,
-            CELL_PATH_BY_BAG[bag_id] or "cont_slots",
-            "cont_" .. bag_id,
-            self,
-            true
-        )
-        container.disable_callback["On_CC_Add"] = true
-        container.disable_callback["On_CC_Remove"] = true
-        for index = 1, #slots do
-            container:AddItemManual(nil, nil, index)
-        end
-        self.CC[bag_id] = container
-    end
-    self.CC.devices = utils_ui.UICellContainer("devices", self, nil, "cont_devices", self)
-    self.CC.devices.disable_scroll_dragdrop = true
-    self.CC.modules = utils_ui.UICellContainer("modules", self, "cont_modules", "cont_modules", self, true)
-    self.CC.modules.showcase = true
-    self.CC.modules.disable_callback["On_CC_Add"] = true
-    self.CC.modules.disable_callback["On_CC_Remove"] = true
-    for index = 1, #get_bay_ids() do
-        self.CC.modules:AddItemManual(nil, nil, index)
-    end
-    for bag_id in pairs(SLOTS_BY_BAG) do
-        self.CC[bag_id]:Scroll_Reinit(true)
-    end
-    self.CC.modules:Scroll_Reinit(true)
-    self.item_info = utils_ui.UIInfoItem(self)
-    self:refresh()
+    self:init_list()
+    self:init_drawer()
+    self.value_tag = self:new_value_tag(VALUE_TAG_WIDTH)
+    self.hint = self:new_hint()
+    self.item_dropdown = wd_menu_kit.new_dropdown(kit)
+    kit.add_tips()
 end
 
-function UIWdCustomize:on_open_gui()
-    self:on_close()
-    if not wd_gui.is_open() then
-        wd_gui.toggle()
+function UIWdCustomize:init_list()
+    self.slot_list = wd_loadout_list.new_list(self.kit, {
+        rect = { left = INSET, top = STAGE_TOP, height = self.stage.height - 2 * INSET },
+        slots = LIST_SLOTS,
+        on_open = function(slot)
+            self:clear_refusal()
+            self:on_open(slot)
+        end,
+        on_fit = function(index, left, top)
+            self:clear_refusal()
+            self:on_fit(index, left, top)
+        end,
+        on_take_off = function()
+            self:clear_refusal()
+            take_off_slot(self, self.selected)
+        end,
+        on_bay = function(index, left, top)
+            self:clear_refusal()
+            self:on_bay(index, left, top)
+        end,
+        on_remove_bay = function(index)
+            self:clear_refusal()
+            remove_bay_module(self, index)
+        end,
+        on_customize_ui = function()
+            self:clear_refusal()
+            self:enter_customize_ui()
+        end,
+        get_items = function()
+            return self:get_list_items()
+        end,
+        on_edited = function(item)
+            self:clear_refusal()
+            if item.ends then
+                self:on_model_edited(item.row[1])
+                return
+            end
+            self:on_rows_edited()
+            self:refresh_list()
+        end,
+        set_status = function(text)
+            self:set_status(text)
+        end,
+    })
+end
+
+function UIWdCustomize:init_drawer()
+    local kit = self.kit
+    local layer = kit.new_layer()
+    local top_bar = wd_menu_kit.TOP_BAR_HEIGHT
+    layer.new_fill(COLORS.line, DRAWER_LEFT, top_bar, LINE_WIDTH, kit.size.height - top_bar)
+    self.drawer = {
+        layer = layer,
+        kicker = layer.new_text({
+            left = DRAWER_TEXT_LEFT,
+            top = DRAWER_KICKER_TOP,
+            width = DRAWER_TEXT_WIDTH,
+            height = SMALL_HEIGHT,
+            tint = COLORS.ink_dim,
+        }),
+        title = layer.new_text({
+            left = DRAWER_TEXT_LEFT,
+            top = DRAWER_TITLE_TOP,
+            width = DRAWER_TEXT_WIDTH,
+            height = DRAWER_TITLE_HEIGHT,
+        }),
+    }
+    self.drawer_rows = wd_menu_rows.new_rows(kit, {
+        left = DRAWER_TEXT_LEFT,
+        top = DRAWER_ROWS_TOP,
+        width = DRAWER_TEXT_WIDTH,
+        pitch = DRAWER_ROWS_PITCH,
+        control_span = DRAWER_CONTROL_SPAN,
+        get_items = function()
+            return self:get_drawer_items()
+        end,
+        on_edited = function()
+            self:on_rows_edited()
+        end,
+        set_status = function(text)
+            self:set_status(text)
+        end,
+    })
+    local back = kit.new_floating_layer()
+    self.back_rect =
+        { left = INSET + STAGE_INSET, top = STAGE_TOP + STAGE_INSET, width = BACK_WIDTH, height = BACK_HEIGHT }
+    back.place(self.back_rect.left, self.back_rect.top, BACK_WIDTH, BACK_HEIGHT)
+    self.back_button = back.new_button({
+        text = game.translate_string("st_wd_gui_back"),
+        left = 0,
+        top = 0,
+        width = BACK_WIDTH,
+        height = BACK_HEIGHT,
+        on_click = function()
+            self:leave_customize_ui()
+        end,
+    })
+    self.back = back
+    layer.show(false)
+    self.drawer_rows.show(false)
+end
+
+function UIWdCustomize:new_value_tag(max_width)
+    local layer = self.kit.new_floating_layer()
+    local back = layer.new_fill(COLORS.backdrop, 0, 0, max_width, TAG_HEIGHT)
+    local tag = {
+        show = layer.show,
+        text = layer.new_text({
+            left = TAG_INSET,
+            top = (TAG_HEIGHT - SMALL_HEIGHT) / 2,
+            width = max_width - 2 * TAG_INSET,
+            height = SMALL_HEIGHT,
+        }),
+    }
+
+    function tag.place(middle, bottom, text)
+        tag.text.set(text)
+        local width = math.min(self.kit.measure(text, SMALL_HEIGHT) + 2 * TAG_INSET, max_width)
+        back.place(0, 0, width, TAG_HEIGHT)
+        layer.place(middle - width / 2, bottom - TAG_HEIGHT, width, TAG_HEIGHT)
+        layer.show(true)
+    end
+
+    return tag
+end
+
+function UIWdCustomize:new_hint()
+    local kit = self.kit
+    local layer = kit.new_floating_layer()
+    local back = layer.new_fill(COLORS.backdrop, 0, 0, 0, HINT_HEIGHT)
+    local text_top = (HINT_HEIGHT - SMALL_HEIGHT) / 2
+    local icon_top = (HINT_HEIGHT - HINT_ICON) / 2
+    local key_top = (HINT_HEIGHT - HINT_KEY) / 2
+    local hint = { groups = {} }
+    local parts, left
+
+    local function add_text(text, width, tint)
+        parts[#parts + 1] = layer.new_text({
+            left = left,
+            top = text_top,
+            width = width,
+            height = SMALL_HEIGHT,
+            text = text,
+            tint = tint,
+            align = "center",
+        })
+        left = left + width
+    end
+
+    local function add_word(id, tint)
+        local text = game.translate_string(id)
+        add_text(text, kit.measure(text, SMALL_HEIGHT), tint)
+    end
+
+    local function show_parts(group, flag)
+        for _, part in ipairs(group.parts) do
+            part.show(flag)
+        end
+    end
+
+    local function add_group(name, add_parts)
+        parts, left = {}, HINT_INSET
+        add_parts()
+        hint.groups[name] = { parts = parts, width = left + HINT_INSET }
+        show_parts(hint.groups[name], false)
+    end
+
+    add_group(HINT_NOTE, function()
+        add_word("st_wd_gui_no_bracer_or_watch", COLORS.ink_dim)
+    end)
+    for name, entries in pairs(HINT_PAIRS) do
+        add_group(name, function()
+            for index, entry in ipairs(entries) do
+                local mouse = entry[1]
+                left = left + (index > 1 and HINT_GROUP_GAP or 0)
+                parts[#parts + 1] = layer.new_fill(COLORS.ink_dim, left, icon_top, HINT_ICON, HINT_ICON, mouse.base)
+                parts[#parts + 1] = layer.new_fill(COLORS.amber, left, icon_top, HINT_ICON, HINT_ICON, mouse.lit)
+                left = left + HINT_ICON + HINT_WORD_GAP
+                add_word(entry[2], COLORS.ink)
+            end
+        end)
+    end
+
+    function hint.add_keys(name, count, word)
+        if hint.groups[name] then
+            return
+        end
+        add_group(name, function()
+            for number = 1, count do
+                local cap = layer.new_outline(COLORS.ink)
+                cap.place({ left = left, top = key_top, width = HINT_KEY, height = HINT_KEY })
+                parts[#parts + 1] = cap
+                add_text(tostring(number), HINT_KEY, COLORS.ink)
+                left = left + HINT_WORD_GAP
+            end
+            add_word(word, COLORS.ink)
+        end)
+    end
+
+    function hint.show(name, middle, bottom)
+        if hint.shown then
+            show_parts(hint.shown, false)
+        end
+        local group = hint.groups[name]
+        hint.shown = group
+        layer.show(group ~= nil)
+        if not group then
+            return
+        end
+        show_parts(group, true)
+        back.place(0, 0, group.width, HINT_HEIGHT)
+        layer.place(middle - group.width / 2, bottom - HINT_HEIGHT, group.width, HINT_HEIGHT)
+    end
+
+    return hint
+end
+
+function UIWdCustomize:is_view_drawn()
+    return self.view_shown == true and not self.is_screen_preview_shown
+end
+
+function UIWdCustomize:get_host_slot()
+    return self.is_watch_host and WATCH_SLOT or BRACER_SLOT
+end
+
+function UIWdCustomize:find_slot_at(left, top)
+    if not self:is_view_drawn() then
+        return nil
+    end
+    local hit_map = self.hit_map
+    if not (hit_map and hit_map.has_parts) then
+        return is_inside(self.host_rect, left, top) and self:get_host_slot() or nil
+    end
+    local hit = self.slot_hit
+    if hit.left ~= left or hit.top ~= top or hit.view ~= self.projection or hit.map ~= hit_map then
+        hit.slot = wd_loadout_view.find_slot_at(hit_map, self.projection, left, top)
+        hit.left, hit.top, hit.view, hit.map = left, top, self.projection, hit_map
+    end
+    return hit.slot
+end
+
+function UIWdCustomize:is_movable_selected()
+    return self.selected == self:get_host_slot() and not self.customize_ui_slot and self:get_slide_tab() ~= nil
+end
+
+function UIWdCustomize:is_on_movable(left, top)
+    return self:is_movable_selected() and self:find_slot_at(left, top) == self:get_host_slot()
+end
+
+function UIWdCustomize:get_slot_rect(slot)
+    local hit_map = self.hit_map
+    if not (hit_map and hit_map.has_parts) then
+        return self.host_rect
+    end
+    return wd_loadout_view.get_slot_rect(hit_map, self.projection, slot)
+end
+
+function UIWdCustomize:set_stage(left, width)
+    local stage = self.stage
+    stage.left, stage.width = left, width
+    self:fit_view()
+end
+
+function UIWdCustomize:get_drawer_items()
+    local sheet = self.drawer_sheet
+    if not sheet then
+        return {}
+    end
+    return wd_menu_pages.get_items(sheet)
+end
+
+function UIWdCustomize:refresh_drawer()
+    local sheet = self.customize_ui_slot and get_customize_ui_sheet(self.customize_ui_slot) or nil
+    local is_open = sheet ~= nil
+    self.drawer_sheet = sheet
+    self.drawer.layer.show(is_open)
+    self.back.show(is_open)
+    self.drawer_rows.show(is_open)
+    if is_open then
+        self:set_stage(INSET, DRAWER_STAGE_WIDTH)
+        self.drawer.kicker.set(wd_menu_pages.get_title(sheet))
+        self.drawer.title.set(ui_item.get_sec_name(get_mounted_object(self.customize_ui_slot):section()))
+        self.drawer_rows.refresh()
+    else
+        self:set_stage(LIST_STAGE_LEFT, LIST_STAGE_WIDTH)
+    end
+    self:refresh_screen_preview()
+end
+
+function UIWdCustomize:enter_customize_ui()
+    self.customize_ui_slot = self.selected
+    self.item_dropdown.close()
+    self.slot_list.rows.close()
+    self:refresh_drawer()
+    self:refresh_list()
+end
+
+function UIWdCustomize:leave_customize_ui()
+    self:end_flash()
+    self.customize_ui_slot = nil
+    self.drawer_rows.close()
+    self:refresh_drawer()
+    self:refresh_list()
+end
+
+function UIWdCustomize:on_rows_edited()
+    self.mirror_at = time_global() + REFRESH_STEP_MS
+end
+
+function UIWdCustomize:refresh_screen_preview()
+    local sheet = self.drawer_sheet
+    local screen_id = not self.closed and sheet and CUSTOMIZE_UI_SCREEN_IDS[sheet.id]
+    local was_shown = self.is_screen_preview_shown
+    self.preview_screen_id = screen_id
+    self.is_screen_preview_shown = false
+    if screen_id then
+        local stage, kit = self.stage, self.kit
+        local left, top, width, height = kit.get_rect(stage.left, stage.top, stage.width, stage.height)
+        local offset = kit.get_root():GetWndPos()
+        local rect = wd_screen_preview.get_screen_rect(left + offset.x, top + offset.y, width, height)
+        self.is_screen_preview_shown = wd_screen_preview.show(rect, screen_id)
+    end
+    if was_shown and not self.is_screen_preview_shown then
+        wd_screen_preview.hide()
+    end
+    self:show_stage()
+end
+
+function UIWdCustomize:end_flash()
+    if self.flashed_element then
+        self.flashed_element = nil
+        wd_screen_colors.end_flash()
+    end
+end
+
+function UIWdCustomize:update_flash(is_live)
+    local index = is_live and find_hovered_choice(self.drawer_rows, ELEMENT_FIELD)
+    if not index then
+        self:end_flash()
+    elseif index ~= self.flashed_element then
+        self.flashed_element = index
+        wd_screen_colors.start_flash(CUSTOMIZE_UI_SCREEN_IDS[self.drawer_sheet.id], index)
+    end
+end
+
+function UIWdCustomize:fit_view()
+    if not self.view_shown then
+        return
+    end
+    local points, centre = self.view_points, self.pivot
+    if self.arm_points then
+        points, centre = self.arm_points, self.tube_point
+    end
+    self.view_scale = wd_loadout_view.get_view_scale(points, centre, self.axes, self.stage)
+    self:place_view()
+end
+
+function UIWdCustomize:place_view()
+    view_angle.zoom = math.max(MIN_ZOOM, math.min(MAX_ZOOM, view_angle.zoom))
+    local turn = wd_loadout_view.new_turn(view_angle.swing, view_angle.roll, self.axes)
+    local scale = self.view_scale * view_angle.zoom
+    local view = wd_loadout_view.new_view(self.view_box, self.pivot, turn, self.stage, scale)
+    self.projection = view
+    local widget = view.widget
+    local stage = self.stage
+    local stage_left, stage_top, stage_width, stage_height =
+        self.kit.get_rect(stage.left, stage.top, stage.width, stage.height)
+    wd_screen.place_widget(self.stage_clip, stage_left, stage_top, stage_width, stage_height)
+    local left, top, width, height = self.kit.get_rect(widget.left, widget.top, widget.width, widget.height)
+    wd_screen.place_widget(self.stage_view, left - stage_left, top - stage_top, width, height)
+    self.stage_view:SetRotation(wd_frame.get_hpb(turn))
+    self.stage_view:SetScale(view.zoom)
+    self.host_rect = get_projected_rect(view, self.host_frame, self.host_box)
+end
+
+function UIWdCustomize:project_tube(across, up, along)
+    return project_xyz(self.projection, self.tube_frame, across, up, along)
+end
+
+function UIWdCustomize:get_slide_tab()
+    return get_placement_tab(self:get_host_slot(), SLIDE_FIELD)
+end
+
+function UIWdCustomize:paint_hover_outline(slot)
+    local is_shown = slot ~= nil
+    if is_shown and (slot ~= self.hover_slot or self.hover_view ~= self.projection) then
+        local rect = self:get_slot_rect(slot)
+        is_shown = rect ~= nil
+        if rect then
+            self.hover_rect = get_clipped_rect(rect, self.stage)
+            self.hover_outline.place(self.hover_rect)
+        end
+        self.hover_slot, self.hover_view = slot, self.projection
+    end
+    local rect = self.hover_rect
+    self.hover_outline.show(is_shown and rect ~= nil and rect.width > 0 and rect.height > 0)
+end
+
+function UIWdCustomize:get_screen_preview_box()
+    return wd_screen_preview.get_preview_box(self.stage, wd_screen_preview.get_shown_screen())
+end
+
+function UIWdCustomize:show_stage()
+    local screen_preview_box = self.is_screen_preview_shown and self:get_screen_preview_box() or nil
+    local stage, size = self.stage, self.kit.size
+    self.screen_preview_margins.place(stage.left, stage.top, stage.width, stage.height, screen_preview_box)
+    self.frame.place(0, 0, size.width, size.height, stage)
+    self.chrome.set_hole(screen_preview_box)
+    self:refresh_hint()
+    if not self.stage_view then
+        return
+    end
+    local is_drawn = self:is_view_drawn()
+    if not is_drawn then
+        self.turn_ease, self.slide_grab, self.scale_tag = nil, nil, nil
+        self.value_tag.show(false)
+    end
+    self.stage_view:Show(is_drawn)
+    self.outline_layer.show(is_drawn)
+end
+
+function UIWdCustomize:clear_view()
+    local item = self.view_item_id and level.object_by_id(self.view_item_id)
+    if item then
+        wd_loadout_view.clear_mirror(item)
+    else
+        wd_loadout_view.drop_parked_arm()
+    end
+    self.view_item_id, self.is_arm_settling, self.hit_map = nil, false, nil
+end
+
+function UIWdCustomize:refresh_view()
+    local item = wd_loadout_view.get_host_object()
+    self.is_host_missing = item == nil
+    self.is_watch_host = not d_bracer.is_worn()
+    if self.stage_view then
+        self:clear_view()
+    end
+    local shown = self.stage_view ~= nil and item ~= nil and wd_loadout_view.mirror_loadout(item)
+    self.view_shown = shown
+    self:show_stage()
+    if not shown then
+        return
+    end
+    self.view_item_id = item:id()
+    self.stage_view:SetObject(item)
+    self.host_box = wd_loadout_view.read_host_box(item)
+    self:read_frames(item)
+    self.view_box = wd_loadout_view.read_box(item)
+    self:start_arm()
+    self:fit_view()
+end
+
+function UIWdCustomize:read_frames(item)
+    self.host_frame = wd_loadout_view.read_host_frame(item)
+    self.tube_frame = wd_loadout_view.read_tube_frame(item)
+    self.hit_map = wd_loadout_view.new_hit_map(item)
+end
+
+function UIWdCustomize:start_arm()
+    self.arm_visual = wd_hands_left.get_applied_left_visual()
+    self.arm_check_at = time_global() + REFRESH_STEP_MS
+    local arm_points = wd_loadout_view.start_arm(self.arm_visual)
+    self.is_arm_settling = arm_points ~= nil
+    self.view_points = wd_loadout_view.list_view_points(self.host_frame, self.host_box, arm_points or {})
+    self.arm_points = arm_points and #arm_points > 0 and arm_points or nil
+    self.axes = wd_loadout_view.new_view_axes(self.tube_frame)
+    local tube_point = wd_frame.transform_point(self.tube_frame, self.tube_middle)
+    self.tube_point = tube_point
+    local host_points = wd_loadout_view.list_view_points(self.host_frame, self.host_box, {})
+    self.pivot = wd_loadout_view.get_view_pivot(host_points, tube_point, self.axes)
+end
+
+function UIWdCustomize:is_arm_stale()
+    if self.is_arm_settling or time_global() < self.arm_check_at then
+        return false
+    end
+    self.arm_check_at = time_global() + REFRESH_STEP_MS
+    return not wd_hands_left.is_building() and wd_hands_left.get_applied_left_visual() ~= self.arm_visual
+end
+
+function UIWdCustomize:sync_view()
+    local item = level.object_by_id(self.view_item_id)
+    if not item then
+        return
+    end
+    if wd_loadout_view.is_mirror_stale(item) then
+        self:refresh_view()
+        return
+    end
+    if self:is_arm_stale() then
+        wd_loadout_view.remove_arm(item)
+        self:start_arm()
+        self:fit_view()
+    end
+    local is_moved = wd_loadout_view.sync_mirror(item)
+    if is_moved then
+        self:read_frames(item)
+    end
+    local box = wd_loadout_view.read_box(item)
+    if not is_moved and is_same_box(box, self.view_box) then
+        return
+    end
+    self.view_box = box
+    self:place_view()
+end
+
+function UIWdCustomize:open_items(objs, act, left, top)
+    local labels = {}
+    for index, obj in ipairs(objs) do
+        labels[index] = get_item_label(obj)
+    end
+    self.item_dropdown.open({
+        labels = labels,
+        left = math.min(left, self.stage.left + self.stage.width - wd_menu_kit.DROPDOWN_WIDTH),
+        top = top,
+        on_pick = function(index)
+            act(objs[index])
+        end,
+    })
+end
+
+function UIWdCustomize:on_fit(index, left, top)
+    local fits, slot, last = self.fits, self.selected, wd_loadout_list.FIT_ROWS
+    if #fits <= last or index < last then
+        mount_item(self, slot, fits[index], index)
+        return
+    end
+    self:open_items(fits, function(obj)
+        mount_item(self, slot, obj, last)
+    end, left, top)
+end
+
+function UIWdCustomize:on_bay(index, left, top)
+    local bay_fits = list_bay_fits(get_installed_by_bay())[get_bay_ids()[index]]
+    if not bay_fits then
+        return
+    end
+    self:open_items(bay_fits, function(obj)
+        install_module(self, obj, index)
+    end, left, top)
+end
+
+local function list_slider_items(slot)
+    local items = {}
+    local placement = PLACEMENT[slot]
+    for _, name in ipairs(placement and placement.rows or {}) do
+        local tab_id = get_placement_tab(slot, name)
+        if tab_id then
+            local slider = SLIDERS[name]
+            items[#items + 1] = {
+                cell_index = get_row_count(items) + 1,
+                row = find_row(tab_id, name),
+                tab = tab_id,
+                caption = game.translate_string(slider.caption),
+                ends = { game.translate_string(slider.ends[1]), game.translate_string(slider.ends[2]) },
+            }
+        end
+    end
+    return items
+end
+
+function UIWdCustomize:get_list_items()
+    local slot = self.selected
+    if not (slot and get_mounted_object(slot)) then
+        return {}
+    end
+    local items = list_slider_items(slot)
+    if not SHEET_DEVICE_BY_SLOT[slot] then
+        return items
+    end
+    local groups = {}
+    for _, sheet in ipairs(wd_menu_pages.get_device_sheets(SHEET_DEVICE_BY_SLOT[slot])) do
+        if not CUSTOMIZE_UI_SCREEN_IDS[sheet.id] then
+            for _, group in ipairs(sheet.groups) do
+                groups[#groups + 1] = group
+            end
+        end
+    end
+    local offset = get_row_count(items)
+    for _, item in ipairs(wd_menu_pages.get_items({ groups = groups })) do
+        item.cell_index = item.cell_index + offset
+        items[#items + 1] = item
+    end
+    return items
+end
+
+function UIWdCustomize:get_slot_content(slot)
+    local obj = get_mounted_object(slot)
+    local fits = {}
+    for _, item in ipairs(list_backpack_objects()) do
+        if get_item_slot(item) == slot then
+            fits[#fits + 1] = item
+        end
+    end
+    local content = { fits = fits }
+    if not obj then
+        return content
+    end
+    local section = obj:section()
+    content.equipped =
+        { section = section, name = ui_item.get_sec_name(section), condition = format_percent(obj:condition()) }
+    content.customize_ui = get_customize_ui_sheet(slot) ~= nil
+    if slot == MODULES_SLOT then
+        content.bays = list_bay_entries()
+    end
+    return content
+end
+
+function UIWdCustomize:get_list_model()
+    local slot = self.selected
+    local model = { slots = {}, open = slot }
+    for index, listed in ipairs(LIST_SLOTS) do
+        local obj = get_mounted_object(listed)
+        model.slots[index] = {
+            slot = listed,
+            kicker = get_slot_label(listed),
+            name = obj and ui_item.get_sec_name(obj:section()) or game.translate_string("st_wd_gui_slot_empty"),
+            is_empty = obj == nil,
+        }
+    end
+    if not slot then
+        return model
+    end
+    model.content = self:get_slot_content(slot)
+    local refusal = self.refusal
+    if refusal and refusal.slot == slot then
+        model.content.refusal = refusal
+    end
+    return model
+end
+
+function UIWdCustomize:set_list_model()
+    local model = self:get_list_model()
+    self.fits = model.content and model.content.fits
+    self.slot_list.set(model)
+end
+
+function UIWdCustomize:refresh_list()
+    local slot_list = self.slot_list
+    if self.customize_ui_slot or self.closed then
+        slot_list.show(false)
+        return
+    end
+    self:set_list_model()
+    slot_list.show(true)
+end
+
+function UIWdCustomize:on_model_edited(name)
+    if name == ROLL_FIELD then
+        self:schedule_sync_refresh()
+    end
+    self.slot_list.rows.refresh()
+end
+
+function UIWdCustomize:step_scale(direction, left, top)
+    local name = PLACEMENT[self:get_host_slot()].rows[2]
+    local tab_id = get_placement_tab(self:get_host_slot(), name)
+    if not tab_id then
+        return false
+    end
+    local value = wd_gui.run_in_tab(tab_id, wd_gui.get_field, name)
+    wd_gui.run_in_tab(tab_id, wd_gui.set_field, name, nil, value + direction * SCALE_WHEEL_STEP)
+    self:on_model_edited(name)
+    self.scale_tag = { left = left, top = top }
+    self.value_tag.place(left, top - VALUE_TAG_OFFSET, get_tag_text(tab_id, name))
+    return true
+end
+
+function UIWdCustomize:set_selected(slot)
+    if self.turn_ease then
+        self.turn_ease.on_done = nil
+    end
+    self.selected = slot
+    self.item_dropdown.close()
+    self.slot_list.rows.close()
+    self:refresh_list()
+end
+
+function UIWdCustomize:on_open(slot)
+    if slot == self.selected then
+        self:set_selected(nil)
+        return
+    end
+    self:turn_to_slot(slot)
+end
+
+function UIWdCustomize:get_face_normal(slot)
+    local face = self.hit_map and self.hit_map.faces[slot]
+    if face then
+        return face.normal
+    end
+    local point = d_bracer_config.VIEW_POINTS[slot]
+    if not point then
+        return nil
+    end
+    return wd_loadout_view.get_radial_normal(self.tube_frame, point)
+end
+
+function UIWdCustomize:turn_to_slot(slot)
+    if not self:is_view_drawn() then
+        self:set_selected(slot)
+        return
+    end
+    local normal = self:get_face_normal(slot)
+    if not normal then
+        self:set_selected(slot)
+        return
+    end
+    local swing, roll = wd_loadout_view.get_facing_turn(normal, self.axes, view_angle.swing, view_angle.roll)
+    self:start_turn(swing, roll, function()
+        self:set_selected(slot)
+    end)
+end
+
+function UIWdCustomize:start_turn(swing, roll, on_done)
+    self.turn_ease = {
+        start = time_global(),
+        swing = view_angle.swing,
+        roll = view_angle.roll,
+        swing_change = wd_loadout_view.get_shortest_turn(view_angle.swing, swing),
+        roll_change = wd_loadout_view.get_shortest_turn(view_angle.roll, roll),
+        on_done = on_done,
+    }
+end
+
+function UIWdCustomize:update_turn()
+    local ease = self.turn_ease
+    local progress = math.min((time_global() - ease.start) / TURN_EASE_MS, 1)
+    local blend = wd_frame.get_smoothstep(progress)
+    view_angle.swing = ease.swing + ease.swing_change * blend
+    view_angle.roll = ease.roll + ease.roll_change * blend
+    self:place_view()
+    if progress < 1 then
+        return
+    end
+    self.turn_ease = nil
+    if ease.on_done then
+        ease.on_done()
+    end
+end
+
+function UIWdCustomize:start_slide(left, top)
+    local tab_id = self:get_slide_tab()
+    local middle = self.tube_middle
+    local origin_left, origin_top = self:project_tube(middle.x, middle.y, 0)
+    local step_left, step_top = self:project_tube(middle.x, middle.y, 1)
+    local axis = { x = step_left - origin_left, y = step_top - origin_top }
+    local rate = self.is_watch_host and 1 / wd_frame.get_length(self.tube_frame.k)
+        or get_slide_rate(d_bracer_config.transforms)
+    if math.abs(rate) < AXIS_EPSILON or axis.x * axis.x + axis.y * axis.y < AXIS_EPSILON then
+        return false
+    end
+    local start = wd_gui.run_in_tab(tab_id, wd_gui.get_field, SLIDE_FIELD)
+    self.slide_grab = {
+        tab = tab_id,
+        start = start,
+        value = start,
+        left = left,
+        top = top,
+        axis = axis,
+        rate = rate,
+    }
+    self.scale_tag = nil
+    self:show_slide_value(left, top)
+    return true
+end
+
+function UIWdCustomize:drag_slide(left, top)
+    local grab = self.slide_grab
+    if not grab.has_moved and left == grab.left and top == grab.top then
+        return
+    end
+    grab.has_moved = true
+    local axis = grab.axis
+    local reach = ((left - grab.left) * axis.x + (top - grab.top) * axis.y) / (axis.x * axis.x + axis.y * axis.y)
+    local value = grab.start + reach / grab.rate
+    if value ~= grab.value then
+        grab.value = wd_gui.run_in_tab(grab.tab, wd_gui.set_field, SLIDE_FIELD, nil, value)
+        local rows = self.slot_list.rows
+        for _, cell in pairs(rows.cells) do
+            local row = cell.item and cell.item.row
+            if row and row[1] == SLIDE_FIELD then
+                rows.refresh_cell(cell)
+                break
+            end
+        end
+    end
+    self:show_slide_value(left, top)
+end
+
+function UIWdCustomize:show_slide_value(left, top)
+    self.value_tag.place(left, top - VALUE_TAG_OFFSET, get_tag_text(self.slide_grab.tab, SLIDE_FIELD))
+end
+
+function UIWdCustomize:end_slide()
+    self.slide_grab = nil
+    self.value_tag.show(false)
+end
+
+function UIWdCustomize:start_turn_drag(left, top)
+    local now = time_global()
+    if self:is_view_drawn() and self.last_press and now - self.last_press <= DOUBLE_CLICK_MS then
+        self.last_press = nil
+        self:start_turn(0, 0)
+        return
+    end
+    self.last_press = now
+    self.turn_drag = { left = left, top = top, swing = view_angle.swing, roll = view_angle.roll }
+end
+
+function UIWdCustomize:press_pointer(left, top)
+    self.pressed_slot = nil
+    if self.kit.has_popup() or self.turn_ease then
+        return
+    end
+    if not is_inside(self.stage, left, top) then
+        return
+    end
+    if self.customize_ui_slot then
+        if not is_inside(self.back_rect, left, top) then
+            self:start_turn_drag(left, top)
+        end
+        return
+    end
+    if self:is_on_movable(left, top) and self:start_slide(left, top) then
+        return
+    end
+    self.pressed_slot = self:find_slot_at(left, top)
+    if self.pressed_slot then
+        return
+    end
+    self:start_turn_drag(left, top)
+end
+
+function UIWdCustomize:release_pointer(left, top)
+    local slot, turn_drag = self.pressed_slot, self.turn_drag
+    self.turn_drag, self.pressed_slot = nil, nil
+    if self.slide_grab then
+        self:end_slide()
+        return
+    end
+    if self.item_dropdown.is_open() then
+        if not self.item_dropdown.has_cursor() then
+            self.item_dropdown.close()
+        end
+        return
+    end
+    if slot then
+        if slot == self:find_slot_at(left, top) then
+            self:turn_to_slot(slot)
+        end
+        return
+    end
+    if turn_drag and not turn_drag.has_moved and not self.customize_ui_slot then
+        self:set_selected(nil)
+    end
+end
+
+function UIWdCustomize:turn_view(left, top)
+    local turn_drag = self.turn_drag
+    if left == turn_drag.left and top == turn_drag.top then
+        return
+    end
+    turn_drag.has_moved = true
+    if not self:is_view_drawn() then
+        return
+    end
+    view_angle.swing = turn_drag.swing + (turn_drag.left - left) * TURN_RATE
+    view_angle.roll = turn_drag.roll + (turn_drag.top - top) * TURN_RATE
+    self:place_view()
+end
+
+function UIWdCustomize:get_hint_mode()
+    if self.kit.has_popup() then
+        return nil
+    end
+    if self.customize_ui_slot then
+        return self.screen_preview_hint
+    end
+    if not self:is_view_drawn() then
+        return self.is_host_missing and HINT_NOTE or nil
+    end
+    local pointer = self.kit.pointer
+    local left, top = pointer.left, pointer.top
+    if self.slide_grab or not self.turn_drag and is_inside(self.stage, left, top) and self:is_on_movable(left, top) then
+        return HINT_MOVE
+    end
+    return HINT_VIEW
+end
+
+function UIWdCustomize:place_hint(mode)
+    self.hint_mode = mode
+    local stage = self.stage
+    self.hint.show(mode, stage.left + stage.width / 2, stage.top + stage.height - STAGE_INSET)
+end
+
+function UIWdCustomize:refresh_hint()
+    local keys = self.is_screen_preview_shown and SCREEN_PREVIEW_KEYS[self.preview_screen_id]
+    local count = keys and keys.get_count() or 0
+    self.screen_preview_hint = count > 1 and self.preview_screen_id .. count or nil
+    if self.screen_preview_hint then
+        self.hint.add_keys(self.screen_preview_hint, count, "st_wd_gui_change_screen")
+    end
+    self:place_hint(self:get_hint_mode())
+end
+
+function UIWdCustomize:paint_hover(left, top)
+    local is_busy = self.turn_drag ~= nil
+        or self.slide_grab ~= nil
+        or self.kit.has_popup()
+        or self.customize_ui_slot ~= nil
+    local listed = not is_busy and self.slot_list.get_hovered_slot() or nil
+    local is_drawn = self:is_view_drawn()
+    local hint_mode = self:get_hint_mode()
+    if hint_mode ~= self.hint_mode then
+        self:place_hint(hint_mode)
+    end
+    if not is_drawn then
+        self.slot_list.paint(listed)
+        return
+    end
+    local is_free = not (is_busy or self.turn_ease) and is_inside(self.stage, left, top)
+    local hovered = listed or is_free and self:find_slot_at(left, top) or nil
+    self.slot_list.paint(hovered)
+    if wd_loadout_view.is_light_supported() then
+        wd_loadout_view.set_lit_slot(level.object_by_id(self.view_item_id), hovered)
+    else
+        self:paint_hover_outline(hovered)
+    end
+    local tag = self.scale_tag
+    if tag and (tag.left ~= left or tag.top ~= top) then
+        self.scale_tag = nil
+        self.value_tag.show(false)
+    end
+end
+
+function UIWdCustomize:update_pointer()
+    if self.turn_ease then
+        self:update_turn()
+    end
+    local pointer = self.kit.pointer
+    local left, top = pointer.left, pointer.top
+    if pointer.is_pressed then
+        self:press_pointer(left, top)
+    elseif pointer.is_released then
+        self:release_pointer(left, top)
+    elseif self.slide_grab then
+        self:drag_slide(left, top)
+    elseif self.turn_drag then
+        self:turn_view(left, top)
+    end
+    self:paint_hover(left, top)
+end
+
+function UIWdCustomize:OnMouse(x, y, action)
+    local result = CUIScriptWnd.OnMouse(self, x, y, action)
+    local step = ZOOM_STEPS[action]
+    if not step then
+        return result
+    end
+    local left, top = self.kit.get_cursor()
+    if self.slot_list.has_point(left, top) and not self.kit.has_popup() then
+        self.slot_list.scroll_by(step > 1 and -1 or 1)
+        return true
+    end
+    if not (self:is_view_drawn() and is_inside(self.stage, left, top)) then
+        return result
+    end
+    if self:is_on_movable(left, top) and self:step_scale(step > 1 and 1 or -1, left, top) then
+        return true
+    end
+    view_angle.zoom = view_angle.zoom * step
+    self:place_view()
+    return true
+end
+
+function UIWdCustomize:on_page(page)
+    if page ~= self.page then
+        wd_menu.open_page(self, page)
     end
 end
 
 function UIWdCustomize:refresh()
-    for bag_id, slots in pairs(SLOTS_BY_BAG) do
-        for index, slot in ipairs(slots) do
-            local obj = get_mounted_object(slot)
-            if obj then
-                self.CC[bag_id]:AddItemManual(obj, nil, index)
-            else
-                self.CC[bag_id]:RemoveItemManual(index)
-            end
-        end
+    self.chrome.tabs.refresh(self.page)
+    self:refresh_view()
+    if self.customize_ui_slot and not get_customize_ui_sheet(self.customize_ui_slot) then
+        self:end_flash()
+        self.customize_ui_slot = nil
     end
-    local bay_ids = get_bay_ids()
-    local cell_sections = get_module_cell_sections(d_promin.get_installed_modules(), bay_ids)
-    local cell_restricted = get_module_cell_restricted(bay_ids, d_promin.get_active_bay_ids())
-    for index = 1, #bay_ids do
-        self.CC.modules:AddItemManual(nil, cell_sections[index] or nil, index)
-        self.module_restricted[index]:Show(cell_restricted[index])
-    end
-    self.CC.devices:Reinit(list_backpack_objects())
+    self:refresh_drawer()
+    self:refresh_list()
 end
 
 function UIWdCustomize:Update()
     CUIScriptWnd.Update(self)
-    local found_cell = false
-    for _, container in pairs(self.CC) do
-        found_cell = container:Update(self.item_info) or found_cell
+    if self.is_arm_settling and wd_loadout_view.settle_arm(level.object_by_id(self.view_item_id)) then
+        self.is_arm_settling = false
     end
-    if not found_cell then
-        self.item_info:Update()
+    self.kit.update_pointer()
+    self:update_pointer()
+    self.slot_list.update_pointer()
+    self.slot_list.rows.update_pointer()
+    self.drawer_rows.update_pointer()
+    if self:is_view_drawn() then
+        self:sync_view()
+    end
+    self.kit.run_clicks()
+    if self.closed then
+        return
+    end
+    self.kit.refresh_hover()
+    self:update_flash(self.drawer_sheet ~= nil)
+    local now = time_global()
+    if self.mirror_at and now >= self.mirror_at then
+        self.mirror_at = nil
+        self:refresh_view()
     end
     if self.refresh_until then
-        local now = time_global()
         if now >= (self.refresh_next or 0) then
             self.refresh_next = now + REFRESH_STEP_MS
             self:refresh()
@@ -401,83 +1494,112 @@ function UIWdCustomize:schedule_sync_refresh()
 end
 
 function UIWdCustomize:set_status(text)
-    self.status:SetText(text or "")
+    self.chrome.status.set(text, text ~= "")
 end
 
-function UIWdCustomize:On_CC_DragDrop(bag_from, idx_from)
-    local obj = self.CC[bag_from]:GetObj(idx_from)
-    if bag_from ~= "modules" and not obj then
-        return
-    end
-    local to_id, to_idx
-    for _, container in pairs(self.CC) do
-        local focused_bag, focused_idx = container:GetCell_Focused()
-        if focused_bag then
-            to_id, to_idx = focused_bag, focused_idx
-            break
-        end
-    end
-    if not to_id and self.CC.modules:IsShown() and self.CC.modules:IsCursorOverWindow() then
-        to_id = "modules"
-    end
-    local is_module, item_slot = get_item_traits(bag_from, obj)
-    local decision = decide_drop(bag_from, idx_from, to_id, to_idx, item_slot, is_module)
-    apply_decision(self, decision, obj)
+function UIWdCustomize:set_refusal(refusal)
+    self.refusal = refusal
+    self:refresh_list()
 end
 
-function UIWdCustomize:On_CC_Mouse1_DB(bag_from, idx_from)
-    local obj = self.CC[bag_from]:GetObj(idx_from)
-    if bag_from ~= "modules" and not obj then
-        return
+function UIWdCustomize:clear_refusal()
+    if self.refusal then
+        self:set_refusal(nil)
     end
-    local is_module, item_slot = get_item_traits(bag_from, obj)
-    local decision = decide_activate(bag_from, idx_from, item_slot, is_module)
-    apply_decision(self, decision, obj)
 end
 
 function UIWdCustomize:on_close()
     self.closed = true
+    self.swallow_toggle_key = false
+    if self.slide_grab then
+        self:end_slide()
+    end
+    self.scale_tag = nil
+    self.value_tag.show(false)
+    self:place_hint(nil)
+    self.turn_ease, self.turn_drag, self.last_press = nil, nil, nil
+    self.pressed_slot = nil
+    self.item_dropdown.close()
+    self.drawer_rows.close()
+    self.slot_list.rows.close()
+    self:end_flash()
+    self:refresh_screen_preview()
+    if self.stage_view then
+        self:clear_view()
+    end
+    wd_gui.save_edited()
     if self:IsShown() then
         self:HideDialog()
     end
-    GUI = nil
     Unregister_UI("UIWdCustomize")
+end
+
+function UIWdCustomize:close_top()
+    if self.item_dropdown.is_open() then
+        self.item_dropdown.close()
+        return true
+    end
+    if self.turn_ease and self.turn_ease.on_done then
+        self.turn_ease.on_done = nil
+        return true
+    end
+    if self.customize_ui_slot then
+        self:leave_customize_ui()
+        return true
+    end
+    if self.selected then
+        self:set_selected(nil)
+        return true
+    end
+    return false
 end
 
 function UIWdCustomize:OnKeyboard(dik, action)
     local result = CUIScriptWnd.OnKeyboard(self, dik, action)
-    if result == false then
-        for _, container in pairs(self.CC) do
-            if container:IsShown() then
-                container:OnKeyboard(dik, action)
-            end
-        end
+    if self.drawer_rows.on_keyboard(dik, action) or self.slot_list.rows.on_keyboard(dik, action) then
+        return true
     end
-    if action == ui_events.WINDOW_KEY_PRESSED then
-        if dik == DIK_keys.DIK_ESCAPE then
-            self:on_close()
-            return true
-        end
+    local is_press = action == ui_events.WINDOW_KEY_PRESSED
+    if is_press and dik == DIK_keys.DIK_ESCAPE and self:close_top() then
+        return true
     end
-    return result
+    return is_press and wd_gui.on_window_key(self, dik) or result
 end
 
 function is_open()
     return GUI ~= nil and GUI:IsShown()
 end
 
+function get_screen_preview_pose()
+    if not (GUI and GUI.is_screen_preview_shown) then
+        return nil
+    end
+    return SCREEN_PREVIEW_POSES[GUI.preview_screen_id]
+end
+
+function get_pose()
+    if not (GUI and GUI:IsShown()) then
+        return nil
+    end
+    return get_screen_preview_pose() or SLOT_POSES[GUI.selected]
+end
+
 function toggle()
     if is_open() then
         GUI:on_close()
-        return
+        return nil
     end
-    if GUI == nil then
+    if GUI == nil or not GUI.kit.is_screen_ratio_current() then
         GUI = UIWdCustomize()
     end
+    GUI.closed = false
+    GUI.selected, GUI.customize_ui_slot, GUI.refusal = nil, nil, nil
     GUI:set_status("")
+    GUI:refresh()
     GUI:ShowDialog(false)
     Unregister_UI("UIWdCustomize")
     Register_UI("UIWdCustomize", "wd_customize")
+    return GUI
 end
 
 function open_from_inventory()

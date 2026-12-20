@@ -18,7 +18,7 @@ local function scale_vec(vec, factor)
     return new_vec(vec.x * factor, vec.y * factor, vec.z * factor)
 end
 
-local function get_dot(lhs, rhs)
+function get_dot(lhs, rhs)
     return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z
 end
 
@@ -26,7 +26,7 @@ local function get_cross(lhs, rhs)
     return new_vec(lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z, lhs.x * rhs.y - lhs.y * rhs.x)
 end
 
-local function get_length(vec)
+function get_length(vec)
     return math.sqrt(get_dot(vec, vec))
 end
 
@@ -72,7 +72,7 @@ function new_pose_frame(pos, rot_deg, scale)
     return frame
 end
 
-local function transform_dir(frame, vec)
+function transform_dir(frame, vec)
     return add_vec(add_vec(scale_vec(frame.i, vec.x), scale_vec(frame.j, vec.y)), scale_vec(frame.k, vec.z))
 end
 

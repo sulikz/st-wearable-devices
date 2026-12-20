@@ -1,45 +1,27 @@
 local PICK_SLOTS = 6
 local GLOBAL_SLOTS = 12
 local BUTTON_ROWS = 3
-local DEVICE_SLOTS = 10
-local SECTION_SLOTS = 6
 local CHECK_TEMPLATE = "chk_global1"
 local CHECK_CAPTION_TEMPLATE = "cap_global1"
 local CHECK_CAPTION_GAP = 30
 local CHECK_CAPTION_DROP = 2
-local LAYOUTS = {
-    player = {
-        xml = "ui_wd_gui.xml",
-        device_slots = DEVICE_SLOTS,
-        section_slots = 0,
-        row_slots = 17,
-        pick_slots = PICK_SLOTS,
-        width = 574,
-        rows_y = 104,
-        rows_pitch = 30,
-        buttons_y = 256,
-        buttons_pitch = 30,
-        buttons_height = 26,
-        globals_bottom = 268,
-    },
-    dev = {
-        xml = "ui_wd_gui_dev.xml",
-        device_slots = DEVICE_SLOTS,
-        section_slots = SECTION_SLOTS,
-        row_slots = 9,
-        pick_slots = PICK_SLOTS,
-        width = 654,
-        rows_y = 168,
-        rows_pitch = 46,
-        buttons_y = 214,
-        buttons_pitch = 46,
-        buttons_height = 28,
-        globals_bottom = 332,
-    },
+local DEV_LAYOUT = {
+    xml = "ui_wd_gui_dev.xml",
+    device_slots = 10,
+    section_slots = 6,
+    row_slots = 9,
+    pick_slots = PICK_SLOTS,
+    width = 654,
+    rows_y = 168,
+    rows_pitch = 46,
+    buttons_y = 214,
+    buttons_pitch = 46,
+    buttons_height = 28,
+    globals_bottom = 332,
 }
 
-function get_layouts()
-    return LAYOUTS
+function get_dev_layout()
+    return DEV_LAYOUT
 end
 
 local POSE_SLOTS = 3
@@ -58,6 +40,9 @@ local LTX_SECTION = "wd_gui"
 local POSE_KEY = "pose"
 local SPEED_KEY = "anm_speed_"
 local SPEED_STEP = 5
+local SPEED_TAB = "anim_speed"
+local SPEED_BASE = 100
+local RESET_EPSILON = 1e-6
 local FREE_POSE = "free"
 
 local SPEED_MODES = {}
@@ -75,7 +60,6 @@ end
 
 local pose = DEFAULT_POSE
 local anm_speed = {}
-local anm_speed_dirty = false
 
 local devices = {}
 local tabs = {}
@@ -87,6 +71,7 @@ local global_by_id = {}
 GUI = nil
 
 local active_tab = "model"
+local edited_rows = {}
 local dev_mode = false
 local DEV_SWITCH_SECTION = "wd_gui"
 local DEV_MODE_KEY = "dev_mode"
@@ -101,7 +86,7 @@ function get_step_scale()
     return is_fine_step() and FINE_STEP_SCALE or 1
 end
 
-local function resolve(value)
+function resolve(value)
     if type(value) == "function" then
         return value()
     end
@@ -111,8 +96,6 @@ end
 local function add_step(current, delta)
     return current + delta
 end
-
-FOREARM_POSITION_LABEL = "st_wd_gui_forearm_position"
 
 function get_mm_text(metres)
     return string.format(game.translate_string("st_wd_gui_millimeters"), metres * 1000)
@@ -157,6 +140,7 @@ function new_enum(options, current, value_at, opts)
         end,
         no_apply = opts.no_apply,
         is_shown = opts.is_shown,
+        off_hint = opts.off_hint,
     }
 end
 
@@ -208,10 +192,18 @@ function register_tab(spec)
         end
         slot_count = slot_count + 1 + widest
     end
-    local row_slots = LAYOUTS[spec.dev and "dev" or "player"].row_slots
     assert(
-        slot_count <= row_slots,
-        "wd_gui: tab '" .. tostring(spec.id) .. "' needs " .. slot_count .. " row slots, xml pool is " .. row_slots
+        spec.dev or not picker,
+        "wd_gui: player tab '" .. tostring(spec.id) .. "' has a picker, only dev tabs draw one"
+    )
+    assert(
+        not spec.dev or slot_count <= DEV_LAYOUT.row_slots,
+        "wd_gui: tab '"
+            .. tostring(spec.id)
+            .. "' needs "
+            .. slot_count
+            .. " row slots, xml pool is "
+            .. DEV_LAYOUT.row_slots
     )
     if not tabs[spec.id] then
         tab_order[#tab_order + 1] = spec.id
@@ -225,6 +217,10 @@ function get_tab_list()
         list[#list + 1] = tabs[id]
     end
     return list
+end
+
+function get_tab(id)
+    return tabs[id]
 end
 
 function get_device(id)
@@ -259,13 +255,23 @@ function set_global(id, on)
     end
 end
 
-local function persist_settings()
-    anm_speed_dirty = false
-    local section = { [POSE_KEY] = pose }
-    for key, percent in pairs(anm_speed) do
-        section[key] = tostring(percent)
+local stored_settings = {}
+
+local function update_settings(changes)
+    for key, value in pairs(changes) do
+        stored_settings[key] = value
     end
-    return wd_store.update({ [LTX_SECTION] = section })
+    return wd_store.update({ [LTX_SECTION] = stored_settings })
+end
+
+local function save_speeds(names)
+    local changes = {}
+    for key, percent in pairs(anm_speed) do
+        if not names or names[key] then
+            changes[key] = tostring(percent)
+        end
+    end
+    return update_settings(changes)
 end
 
 local function load_speeds(section)
@@ -283,7 +289,11 @@ local function load_settings()
         pose = section[POSE_KEY]
     end
     anm_speed = load_speeds(section)
-    anm_speed_dirty = false
+    stored_settings = { [POSE_KEY] = section[POSE_KEY] }
+    for _, entry in ipairs(SPEED_MODES) do
+        local key = SPEED_KEY .. entry.id
+        stored_settings[key] = section[key]
+    end
 end
 
 function get_pose()
@@ -294,12 +304,16 @@ function is_pose_free()
     return pose == FREE_POSE
 end
 
+function preview_pose(mode)
+    pose = mode
+end
+
 function set_pose(mode)
     if not POSE_BY_ID[mode] then
         return false
     end
-    pose = mode
-    return persist_settings()
+    preview_pose(mode)
+    return update_settings({ [POSE_KEY] = mode })
 end
 
 function get_anm_speed(mode)
@@ -316,19 +330,11 @@ function set_anm_speed(mode, percent)
         return false
     end
     anm_speed[SPEED_KEY .. mode] = clamp(percent, entry.min, entry.max)
-    anm_speed_dirty = true
     return true
 end
 
 function get_anm_speed_scale(mode)
     return 1 + get_anm_speed(mode) / 100
-end
-
-function save_anm_speed()
-    if not anm_speed_dirty then
-        return true
-    end
-    return persist_settings()
 end
 
 local function get_active_device()
@@ -385,7 +391,7 @@ local function get_slot_rows(tab_id)
     return append_rows(slots, picker.rows(picker.get()))
 end
 
-local function get_restore_rows(tab_id)
+function get_tab_rows(tab_id)
     local tab_spec = tabs[tab_id]
     local picker = tab_spec and tab_spec.picker
     local rows = get_static_rows(tab_spec)
@@ -407,12 +413,52 @@ function get_active_tab()
     return active_tab
 end
 
+function set_active_tab(tab_id)
+    active_tab = tab_id
+end
+
+local function get_row_key(name, comp)
+    return comp and name .. "#" .. comp or name
+end
+
+function is_tab_edited(tab_id)
+    return edited_rows[tab_id] ~= nil
+end
+
+function is_row_edited(tab_id, row)
+    local edited = edited_rows[tab_id]
+    return edited ~= nil and edited[get_row_key(row[1], row[2])] == true
+end
+
+function mark_edited(name, comp)
+    local edited = edited_rows[active_tab] or {}
+    edited[get_row_key(name, comp)] = true
+    edited_rows[active_tab] = edited
+end
+
+function clear_tab_edited(tab_id)
+    edited_rows[tab_id] = nil
+end
+
+local function clear_edited_rows(tab_id, rows)
+    local edited = edited_rows[tab_id]
+    if not edited then
+        return
+    end
+    for _, row in ipairs(rows) do
+        edited[get_row_key(row[1], row[2])] = nil
+    end
+    if next(edited) == nil then
+        clear_tab_edited(tab_id)
+    end
+end
+
 function run_in_tab(tab_id, fn, ...)
     local previous = active_tab
     active_tab = tab_id
-    local result = fn(...)
+    local result, second = fn(...)
     active_tab = previous
-    return result
+    return result, second
 end
 
 function get_field(name, comp)
@@ -453,12 +499,12 @@ local function set_value(name, comp, value)
     end
 end
 
-local function get_field_desc(name)
+function get_field_desc(name)
     local device = get_active_device()
     return device and device.fields[name]
 end
 
-local function run_field_callbacks(definition)
+local function apply_field(definition)
     if not definition.no_apply then
         local on_apply = get_active_device().on_apply
         if on_apply then
@@ -468,6 +514,11 @@ local function run_field_callbacks(definition)
     if definition.on_change then
         definition.on_change()
     end
+end
+
+local function run_field_callbacks(definition, name, comp)
+    mark_edited(name, comp)
+    apply_field(definition)
 end
 
 local function get_range(definition)
@@ -495,16 +546,34 @@ function nudge_field(name, comp, delta)
         new_value = clamp_to_range(definition, definition.apply(get_field(name, comp), delta))
         set_value(name, comp, new_value)
     end
-    run_field_callbacks(definition)
+    run_field_callbacks(definition, name, comp)
     return new_value
 end
 
-function get_field_text(name, comp)
+function get_value_text(name, value)
     local definition = get_field_desc(name)
     if definition and definition.text then
-        return definition.text(get_field(name, comp))
+        return definition.text(value)
     end
-    return string.format("%.4f", get_field(name, comp))
+    return string.format("%.4f", value)
+end
+
+function get_field_text(name, comp)
+    return get_value_text(name, get_field(name, comp))
+end
+
+local function get_tab_field(tab_id, name)
+    return devices[tabs[tab_id].device].fields[name]
+end
+
+function is_field_shown(tab_id, name)
+    local definition = get_tab_field(tab_id, name)
+    return not (definition and definition.is_shown) or definition.is_shown()
+end
+
+function get_field_off_hint(tab_id, name)
+    local definition = get_tab_field(tab_id, name)
+    return definition and definition.off_hint
 end
 
 function get_field_widget(name)
@@ -512,12 +581,22 @@ function get_field_widget(name)
     return (definition and definition.widget) or "slider"
 end
 
-local function get_check(name)
+function get_check(name)
     return get_field_desc(name).get() and true or false
 end
 
-local function set_check(name, on)
+function set_check(name, on)
     get_field_desc(name).set(on)
+    mark_edited(name)
+end
+
+function get_field_choices(name)
+    local definition = get_field_desc(name)
+    local labels = {}
+    for index, label in ipairs(definition.options()) do
+        labels[index] = game.translate_string(label)
+    end
+    return labels, definition.current()
 end
 
 function get_field_range(name)
@@ -535,7 +614,7 @@ function set_field(name, comp, value)
     end
     value = clamp_to_range(definition, value)
     set_value(name, comp, value)
-    run_field_callbacks(definition)
+    run_field_callbacks(definition, name, comp)
     return value
 end
 
@@ -546,8 +625,17 @@ function select_field(name, item_index)
     end
     local value = definition.value_at(item_index)
     set_value(name, nil, value)
-    run_field_callbacks(definition)
+    run_field_callbacks(definition, name)
     return value
+end
+
+function get_choice_value(name, item_index)
+    return get_field_desc(name).value_at(item_index)
+end
+
+function preview_field(name, value)
+    set_value(name, nil, value)
+    apply_field(get_field_desc(name))
 end
 
 local function get_row_hooks(device, rows, key)
@@ -563,13 +651,10 @@ local function get_row_hooks(device, rows, key)
     return hooks
 end
 
-function restore_tab(tab_id, source_name)
-    active_tab = tab_id
-    local tab_spec = tabs[tab_id]
-    local device = devices[tab_spec.device]
-    local source = (source_name == "default") and resolve(device.defaults) or resolve(device.saved)
+local function restore_active_rows(rows, source_name)
+    local device = get_active_device()
+    local source = resolve(device[source_name == "default" and "defaults" or "saved"]) or EMPTY_ROWS
     local store = resolve(device.store)
-    local rows = get_restore_rows(tab_id)
     for _, row in ipairs(rows) do
         local name, comp = row[1], row[2]
         local value = source[name]
@@ -593,13 +678,68 @@ function restore_tab(tab_id, source_name)
     for _, on_change in ipairs(get_row_hooks(device, rows, "on_change")) do
         on_change()
     end
-    if GUI then
+    if source_name == "default" then
+        for _, row in ipairs(rows) do
+            mark_edited(row[1], row[2])
+        end
+    else
+        clear_edited_rows(active_tab, rows)
+    end
+end
+
+function restore_rows(tab_id, rows, source_name)
+    run_in_tab(tab_id, restore_active_rows, rows, source_name)
+end
+
+local function get_field_default(name)
+    local device = get_active_device()
+    local definition = device.fields[name]
+    local default = definition and definition.default
+    if default == nil then
+        default = (resolve(device.defaults) or EMPTY_ROWS)[name]
+    end
+    return default
+end
+
+local function is_active_row_off_default(row)
+    local name, comp = row[1], row[2]
+    local default = get_field_default(name)
+    if comp and type(default) == "table" then
+        default = default[comp]
+    end
+    local value = get_field(name, comp)
+    if type(default) == "number" and type(value) == "number" then
+        return math.abs(value - default) > RESET_EPSILON
+    end
+    return default ~= nil and type(default) ~= "table" and value ~= default
+end
+
+function get_default_text(name)
+    local default = get_field_default(name)
+    if default == nil then
+        return nil
+    end
+    return get_value_text(name, default)
+end
+
+function get_field_conflict(name)
+    local definition = get_field_desc(name)
+    return definition.get_conflict and definition.get_conflict()
+end
+
+function is_row_off_default(tab_id, row)
+    return run_in_tab(tab_id, is_active_row_off_default, row)
+end
+
+function refresh_window()
+    if is_open() then
         GUI:refresh_tab_view()
     end
 end
 
-local function get_layout()
-    return dev_mode and LAYOUTS.dev or LAYOUTS.player
+function restore_tab(tab_id, source_name)
+    restore_rows(tab_id, get_tab_rows(tab_id), source_name)
+    refresh_window()
 end
 
 local function is_tab_listed(tab_id)
@@ -611,6 +751,10 @@ local function is_device_worn(device)
         return true
     end
     return device.is_worn() and true or false
+end
+
+function is_tab_worn(tab_id)
+    return is_device_worn(devices[tabs[tab_id].device])
 end
 
 function apply_worn_devices()
@@ -668,17 +812,6 @@ local function get_device_label(device_id)
     return (device and device.label) or device_id
 end
 
-local function get_default_section(device_id)
-    local first
-    for _, tab_id in ipairs(get_sections_of(device_id)) do
-        first = first or tab_id
-        if tabs[tab_id].default then
-            return tab_id
-        end
-    end
-    return first
-end
-
 local function pick_tab()
     if
         active_tab
@@ -689,7 +822,26 @@ local function pick_tab()
         return active_tab
     end
     local first_device = get_device_order()[1]
-    return first_device and get_default_section(first_device) or nil
+    return first_device and get_sections_of(first_device)[1] or nil
+end
+
+function is_dev_mode()
+    return dev_mode
+end
+
+function is_dev_mode_allowed()
+    return ini_sys:r_bool_ex(DEV_SWITCH_SECTION, DEV_MODE_KEY, false)
+end
+
+function set_dev_mode(on)
+    if on and not is_dev_mode_allowed() then
+        return
+    end
+    dev_mode = on
+    if is_open() then
+        GUI:on_close()
+    end
+    toggle()
 end
 
 class("UIWdGui")(CUIScriptWnd)
@@ -700,7 +852,6 @@ function UIWdGui:__init()
     self.slot_rows = EMPTY_ROWS
     self.refreshing = false
     self.swallow_toggle_key = false
-    self.autosave_tabs = {}
     self:init_controls()
 end
 
@@ -713,16 +864,15 @@ function UIWdGui:init_controls()
     self:SetWndRect(Frect():set(0, 0, 1024, 768))
     self:SetAutoDelete(true)
 
-    local layout = get_layout()
     local xml = CScriptXmlInit()
-    xml:ParseFile(layout.xml)
+    xml:ParseFile(DEV_LAYOUT.xml)
 
     self.back = xml:InitStatic("background", self)
     self.title = xml:InitStatic("title", self.back)
-    self:refresh_title()
+    self.title:TextControl():SetText(game.translate_string("st_wd_gui_title") .. " - Dev")
 
     self.device_buttons = {}
-    for device_index = 1, layout.device_slots do
+    for device_index = 1, DEV_LAYOUT.device_slots do
         local button = xml:Init3tButton("btn_device" .. device_index, self.back)
         self:Register(button, "btn_device" .. device_index)
         self:AddCallback("btn_device" .. device_index, ui_events.BUTTON_CLICKED, function()
@@ -731,7 +881,7 @@ function UIWdGui:init_controls()
         self.device_buttons[device_index] = button
     end
     self.section_buttons = {}
-    for section_index = 1, layout.section_slots do
+    for section_index = 1, DEV_LAYOUT.section_slots do
         local button = xml:Init3tButton("btn_section" .. section_index, self.back)
         self:Register(button, "btn_section" .. section_index)
         self:AddCallback("btn_section" .. section_index, ui_events.BUTTON_CLICKED, function()
@@ -742,7 +892,7 @@ function UIWdGui:init_controls()
 
     self.pick_buttons = {}
     self.pick_base = {}
-    for pick_index = 1, layout.pick_slots do
+    for pick_index = 1, DEV_LAYOUT.pick_slots do
         local button = xml:Init3tButton("btn_pick" .. pick_index, self.back)
         self:Register(button, "btn_pick" .. pick_index)
         self:AddCallback("btn_pick" .. pick_index, ui_events.BUTTON_CLICKED, function()
@@ -753,7 +903,7 @@ function UIWdGui:init_controls()
     end
 
     self.rows = {}
-    for row_index = 1, layout.row_slots do
+    for row_index = 1, DEV_LAYOUT.row_slots do
         local row = {}
         row.cap = xml:InitStatic("cap_r" .. row_index, self.back)
         row.val = xml:InitStatic("val_r" .. row_index, self.back)
@@ -777,28 +927,6 @@ function UIWdGui:init_controls()
         self:AddCallback("track_r" .. row_index, ui_events.BUTTON_CLICKED, function()
             self:on_slide(row_index)
         end, self)
-        row.rv = xml:Init3tButton("btn_r" .. row_index .. "_rv", self.back)
-        xml:InitStatic("ico_revert", row.rv)
-        self:Register(row.rv, "btn_r" .. row_index .. "_rv")
-        self:AddCallback("btn_r" .. row_index .. "_rv", ui_events.BUTTON_CLICKED, function()
-            self:on_revert(row_index)
-        end, self)
-        row.ex = xml:Init3tButton("btn_r" .. row_index .. "_ex", self.back)
-        xml:InitStatic("ico_export", row.ex)
-        self:Register(row.ex, "btn_r" .. row_index .. "_ex")
-        self:AddCallback("btn_r" .. row_index .. "_ex", ui_events.BUTTON_CLICKED, function()
-            self:on_export(row_index)
-        end, self)
-        local revert_pos = row.rv:GetWndPos()
-        row.actions_x = revert_pos.x
-        row.actions_y = revert_pos.y
-        row.actions_pitch = row.ex:GetWndPos().x - row.actions_x
-        row.dl = xml:Init3tButton("btn_r" .. row_index .. "_dl", self.back)
-        xml:InitStatic("ico_delete", row.dl)
-        self:Register(row.dl, "btn_r" .. row_index .. "_dl")
-        self:AddCallback("btn_r" .. row_index .. "_dl", ui_events.BUTTON_CLICKED, function()
-            self:on_delete(row_index)
-        end, self)
         self:init_check(xml, row, row_index)
         self.rows[row_index] = row
     end
@@ -811,8 +939,6 @@ function UIWdGui:init_controls()
     self:AddCallback("btn_reset", ui_events.BUTTON_CLICKED, function()
         self:restore_tab_view("saved")
     end, self)
-    self.status = xml:InitStatic("status", self.back)
-    self.status:Show(false)
     self.btn_default = xml:Init3tButton("btn_default", self.back)
     self:Register(self.btn_default, "btn_default")
     self:AddCallback("btn_default", ui_events.BUTTON_CLICKED, function()
@@ -867,28 +993,6 @@ end
 local function get_pick_label(label, picked)
     local text = game.translate_string(label)
     return picked and ("[" .. text .. "]") or text
-end
-
-function UIWdGui:refresh_title()
-    local title = game.translate_string("st_wd_gui_title")
-    self.title:TextControl():SetText(dev_mode and title .. " - Dev" or title)
-end
-
-function is_dev_mode()
-    return dev_mode
-end
-
-function is_dev_mode_allowed()
-    return ini_sys:r_bool_ex(DEV_SWITCH_SECTION, DEV_MODE_KEY, false)
-end
-
-function UIWdGui:set_dev_mode(on)
-    if on and not is_dev_mode_allowed() then
-        return
-    end
-    dev_mode = on and true or false
-    self:on_close()
-    toggle()
 end
 
 function UIWdGui:refresh_pose_buttons()
@@ -954,7 +1058,6 @@ function UIWdGui:sync_pickers()
 end
 
 function UIWdGui:refresh_tab_view()
-    self.delete_armed = nil
     self:refresh_values()
     self:layout_footer()
 end
@@ -962,13 +1065,8 @@ end
 function UIWdGui:set_tab(tab_id)
     self.refreshing = true
     self.tab = tab_id
-    self.status:Show(false)
     if tab_id then
         active_tab = tab_id
-    end
-    local tab_spec = tabs[tab_id]
-    if tab_spec and tab_spec.autosave then
-        self.autosave_tabs[tab_id] = true
     end
     self:sync_pickers()
     self:refresh_picks()
@@ -981,7 +1079,7 @@ function UIWdGui:on_device(index)
     if not device_id then
         return
     end
-    self:set_tab(get_default_section(device_id))
+    self:set_tab(get_sections_of(device_id)[1])
 end
 
 function UIWdGui:on_section(index)
@@ -1005,8 +1103,7 @@ function UIWdGui:refresh_picks()
     local tab_spec = tabs[self.tab]
     local picker = tab_spec and tab_spec.picker
     local current = picker and picker.get()
-    local layout = get_layout()
-    local pick_y = layout.rows_y + layout.rows_pitch * (get_picker_slot(tab_spec) - 1)
+    local pick_y = DEV_LAYOUT.rows_y + DEV_LAYOUT.rows_pitch * (get_picker_slot(tab_spec) - 1)
     for pick_index = 1, #self.pick_buttons do
         local button = self.pick_buttons[pick_index]
         local pick = picks[pick_index]
@@ -1047,9 +1144,6 @@ function UIWdGui:refresh_rows()
             row.cyc:Show(false)
             row.chk:Show(false)
             row.chk_cap:Show(false)
-            row.rv:Show(false)
-            row.ex:Show(false)
-            row.dl:Show(false)
         else
             local name, comp = field[1], field[2]
             local widget = get_field_widget(name)
@@ -1069,20 +1163,6 @@ function UIWdGui:refresh_rows()
             row.track:Show(is_slider)
             row.val:Show(is_slider)
             row.cyc:Show(is_cycle)
-            local definition = get_field_desc(name)
-            local can_revert = definition and definition.can_revert
-            row.rv:Show(can_revert and can_revert() or false)
-            local can_export = definition and definition.can_export
-            row.ex:Show(can_export and can_export() or false)
-            local can_delete = definition and definition.can_delete
-            row.dl:Show(can_delete and can_delete() or false)
-            local slot = 0
-            for _, button in ipairs({ row.rv, row.ex, row.dl }) do
-                if button:IsShown() then
-                    button:SetWndPos(vector2():set(row.actions_x + slot * row.actions_pitch, row.actions_y))
-                    slot = slot + 1
-                end
-            end
             if is_slider then
                 local low, high = get_field_range(name)
                 if low and high then
@@ -1120,7 +1200,6 @@ function UIWdGui:on_slide(row_index)
     if not field then
         return
     end
-    self.delete_armed = nil
     set_field(field[1], field[2], self.rows[row_index].track:GetFValue())
     local definition = get_field_desc(field[1])
     if definition and definition.refresh_rows then
@@ -1128,56 +1207,6 @@ function UIWdGui:on_slide(row_index)
         return
     end
     self.rows[row_index].val:TextControl():SetText(get_field_text(field[1], field[2]))
-end
-
-function UIWdGui:show_status(text)
-    self.status:TextControl():SetText(text)
-    self.status:Show(true)
-    self:layout_footer()
-end
-
-function UIWdGui:get_offered_field(row_index, can_name)
-    local field = self:get_row_field(row_index)
-    local definition = field and get_field_desc(field[1])
-    local can = definition and definition[can_name]
-    if not can or not can() then
-        return nil
-    end
-    return definition, field[1]
-end
-
-function UIWdGui:on_export(row_index)
-    local definition = self:get_offered_field(row_index, "can_export")
-    if not definition then
-        return
-    end
-    self:show_status(definition.export())
-end
-
-function UIWdGui:on_delete(row_index)
-    local definition, name = self:get_offered_field(row_index, "can_delete")
-    if not definition then
-        return
-    end
-    if self.delete_armed == name then
-        local text = definition.delete()
-        self:refresh_tab_view()
-        self:show_status(text)
-        return
-    end
-    local text = definition.confirm_delete()
-    self:refresh_tab_view()
-    self.delete_armed = name
-    self:show_status(text)
-end
-
-function UIWdGui:on_revert(row_index)
-    local definition = self:get_offered_field(row_index, "can_revert")
-    if not definition then
-        return
-    end
-    definition.revert()
-    self:refresh_tab_view()
 end
 
 function UIWdGui:on_check(row_index)
@@ -1193,52 +1222,62 @@ function UIWdGui:on_check(row_index)
     self:refresh_tab_view()
 end
 
-function UIWdGui:is_save_blocked()
-    local tab_spec = tabs[self.tab]
-    return (tab_spec and tab_spec.dev and not wd_config.is_using_saved_positions()) and true or false
-end
-
 function UIWdGui:layout_footer()
-    local layout = get_layout()
     local globals = self:is_globals_tab()
-    local tab_spec = tabs[self.tab]
-    local has_buttons = tab_spec ~= nil and not globals and not tab_spec.autosave
-    self.btn_save:Show(has_buttons and not self:is_save_blocked())
+    local has_buttons = tabs[self.tab] ~= nil and not globals
+    self.btn_save:Show(has_buttons and wd_config.is_using_saved_positions())
     self.btn_reset:Show(has_buttons)
     self.btn_default:Show(has_buttons)
-    local rows_bottom = layout.rows_y + layout.rows_pitch * (#self.slot_rows - 1) + 26
+    local rows_bottom = DEV_LAYOUT.rows_y + DEV_LAYOUT.rows_pitch * (#self.slot_rows - 1) + 26
     local buttons_bottom = has_buttons
-            and layout.buttons_y + layout.buttons_pitch * (BUTTON_ROWS - 1) + layout.buttons_height
+            and DEV_LAYOUT.buttons_y + DEV_LAYOUT.buttons_pitch * (BUTTON_ROWS - 1) + DEV_LAYOUT.buttons_height
         or rows_bottom
-    local content_bottom = globals and layout.globals_bottom or math.max(rows_bottom, buttons_bottom)
-    if self.status:IsShown() then
-        self.status:SetWndPos(vector2():set(self.status:GetWndPos().x, rows_bottom + 8))
-        content_bottom = math.max(content_bottom, rows_bottom + 8 + self.status:GetHeight())
-    end
-    self.back:SetWndSize(vector2():set(layout.width, content_bottom + 14))
+    local content_bottom = globals and DEV_LAYOUT.globals_bottom or math.max(rows_bottom, buttons_bottom)
+    self.back:SetWndSize(vector2():set(DEV_LAYOUT.width, content_bottom + 14))
 end
 
-local function get_row_names(tab_id)
+local function get_row_names(rows)
     local names = {}
-    for _, row in ipairs(get_restore_rows(tab_id)) do
+    for _, row in ipairs(rows) do
         names[row[1]] = true
     end
     return names
 end
 
-function save_tab(tab_id, rows_only)
-    local tab_spec = tabs[tab_id]
-    local device = tab_spec and devices[tab_spec.device]
-    if not device then
-        return
+local function save_fields(tab_id, rows, names)
+    local device = devices[tabs[tab_id].device]
+    local save_device = device.save_global or device.save
+    if save_device then
+        if save_device(names) == false then
+            return
+        end
     end
-    if device.save_global then
-        device.save_global(rows_only and get_row_names(tab_id) or nil)
-    elseif device.save then
-        device.save()
-    end
-    for _, save in ipairs(get_row_hooks(device, get_restore_rows(tab_id), "save")) do
+    for _, save in ipairs(get_row_hooks(device, rows, "save")) do
         save()
+    end
+    clear_edited_rows(tab_id, rows)
+end
+
+function save_rows(tab_id, rows)
+    save_fields(tab_id, rows, get_row_names(rows))
+end
+
+function save_tab(tab_id)
+    save_rows(tab_id, get_tab_rows(tab_id))
+end
+
+function save_edited()
+    for tab_id in pairs(edited_rows) do
+        local rows = {}
+        local is_dev = tabs[tab_id].dev
+        for _, row in ipairs(get_tab_rows(tab_id)) do
+            if not is_dev and is_row_edited(tab_id, row) then
+                rows[#rows + 1] = row
+            end
+        end
+        if #rows > 0 then
+            save_rows(tab_id, rows)
+        end
     end
 end
 
@@ -1250,35 +1289,48 @@ function UIWdGui:restore_tab_view(source_name)
     restore_tab(self.tab, source_name)
 end
 
-function UIWdGui:on_close()
-    save_anm_speed()
-    for tab_id in pairs(self.autosave_tabs) do
-        save_tab(tab_id, true)
+function close_window(window)
+    if window:IsShown() then
+        window:HideDialog()
     end
-    if self:IsShown() then
-        self:HideDialog()
-    end
+    window.swallow_toggle_key = false
     GUI = nil
     Unregister_UI("UIWdGui")
 end
 
+function on_window_key(window, dik)
+    if dik == DIK_keys.DIK_ESCAPE then
+        window:on_close()
+        return true
+    elseif dik == DIK_keys.DIK_K and wd_mcm.is_mod_held("alt") then
+        if is_dev_mode_allowed() then
+            window:on_close()
+            set_dev_mode(not dev_mode)
+        end
+        return true
+    elseif dik == wd_mcm.get_gui_key_dik() then
+        if window.swallow_toggle_key then
+            window.swallow_toggle_key = false
+        else
+            window:on_close()
+        end
+        return true
+    end
+    return false
+end
+
+function UIWdGui:on_open()
+    self:set_tab(pick_tab())
+end
+
+function UIWdGui:on_close()
+    close_window(self)
+end
+
 function UIWdGui:OnKeyboard(dik, action)
     local result = CUIScriptWnd.OnKeyboard(self, dik, action)
-    if action == ui_events.WINDOW_KEY_PRESSED then
-        if dik == DIK_keys.DIK_ESCAPE then
-            self:on_close()
-            return true
-        elseif dik == DIK_keys.DIK_K and wd_mcm.is_mod_held("alt") then
-            self:set_dev_mode(not dev_mode)
-            return true
-        elseif dik == wd_mcm.get_gui_key_dik() then
-            if self.swallow_toggle_key then
-                self.swallow_toggle_key = false
-            else
-                self:on_close()
-            end
-            return true
-        end
+    if action == ui_events.WINDOW_KEY_PRESSED and on_window_key(self, dik) then
+        return true
     end
     return result
 end
@@ -1288,27 +1340,25 @@ function is_open()
 end
 
 function is_dragging()
-    return is_open() and key_state(DIK_keys.MOUSE_1) ~= 0
-end
-
-function show_tab(tab_id)
-    if is_open() and tabs[tab_id] then
-        GUI:set_tab(tab_id)
-    end
+    return key_state(DIK_keys.MOUSE_1) ~= 0 and (is_open() or wd_customize.is_open())
 end
 
 function toggle()
     if is_open() then
         GUI:on_close()
-        return
+        return nil
+    end
+    if not dev_mode and wd_menu_pages.get_current().is_loadout then
+        return wd_customize.toggle()
     end
     if GUI == nil then
-        GUI = UIWdGui()
+        GUI = dev_mode and UIWdGui() or wd_menu.get_window()
     end
-    GUI:set_tab(GUI.tab)
+    GUI:on_open()
     GUI:ShowDialog(false)
     Unregister_UI("UIWdGui")
     Register_UI("UIWdGui", "wd_gui")
+    return GUI
 end
 
 function on_key_press(key)
@@ -1319,14 +1369,10 @@ function on_key_press(key)
     if not wd_mcm.is_gui_mod_held() then
         return
     end
-    toggle()
-    if is_open() then
-        GUI.swallow_toggle_key = true
+    local opened = toggle()
+    if opened then
+        opened.swallow_toggle_key = true
     end
-end
-
-local function mark_anm_speed_dirty()
-    anm_speed_dirty = true
 end
 
 local function new_speed_slider(entry)
@@ -1336,9 +1382,8 @@ local function new_speed_slider(entry)
         return (delta < 0) and math.floor(stepped) or math.ceil(stepped)
     end
     slider.text = function(percent)
-        return string.format("%+d%%", percent)
+        return string.format("%d%%", percent + SPEED_BASE)
     end
-    slider.on_change = mark_anm_speed_dirty
     return slider
 end
 
@@ -1351,7 +1396,7 @@ local function get_speed_defaults()
 end
 
 local function get_speed_saved()
-    return load_speeds(wd_store.read()[LTX_SECTION] or {})
+    return load_speeds(stored_settings)
 end
 
 local function register_anim()
@@ -1360,24 +1405,21 @@ local function register_anim()
     for _, entry in ipairs(SPEED_MODES) do
         local key = SPEED_KEY .. entry.id
         fields[key] = new_speed_slider(entry)
-        rows[#rows + 1] = { key, nil, SPEED_STEP, entry.label }
+        rows[#rows + 1] = { key, nil, SPEED_STEP, entry.label, entry.label .. "_desc" }
     end
     register_device({
         id = "anim",
-        label = "st_wd_gui_anim_speed",
-        rank = 4,
         store = function()
             return anm_speed
         end,
         saved = get_speed_saved,
         defaults = get_speed_defaults,
-        save = persist_settings,
+        save = save_speeds,
         fields = fields,
     })
     register_tab({
         device = "anim",
-        id = "anim_speed",
-        label = "st_wd_gui_anim_speed",
+        id = SPEED_TAB,
         rows = rows,
     })
 end

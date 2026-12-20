@@ -20,7 +20,6 @@ local STRAP_KEY_FORMAT = "%s|%.6f|%.6f|%.6f|%.6f|%.6g|%.6g|%d"
 local AXIS_TILT_FORMAT = "the watch band is turned more than %g degrees off the tube axis"
 local NO_FIT = { x = 0, y = 0, slide = 0 }
 local SCALE_KEY = "bare_scale"
-local SCALE_LABEL = "st_wd_gui_scale"
 local SCALE_STEP = 0.001
 
 local floor = math.floor
@@ -83,7 +82,7 @@ function add_gui_rows(fields, rows, config)
     local scale = wd_gui.new_slider(limits[1], limits[2])
     scale.is_shown = is_active
     fields[SCALE_KEY] = scale
-    rows[#rows + 1] = { SCALE_KEY, nil, SCALE_STEP, SCALE_LABEL }
+    rows[#rows + 1] = { SCALE_KEY, nil, SCALE_STEP }
 end
 
 local function get_slid_pose(transforms, position)
