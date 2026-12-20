@@ -8,7 +8,7 @@
 #define WD_BODY_HATCH_PITCH	13.9
 #endif
 #ifndef WD_BODY_HATCH_LIGHT
-#define WD_BODY_HATCH_LIGHT	0.505
+#define WD_BODY_HATCH_LIGHT	0
 #endif
 
 float get_body_hatch ( float2 panel )
@@ -16,7 +16,7 @@ float get_body_hatch ( float2 panel )
 	float2 art	= (panel - PANEL_ORIGIN) / PANEL_SIZE * PANEL_ART;
 	float run	= (art.x + art.y) / WD_BODY_HATCH_PITCH;
 	float phase	= frac( run );
-	float edge	= 0.05;
+	float edge	= 1e-4;
 	float inside	= phase < WD_BODY_HATCH_LIGHT ? min( phase, WD_BODY_HATCH_LIGHT - phase ) : -min( phase - WD_BODY_HATCH_LIGHT, 1.0 - phase );
 	return saturate( inside / edge + 0.5 );
 }
