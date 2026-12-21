@@ -1,3 +1,5 @@
+BRACER_SLOT = "bracer"
+
 local DROP_POLL_MS = 200
 
 local NO_BRACER_TEXT = "st_wd_slots_no_bracer"

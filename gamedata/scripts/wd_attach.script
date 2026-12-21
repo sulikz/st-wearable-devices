@@ -235,21 +235,25 @@ local function get_placed_pose(base_frame, pos, rot, scale)
     return kept.pos, kept.rot, kept.scale
 end
 
-local function apply_model_transform(attachment, name, transform)
+function get_model_pose(name, adjust_pose)
+    local transform = transforms[name]
     local pos, rot = transform.model_pos, transform.model_rot
     local scale = transform.model_scale
-    local mount = mounts[name]
-    local base = mount_bases[mount]
+    local base = mount_bases[mounts[name]]
     if base then
         pos = get_lifted_pos(pos, rot, base.lift, scale)
     end
-    local adjust_pose = mount_poses[mount]
     if adjust_pose then
         pos, rot = adjust_pose(pos, rot)
     end
     if base then
         pos, rot, scale = get_placed_pose(base.frame, pos, rot, scale)
     end
+    return pos, rot, scale
+end
+
+local function apply_model_pose(attachment, name)
+    local pos, rot, scale = get_model_pose(name, mount_poses[mounts[name]])
     attachment:set_position(pos[1], pos[2], pos[3])
     attachment:set_rotation(rot[1], rot[2], rot[3])
     attachment:set_scale(scale)
@@ -260,7 +264,7 @@ local function reapply_mount(mount)
         if attached_mount == mount then
             local attachment = get(name)
             if attachment then
-                apply_model_transform(attachment, name, transforms[name])
+                apply_model_pose(attachment, name)
             end
         end
     end
@@ -552,7 +556,7 @@ function attach(desc)
     if bone and not parent then
         attachment:set_parent_bone(bone)
     end
-    apply_model_transform(attachment, desc.name, transform)
+    apply_model_pose(attachment, desc.name)
     if desc.ui then
         attachment:set_ui(desc.ui)
         if desc.ui_bone then
@@ -591,7 +595,7 @@ function reapply_transforms(name, transform)
         return false
     end
     transforms[name] = transform
-    apply_model_transform(attachment, name, transform)
+    apply_model_pose(attachment, name)
     if ui_on[name] then
         attachment:set_ui_position(transform.ui_pos[1], transform.ui_pos[2], transform.ui_pos[3])
         attachment:set_ui_rotation(transform.ui_rot[1], transform.ui_rot[2], transform.ui_rot[3])

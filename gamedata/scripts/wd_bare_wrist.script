@@ -4,8 +4,8 @@ CLEARANCE = 0.001
 SINK = 0.0025
 SINK_MARGIN = 0.001
 RADIUS_STEP = 0.00025
-ROLL_SPREAD_MIN = math.rad(26)
-ROLL_SPREAD_MAX = math.rad(140)
+ROLL_SPREAD_MIN = math.rad(-106.1815)
+ROLL_SPREAD_MAX = math.rad(7.8185)
 AXIS_TILT_MAX = math.rad(10)
 SLEEVE_KIND = "sleeve_"
 STRAP_KIND = "strap_"
@@ -228,8 +228,7 @@ end
 function get_roll_range()
     local bracer_roll = d_bracer_config.DEFAULTS.model_rot[3]
     local rest = wd_wrist_roll.get_rest_roll_for(bracer_roll)
-    local idle = wd_wrist_roll.get_idle_roll_for(bracer_roll)
-    return min(idle, rest + ROLL_SPREAD_MIN), max(idle, rest + ROLL_SPREAD_MAX)
+    return min(rest, math.rad(bracer_roll) + ROLL_SPREAD_MIN), max(rest, math.rad(bracer_roll) + ROLL_SPREAD_MAX)
 end
 
 local function get_design_sink(job, geometry)
