@@ -1,22 +1,14 @@
 MOUNT = "wrist"
-TWIST_ANM = [[wd\left_wrist_twist.anm]]
 RETURN_MS = 334
 WINDOWS = {
     weapon = {
         [wd_inspect.CLIP_DRAW] = { 0.20, 0.40 },
         [wd_inspect.CLIP_HOLSTER] = { 0.20, 1.00 },
-        [wd_inspect.CLIP_SWITCH] = { 0.07, 0.67 },
     },
     detector = {
         [wd_inspect.CLIP_DRAW] = { 0.20, 0.50 },
         [wd_inspect.CLIP_HOLSTER] = { 0.25, 0.80 },
-        [wd_inspect.CLIP_SWITCH] = { 0.07, 0.67 },
     },
-}
-
-ROOM = {
-    forearm = { lo = math.rad(-99), hi = math.rad(99) },
-    side = { lo = math.rad(-63), hi = math.rad(197) },
 }
 
 BRACER_ROLL_RANGE = { -20, 86 }
@@ -43,9 +35,6 @@ local ENABLED_KEY = "keep_visible"
 local ROLL_KEY = "roll"
 local SLIDE_KEY = "slide"
 local SETTING_DEFAULTS = { [ROLL_KEY] = 0, [SLIDE_KEY] = 0 }
-local TWIST_PART = 1
-local TWIST_UNIT = math.rad(10)
-local FULL_TURN = 2 * math.pi
 local HALF_TURN_RANGE = { -180, 180 }
 
 function new_mount_frame()
@@ -77,23 +66,15 @@ end
 
 local settings = copy_settings({}, SETTING_DEFAULTS)
 local saved = copy_settings({}, SETTING_DEFAULTS)
-local twisted_pose = nil
 local layers_primed = false
-local twist_supported = false
-local applied_twist = 0
 local twist_cache = {}
 local active_source_id = nil
 local seen_clip = nil
 local movement = nil
 local next_tick_at = 0
-local next_room_at = 0
-local target_roll = 0
-local room_lo = nil
-local room_hi = nil
+local weapon_roll = 0
 local applied_roll = 0
-local posed_roll = 0
-local rolled_memo = nil
-local cleared = true
+local had_face = false
 local solved = { roll = 0 }
 
 local function is_enabled()
@@ -118,7 +99,6 @@ end
 function set_enabled(on)
     enabled = on and true or false
     next_tick_at = 0
-    next_room_at = 0
     save_settings()
 end
 
@@ -147,32 +127,45 @@ end
 
 local has_same_axes = wd_transforms.has_same_axes
 
-local function adjust_mount_pose(pos, rot)
-    local memo = rolled_memo
-    if not (memo and memo.roll == posed_roll and has_same_axes(memo.pos, pos) and has_same_axes(memo.rot, rot)) then
-        local rolled_pos, rolled_rot = get_rolled_pose(pos, rot, posed_roll)
-        memo = {
-            roll = posed_roll,
-            pos = { pos[1], pos[2], pos[3] },
-            rot = { rot[1], rot[2], rot[3] },
-            rolled_pos = rolled_pos,
-            rolled_rot = rolled_rot,
-        }
-        rolled_memo = memo
+function get_rolled_mount_pose(mount, pos, rot, roll)
+    if mount == wd_slots.BRACER_SLOT then
+        return pos, { rot[1], rot[2], rot[3] - math.deg(roll) }
     end
-    return memo.rolled_pos, memo.rolled_rot
+    return get_rolled_pose(pos, rot, roll)
 end
 
+local function new_mount_roller(mount)
+    local posed_roll = 0
+    local memo = nil
+    local function adjust_pose(pos, rot)
+        if not (memo and memo.roll == posed_roll and has_same_axes(memo.pos, pos) and has_same_axes(memo.rot, rot)) then
+            local rolled_pos, rolled_rot = get_rolled_mount_pose(mount, pos, rot, posed_roll)
+            memo = {
+                roll = posed_roll,
+                pos = { pos[1], pos[2], pos[3] },
+                rot = { rot[1], rot[2], rot[3] },
+                rolled_pos = rolled_pos,
+                rolled_rot = rolled_rot,
+            }
+        end
+        return memo.rolled_pos, memo.rolled_rot
+    end
+    return function(roll)
+        if math.abs(roll - posed_roll) < APPLY_EPSILON then
+            return
+        end
+        posed_roll = roll
+        wd_attach.set_mount_pose(mount, math.abs(roll) >= APPLY_EPSILON and adjust_pose or nil)
+    end
+end
+
+local roll_bracer = new_mount_roller(wd_slots.BRACER_SLOT)
+local roll_wrist = new_mount_roller(MOUNT)
+
 local function apply_roll(roll)
-    if math.abs(roll - posed_roll) < APPLY_EPSILON then
-        return
-    end
-    posed_roll = roll
-    if math.abs(roll) < APPLY_EPSILON then
-        wd_attach.set_mount_pose(MOUNT, nil)
-        return
-    end
-    wd_attach.set_mount_pose(MOUNT, adjust_mount_pose)
+    local on_bracer = wd_slots.is_bracer_worn()
+    roll_bracer(on_bracer and roll or 0)
+    roll_wrist(on_bracer and 0 or roll)
 end
 
 function get_face_frame(transforms)
@@ -193,14 +186,6 @@ end
 
 function get_rest_roll()
     return get_rest_roll_for(get_banked_transforms().model_rot[3])
-end
-
-function get_idle_roll_for(bracer_roll)
-    return get_rest_roll_for(bracer_roll) + math.rad(d_bracer_config.WATCH_TWIST)
-end
-
-local function get_clip_roll_offset()
-    return -get_rest_roll()
 end
 
 local function new_bracer_frame(transforms)
@@ -308,10 +293,6 @@ function get_source_key(section, idle_anm)
     }
 end
 
-local function get_idle_roll()
-    return get_idle_roll_for(get_banked_transforms().model_rot[3])
-end
-
 local function get_source()
     local actor = db.actor
     local detector = actor:active_detector()
@@ -345,85 +326,35 @@ local function get_solved_roll(twist, face)
     return solved.roll
 end
 
-local function get_room()
-    local lo, hi = nil, nil
-    for slot, room in pairs(ROOM) do
-        if wd_slots.get_mounted(slot) then
-            lo = math.max(lo or room.lo, room.lo)
-            hi = math.min(hi or room.hi, room.hi)
-        end
-    end
-    return lo, hi
-end
-
-local function unwrap_into_room(roll)
-    return room_lo + (roll - room_lo) % FULL_TURN
-end
-
-local function fit_room(roll)
-    local unwrapped = unwrap_into_room(roll)
-    if unwrapped <= room_hi then
-        return wd_compass.normalize_angle(unwrapped)
-    end
-    if unwrapped - room_hi < room_lo + FULL_TURN - unwrapped then
-        return wd_compass.normalize_angle(room_hi)
-    end
-    return room_lo
-end
-
 local function get_roll_limits()
     if wd_slots.is_bracer_worn() then
         return BRACER_ROLL_RANGE[1], BRACER_ROLL_RANGE[2]
     end
-    local idle = get_idle_roll_for(d_bracer_config.DEFAULTS.model_rot[3])
+    local rest = get_rest_roll_for(d_bracer_config.DEFAULTS.model_rot[3])
     local swept_lo, swept_hi = wd_bare_wrist.get_roll_range()
-    return math.deg(swept_lo - idle), math.deg(swept_hi - idle)
+    return math.deg(swept_lo - rest), math.deg(swept_hi - rest)
 end
 
-local function get_rest_goal()
-    local roll = get_idle_roll()
+local function get_chosen_roll()
+    local roll = get_rest_roll()
     if settings[ROLL_KEY] == 0 then
         return roll
     end
-    roll = roll + math.rad(clamp(settings[ROLL_KEY], get_roll_limits()))
-    if room_lo then
-        return fit_room(roll)
-    end
-    return wd_compass.normalize_angle(roll)
+    return wd_compass.normalize_angle(roll + math.rad(clamp(settings[ROLL_KEY], get_roll_limits())))
 end
 
-local function get_roll_bounds()
-    local low, high = get_roll_limits()
-    local room_low, room_high = get_room()
-    if room_low then
-        local idle = room_low + (get_idle_roll() - room_low) % FULL_TURN
-        low, high = math.max(low, math.deg(room_low - idle)), math.min(high, math.deg(room_high - idle))
-    end
-    return low, math.max(low, high)
+function get_view_roll()
+    return enabled and get_rest_roll() or get_chosen_roll()
 end
 
-local function get_roll_turn(from, goal)
-    if room_lo then
-        local start, finish = unwrap_into_room(from), unwrap_into_room(goal)
-        if start <= room_hi and finish <= room_hi then
-            return finish - start
-        end
-    end
-    return wd_compass.normalize_angle(goal - from)
-end
-
-local function refresh_target(face, source)
-    target_roll = get_idle_roll()
-    room_lo, room_hi = get_room()
+local function refresh_weapon_roll(face, source)
+    weapon_roll = get_rest_roll()
     local source_key = source and get_source_key(source:section(), get_idle_anm(source))
     local twist = source_key and get_cached_twist(source_key)
     if not twist then
         return
     end
-    target_roll = get_solved_roll(twist, face)
-    if room_lo then
-        target_roll = fit_room(target_roll)
-    end
+    weapon_roll = get_solved_roll(twist, face)
 end
 
 local function track_source(face, inspecting, now)
@@ -431,14 +362,9 @@ local function track_source(face, inspecting, now)
     local source_id = source and source:id() or false
     local snap = enabled and source_id ~= active_source_id and not inspecting
     active_source_id = source_id
-    if enabled and not inspecting then
-        if snap or now >= next_tick_at then
-            next_tick_at = now + REFRESH_INTERVAL_MS
-            refresh_target(face, source)
-        end
-    elseif now >= next_room_at then
-        next_room_at = now + REFRESH_INTERVAL_MS
-        room_lo, room_hi = get_room()
+    if enabled and not inspecting and (snap or now >= next_tick_at) then
+        next_tick_at = now + REFRESH_INTERVAL_MS
+        refresh_weapon_roll(face, source)
     end
     return snap
 end
@@ -447,56 +373,33 @@ local function get_window(clip)
     return WINDOWS[clip.detector and "detector" or "weapon"][clip.kind] or FULL_WINDOW
 end
 
-local function track_clip(inspecting)
-    if not inspecting then
-        twisted_pose = nil
-    end
-    local clip = wd_inspect.get_hand_clip()
-    if clip == seen_clip then
-        return nil
-    end
-    seen_clip = clip
-    if not (inspecting and clip and clip.pose) then
-        return nil
-    end
-    twisted_pose = clip.kind ~= wd_inspect.CLIP_HOLSTER and clip.pose or nil
-    return clip
+local function is_presenting(clip)
+    return wd_inspect.is_raised() or wd_inspect.is_lowering() and not clip.pose
 end
 
-local function get_goals(face)
-    local roll = enabled and target_roll or get_rest_goal()
-    if twisted_pose == wd_inspect.POSE_WATCH then
-        if not face then
-            return roll, math.rad(d_bracer_config.WATCH_TWIST)
-        end
-        return roll, wd_compass.normalize_angle(roll + get_clip_roll_offset())
+local function get_roll_goal(face, clip)
+    if is_presenting(clip) then
+        return wd_compass.normalize_angle(get_rest_roll())
     end
-    if twisted_pose == wd_inspect.POSE_PROMIN and wd_slots.is_bracer_worn() then
-        return roll, wd_compass.normalize_angle(get_clip_roll_offset())
+    if not face then
+        return 0
     end
-    return roll, 0
+    return enabled and weapon_roll or get_chosen_roll()
 end
 
 local function is_near(lhs, rhs)
     return math.abs(wd_compass.normalize_angle(lhs - rhs)) < APPLY_EPSILON
 end
 
-local function is_heading_to(roll_goal, twist_goal)
-    local roll, twist = applied_roll, applied_twist
-    if movement then
-        roll, twist = movement.roll_goal, movement.twist_goal
-    end
-    return is_near(roll, roll_goal) and is_near(twist, twist_goal)
+local function is_heading_to(goal)
+    return is_near(movement and movement.goal or applied_roll, goal)
 end
 
-local function start_movement(roll_goal, twist_goal, started, length, window)
+local function start_movement(goal, started, length, window)
     movement = {
-        roll_from = applied_roll,
-        roll_turn = get_roll_turn(applied_roll, roll_goal),
-        twist_from = applied_twist,
-        twist_turn = twist_goal - applied_twist,
-        roll_goal = roll_goal,
-        twist_goal = twist_goal,
+        from = applied_roll,
+        turn = wd_compass.normalize_angle(goal - applied_roll),
+        goal = goal,
         started = started,
         length = math.max(length, 1),
         window = window,
@@ -507,8 +410,7 @@ local function advance_movement(now)
     local phase = clamp((now - movement.started) / movement.length, 0, 1)
     local window = movement.window
     local eased = wd_frame.get_smoothstep((phase - window[1]) / (window[2] - window[1]))
-    applied_roll = wd_compass.normalize_angle(movement.roll_from + movement.roll_turn * eased)
-    applied_twist = movement.twist_from + movement.twist_turn * eased
+    applied_roll = wd_compass.normalize_angle(movement.from + movement.turn * eased)
     if phase >= 1 then
         movement = nil
     end
@@ -518,17 +420,7 @@ local function prime_layers()
     wd_hands_freelook.prime_layer_order()
     wd_inspect.prime_hand_offsets()
     wd_hands_bob.prime_left_layers()
-    twist_supported = pcall(game.play_hud_anm, TWIST_ANM, TWIST_PART, 1, 0, true, true, TWIST_BONE)
-    if not twist_supported then
-        printf("[wd_wrist_roll] engine has no hud anm pivot bone, the arm stays untwisted")
-    end
     layers_primed = true
-end
-
-local function apply_twist(twist)
-    if twist_supported then
-        game.play_hud_anm(TWIST_ANM, TWIST_PART, 1, twist / TWIST_UNIT, true, true, TWIST_BONE)
-    end
 end
 
 local function forget_layers()
@@ -538,26 +430,18 @@ end
 local function clear_roll()
     active_source_id = nil
     seen_clip = nil
-    twisted_pose = nil
     movement = nil
-    target_roll = 0
+    weapon_roll = 0
     applied_roll = 0
-    applied_twist = 0
     apply_roll(0)
-    apply_twist(0)
-    cleared = true
 end
 
 function get_applied_roll()
     return applied_roll
 end
 
-function get_target_roll()
-    return target_roll
-end
-
-function get_applied_twist()
-    return applied_twist
+function get_weapon_roll()
+    return weapon_roll
 end
 
 function update()
@@ -566,39 +450,38 @@ function update()
     end
     local exo = wd_exo.is_exo()
     local face = not exo and wd_slots.get_mounted(MOUNT)
-    local attached = face and cleared
+    local attached = face and not had_face
+    had_face = face and true or false
     if attached then
-        target_roll = get_idle_roll()
-        cleared = false
-    elseif not (face or cleared) then
-        clear_roll()
+        weapon_roll = get_rest_roll()
     end
-    local inspecting = wd_inspect.is_pose_up()
-    if not (face or not exo and (inspecting or wd_slots.is_bracer_worn())) then
-        if applied_twist ~= 0 or movement then
+    if not face and (exo or not wd_slots.is_bracer_worn()) then
+        if applied_roll ~= 0 or movement then
             clear_roll()
         end
         return
     end
+    local inspecting = wd_inspect.is_pose_up()
     local now = time_global()
     local snap = face and track_source(face, inspecting, now) or attached
-    local clip = track_clip(inspecting)
-    local roll_goal, twist_goal = get_goals(face)
+    local clip = wd_inspect.get_hand_clip()
+    local is_new_clip = clip ~= seen_clip
+    seen_clip = clip
+    local goal = get_roll_goal(face, clip)
     if snap then
         movement = nil
-        applied_roll, applied_twist = roll_goal, twist_goal
-    elseif not is_heading_to(roll_goal, twist_goal) then
-        if clip and clip.length > 0 then
-            start_movement(roll_goal, twist_goal, clip.started, clip.length, get_window(clip))
+        applied_roll = goal
+    elseif not is_heading_to(goal) then
+        if is_new_clip and clip and clip.pose and clip.length > 0 then
+            start_movement(goal, clip.started, clip.length, get_window(clip))
         else
-            start_movement(roll_goal, twist_goal, now, RETURN_MS, FULL_WINDOW)
+            start_movement(goal, now, RETURN_MS, FULL_WINDOW)
         end
     end
     if movement then
         advance_movement(now)
     end
     apply_roll(applied_roll)
-    apply_twist(applied_twist)
 end
 
 local function is_roll_shown()
@@ -630,7 +513,7 @@ local function bind_setting(slider, key)
 end
 
 local function new_gui_fields()
-    local roll = bind_setting(wd_gui.new_ranged_slider(get_roll_bounds), ROLL_KEY)
+    local roll = bind_setting(wd_gui.new_ranged_slider(get_roll_limits), ROLL_KEY)
     roll.text = get_roll_text
     roll.is_shown = is_roll_shown
     local slide = bind_setting(wd_gui.new_slider(SLIDE_RANGE[1], SLIDE_RANGE[2]), SLIDE_KEY)

@@ -20,7 +20,6 @@ local ARM_NAME = "wd_loadout_view_arm"
 local PARKED_SCALE = 0.0001
 local RIGHT_ARM_BONE = "r_clavicle"
 local EYE = wd_frame.new_vec(0, 0, -1)
-local BRACER_SLOT = "bracer"
 local ACCESSORY_SLOT = "patch"
 local TURN_EPSILON = 1e-6
 
@@ -71,13 +70,21 @@ local function has_visible_bone(source)
     return false
 end
 
-local function copy_attachment(source, parent, name, parent_bone, swaps_shaders)
+local function get_view_offset(name)
+    local mount, roll = wd_attach.get_mount(name), wd_wrist_roll.get_view_roll()
+    local pos, rot, scale = wd_attach.get_model_pose(name, function(pos, rot)
+        return wd_wrist_roll.get_rolled_mount_pose(mount, pos, rot, roll)
+    end)
+    return vector():set(pos[1], pos[2], pos[3]), vector():set(rot[1], rot[2], rot[3]), vector():set(scale, scale, scale)
+end
+
+local function copy_attachment(source, parent, name, parent_bone, swaps_shaders, position, rotation, scale)
     local copy = parent:add_attachment(name, source:get_model())
     copy:set_type(TYPE_WORLD)
     copy:set_parent_bone(parent_bone)
-    copy:set_position(source:get_position())
-    copy:set_rotation(source:get_rotation())
-    copy:set_scale(source:get_scale())
+    copy:set_position(position)
+    copy:set_rotation(rotation)
+    copy:set_scale(scale)
     return copy_look(source, copy, swaps_shaders)
 end
 
@@ -135,13 +142,6 @@ function clear_mirror(item)
     item:set_bone_visible(ROOT_BONE_ID, true, true)
 end
 
-local function get_copy_slot(name)
-    if name == d_bracer_config.SECTION then
-        return BRACER_SLOT
-    end
-    return wd_attach.get_mount(name)
-end
-
 function mirror_loadout(item)
     clear_mirror(item)
     local names = list_host_names()
@@ -155,29 +155,39 @@ function mirror_loadout(item)
     root:set_parent_bone(ROOT_BONE_ID)
     local swaps_shaders = get_console():get_token("renderer") == CUTOUT_RENDERER
     local looks = copy_look(host, root, swaps_shaders)
-    copies =
-        { { name = ROOT_NAME, source = host_name, slot = get_copy_slot(host_name), looks = looks, part_slots = {} } }
+    copies = {
+        { name = ROOT_NAME, source = host_name, slot = wd_attach.get_mount(host_name), looks = looks, part_slots = {} },
+    }
     for _, name in ipairs(wd_attach.list_children(host_name)) do
         local child = wd_attach.get(name)
         if child and has_visible_bone(child) then
-            looks = copy_attachment(child, root, name, child:get_parent_bone(), swaps_shaders)
+            looks = copy_attachment(
+                child,
+                root,
+                name,
+                child:get_parent_bone(),
+                swaps_shaders,
+                child:get_position(),
+                child:get_rotation(),
+                child:get_scale()
+            )
             copies[#copies + 1] =
-                { name = name, slot = get_copy_slot(name), looks = looks, part_slots = {}, is_child = true }
+                { name = name, slot = wd_attach.get_mount(name), looks = looks, part_slots = {}, is_child = true }
         end
     end
     for index = 2, #names do
         local name = names[index]
         local sibling = wd_attach.get(name)
         if sibling and has_visible_bone(sibling) then
-            looks = copy_attachment(sibling, item, name, ROOT_BONE_ID, swaps_shaders)
+            looks = copy_attachment(sibling, item, name, ROOT_BONE_ID, swaps_shaders, get_view_offset(name))
             copies[#copies + 1] =
-                { name = name, source = name, slot = get_copy_slot(name), looks = looks, part_slots = {} }
+                { name = name, source = name, slot = wd_attach.get_mount(name), looks = looks, part_slots = {} }
         end
     end
     is_lightable = swaps_shaders
-    root:set_rotation(host:get_rotation())
-    root:set_scale(host:get_scale())
-    local position = host:get_position()
+    local position, rotation, scale = get_view_offset(host_name)
+    root:set_rotation(rotation)
+    root:set_scale(scale)
     for _ = 1, BOX_SETTLE_POSES do
         root:set_position(position)
     end
@@ -189,8 +199,8 @@ local function is_same_vec(first, second)
     return first.x == second.x and first.y == second.y and first.z == second.z
 end
 
-local function copy_offset(source, copy)
-    local position, rotation, scale = source:get_position(), source:get_rotation(), source:get_scale()
+local function sync_offset(name, copy)
+    local position, rotation, scale = get_view_offset(name)
     if
         is_same_vec(position, copy:get_position())
         and is_same_vec(rotation, copy:get_rotation())
@@ -209,7 +219,7 @@ function sync_mirror(item)
     for _, copy in ipairs(copies) do
         if not copy.is_child then
             local source, attachment = wd_attach.get(copy.source), item:get_attachment(copy.name)
-            if source and attachment and copy_offset(source, attachment) then
+            if source and attachment and sync_offset(copy.source, attachment) then
                 is_moved = true
             end
         end
@@ -579,7 +589,7 @@ end
 
 local function add_copy(hit_map, attachment, copy, frame, model)
     local slot = copy.slot
-    if slot ~= BRACER_SLOT and not hit_map.faces[slot] then
+    if slot ~= wd_slots.BRACER_SLOT and not hit_map.faces[slot] then
         hit_map.faces[slot] = new_face(frame)
     end
     if not model then
