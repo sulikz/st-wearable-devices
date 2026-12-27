@@ -159,7 +159,7 @@ end
 local layers_primed = false
 
 function prime_layer_order()
-    if layers_primed then
+    if layers_primed or game.set_hud_motion_freelook then
         return
     end
     game.play_hud_anm(ANM_PITCH_PRE, LEFT_HAND_PART, LAYER_SPEED, 0, true, true)
@@ -229,6 +229,9 @@ function reset()
 end
 
 function register()
+    if game.set_hud_motion_freelook then
+        return
+    end
     wd_core.register({
         id = "wd_hands_freelook",
         callbacks = {

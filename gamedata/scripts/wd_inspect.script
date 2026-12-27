@@ -537,6 +537,10 @@ local function play_hand(anm, mix, part, keep_current, speed_override, tag_anm)
         end
     end
     local target_part = part or 1
+    if game.set_hud_sway then
+        game.set_hud_motion_freelook(target_part, true)
+        game.set_hud_sway(target_part, 0, 1, 0)
+    end
     local len = game.play_hud_motion(target_part, sec, anm, mix, speed) or 0
     hud_part = target_part
     motion_end = len > 0 and (time_global() + len) or math.huge
