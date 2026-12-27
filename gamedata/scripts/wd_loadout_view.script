@@ -8,9 +8,13 @@ local FOREARM_AXIS = wd_frame.new_vec(0, 0, 1)
 local SIDE_SPIN = math.pi / 2
 local ELEVATION = -0.35
 local VIEW_MARGIN = 0.03
-local VIEW_SHADERS = {
-    ["wd\\aref"] = "wd\\ui_aref",
-    ["wd\\body_pbr"] = "wd\\body",
+local DX11_SWAPS = {
+    ["wd\\aref"] = { shader = "wd\\ui_aref" },
+    ["wd\\body_pbr"] = { shader = "wd\\body" },
+    ["wd\\glass_screen"] = { shader = "wd\\ui_glass" },
+}
+local NON_DX11_SWAPS = {
+    ["wd\\glass_screen"] = { shader = "wd\\halo", texture = "wd\\ui\\clear" },
 }
 local LIT_SHADERS = {
     ["wd\\ui_aref"] = "wd\\ui_highlight_aref",
@@ -18,7 +22,7 @@ local LIT_SHADERS = {
     ["models\\model"] = "wd\\ui_highlight",
     ["models\\selflightl"] = "wd\\ui_highlight",
 }
-local VIEW_SHADERS_RENDERER = "renderer_r4"
+local DX11_RENDERER = "renderer_r4"
 local ARM_NAME = "wd_loadout_view_arm"
 local PARKED_SCALE = 0.0001
 local RIGHT_ARM_BONE = "r_clavicle"
@@ -51,7 +55,7 @@ function is_supported(xml)
     return xml.Init3dStatic ~= nil
 end
 
-local function copy_look(source, target, swaps_shaders)
+local function copy_look(source, target, swaps)
     for bone_id in pairs(source:list_bones()) do
         target:set_bone_visible(bone_id, source:bone_visible(bone_id), false)
     end
@@ -61,7 +65,8 @@ local function copy_look(source, target, swaps_shaders)
     end
     for child_id, entry in pairs(shaders) do
         if entry.texture then
-            target:set_shader(child_id, swaps_shaders and VIEW_SHADERS[entry.shader] or entry.shader, entry.texture)
+            local swap = swaps[entry.shader] or entry
+            target:set_shader(child_id, swap.shader, swap.texture or entry.texture)
         end
     end
     local looks = target:get_shaders()
@@ -85,14 +90,14 @@ local function get_view_offset(name)
     return vector():set(pos[1], pos[2], pos[3]), vector():set(rot[1], rot[2], rot[3]), vector():set(scale, scale, scale)
 end
 
-local function copy_attachment(source, parent, name, parent_bone, swaps_shaders, position, rotation, scale)
+local function copy_attachment(source, parent, name, parent_bone, swaps, position, rotation, scale)
     local copy = parent:add_attachment(name, source:get_model())
     copy:set_type(TYPE_WORLD)
     copy:set_parent_bone(parent_bone)
     copy:set_position(position)
     copy:set_rotation(rotation)
     copy:set_scale(scale)
-    return copy_look(source, copy, swaps_shaders)
+    return copy_look(source, copy, swaps)
 end
 
 function drop_parked_arm()
@@ -164,8 +169,9 @@ function mirror_loadout(item)
     local root = item:add_attachment(ROOT_NAME, host:get_model())
     root:set_type(TYPE_WORLD)
     root:set_parent_bone(ROOT_BONE_ID)
-    local swaps_shaders = get_console():get_token("renderer") == VIEW_SHADERS_RENDERER
-    local looks = copy_look(host, root, swaps_shaders)
+    local is_dx11 = get_console():get_token("renderer") == DX11_RENDERER
+    local swaps = is_dx11 and DX11_SWAPS or NON_DX11_SWAPS
+    local looks = copy_look(host, root, swaps)
     copies = {
         { name = ROOT_NAME, source = host_name, slot = get_copy_slot(host_name), looks = looks, part_slots = {} },
     }
@@ -177,7 +183,7 @@ function mirror_loadout(item)
                 root,
                 name,
                 child:get_parent_bone(),
-                swaps_shaders,
+                swaps,
                 child:get_position(),
                 child:get_rotation(),
                 child:get_scale()
@@ -190,12 +196,12 @@ function mirror_loadout(item)
         local name = names[index]
         local sibling = wd_attach.get(name)
         if sibling and has_visible_bone(sibling) then
-            looks = copy_attachment(sibling, item, name, ROOT_BONE_ID, swaps_shaders, get_view_offset(name))
+            looks = copy_attachment(sibling, item, name, ROOT_BONE_ID, swaps, get_view_offset(name))
             copies[#copies + 1] =
                 { name = name, source = name, slot = get_copy_slot(name), looks = looks, part_slots = {} }
         end
     end
-    is_lightable = swaps_shaders
+    is_lightable = is_dx11
     local position, rotation, scale = get_view_offset(host_name)
     root:set_rotation(rotation)
     root:set_scale(scale)

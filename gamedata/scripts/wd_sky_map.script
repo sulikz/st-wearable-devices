@@ -1,0 +1,127 @@
+LANE = "wd_sky_map"
+MIN_BUS_VERSION = 7
+SUN_LANE = "engine_sun_los"
+UPDATE_MS = 50
+DIRECTIONS = 16
+ELEVATION_LOW = 10
+ELEVATION_STEP = 22
+SPREAD_DIRECTION = 18
+SPREAD_ELEVATION = 16
+RAY_RANGE = 60
+RAYS_PER_UPDATE = 6
+RESWEEP_DISTANCE = 4
+SAMPLE_WEIGHT = 0.6
+SETTLE_MS = 250
+PAINTED_LIGHT_FILE = "r3\\srgb.h"
+
+local OWNER = "Wearable Devices"
+local DESCRIPTION = "what the device glass reflects: where the sky is visible around the player, and whether the sun is"
+local ELEVATION_COUNT = 4
+local CELL_COUNT = DIRECTIONS * ELEVATION_COUNT
+local CELL_STRIDE = 27
+local GOLDEN = 0.6180339887
+
+local token = nil
+local ray_dir = vector()
+local ray_result = nil
+local ray_count = 0
+local last_eye = vector()
+local updated_at = 0
+local is_live = false
+local cell_targets = {}
+for cell = 1, CELL_COUNT do
+    cell_targets[cell] = 0
+end
+local rows = {}
+for row_index = 1, DIRECTIONS + 1 do
+    rows[row_index] = { 0, 0, 0, 0 }
+end
+local state_row = rows[DIRECTIONS + 1]
+
+local function has_glass()
+    return not wd_exo.is_exo() and (wd_slots.is_bracer_worn() or wd_slots.get_mounted(wd_slots.WRIST) ~= nil)
+end
+
+local function sample_cell(eye, weight)
+    ray_count = ray_count + 1
+    local cell = ray_count * CELL_STRIDE % CELL_COUNT
+    local direction_index = math.floor(cell / ELEVATION_COUNT)
+    local elevation_index = cell % ELEVATION_COUNT
+    local round = math.floor(ray_count / CELL_COUNT)
+    local turn = (round * GOLDEN) % 1 - 0.5
+    local tilt = (round * GOLDEN * GOLDEN) % 1 - 0.5
+    local direction = math.rad(direction_index * 360 / DIRECTIONS + turn * SPREAD_DIRECTION)
+    local elevation = math.rad(ELEVATION_LOW + elevation_index * ELEVATION_STEP + tilt * SPREAD_ELEVATION)
+    local flat = math.cos(elevation)
+    ray_dir:set(math.sin(direction) * flat, math.sin(elevation), math.cos(direction) * flat)
+    local blocked = level.ray_pick(eye, ray_dir, RAY_RANGE, rq_target.rqtStatic, ray_result, nil)
+    local open = blocked and 0 or 1
+    local target_index = cell + 1
+    cell_targets[target_index] = cell_targets[target_index] + (open - cell_targets[target_index]) * weight
+end
+
+local function update_sky(settle)
+    local total, cell = 0, 0
+    for direction_index = 1, DIRECTIONS do
+        local row = rows[direction_index]
+        for column = 1, ELEVATION_COUNT do
+            cell = cell + 1
+            row[column] = row[column] + (cell_targets[cell] - row[column]) * settle
+            total = total + row[column]
+        end
+    end
+    state_row[2] = total / CELL_COUNT
+end
+
+local function publish()
+    state_row[3] = is_live and 1 or 0
+    shader_bus.set_array(token, 0, rows)
+end
+
+local function clear()
+    if not is_live then
+        return
+    end
+    is_live = false
+    publish()
+end
+
+local function update()
+    if not has_glass() then
+        clear()
+        return
+    end
+    local eye = wd_core.get_render_device().cam_pos
+    local starts_over = not is_live or last_eye:distance_to(eye) > RESWEEP_DISTANCE
+    last_eye:set(eye.x, eye.y, eye.z)
+    for _ = 1, starts_over and CELL_COUNT or RAYS_PER_UPDATE do
+        sample_cell(eye, starts_over and 1 or SAMPLE_WEIGHT)
+    end
+    local now = time_global()
+    local settle = starts_over and 1 or 1 - math.exp((updated_at - now) / SETTLE_MS)
+    updated_at = now
+    update_sky(settle)
+    local _, sun_level = shader_bus.get(SUN_LANE)
+    state_row[1] = state_row[1] + (sun_level - state_row[1]) * settle
+    is_live = true
+    publish()
+end
+
+function register()
+    if not (shader_bus and shader_bus.version() >= MIN_BUS_VERSION and wd_screen.is_modern_renderer()) then
+        return
+    end
+    token = shader_bus.register(LANE, OWNER, DESCRIPTION)
+    if not token then
+        return
+    end
+    ray_result = rq_result()
+    state_row[4] = getFS():exist("$game_shaders$", PAINTED_LIGHT_FILE) and 1 or 0
+    wd_core.register({
+        id = "wd_sky_map",
+        callbacks = {
+            actor_on_update = { { update, interval = UPDATE_MS } },
+            actor_on_net_destroy = { clear },
+        },
+    })
+end

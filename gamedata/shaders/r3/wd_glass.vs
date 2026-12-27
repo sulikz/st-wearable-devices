@@ -9,6 +9,7 @@ struct vf
 	float3 B : TEXCOORD2;
 	float3 N : TEXCOORD3;
 	float3 P : TEXCOORD4;
+	float3 E : TEXCOORD5;
 };
 
 vf _main(v_model v)
@@ -21,6 +22,8 @@ vf _main(v_model v)
 	o.B = mul(m_W, v.B).xyz;
 	o.N = mul(m_W, v.N).xyz;
 	o.P = mul(m_W, v.P).xyz;
+
+	o.E = mul(mul(m_WV, v.P).xyz, (float3x3)m_V);
 
 	return o;
 }

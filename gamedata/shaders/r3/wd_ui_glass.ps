@@ -1,0 +1,10 @@
+#include "wd_glass.h"
+
+static const float3 WD_UI_GLASS_SHEEN = float3(0.018, 0.020, 0.022);
+static const float WD_UI_GLASS_SHADE = 0.35;
+
+float4 main(vf I) : SV_Target
+{
+	float shade = get_bezel_shade(s_base.Sample(smp_base, I.tc0).a, WD_UI_GLASS_SHADE);
+	return float4(WD_UI_GLASS_SHEEN, max(shade, WD_UI_GLASS_SHEEN.b));
+}

@@ -1,33 +1,196 @@
 #include "wd_glass.h"
+#include "wd_glare.h"
 
-// cracks disabled for now
-/*
-#define CRACK_LEVEL	float2(30.0 / 255.0, 60.0 / 255.0)
-#define CRACK_LOSS	0.5
-#define CRACK_LIGHT	1.0
+#define GLASS_RAMP_MM		2.5
+#define GLASS_DOME		0.22
+#define GLASS_SKY_GAIN		1.7
+#define GLASS_MIRROR		1.7
+#define GLASS_VEIL		0.022
+#define GLASS_CAST		0.1
+#define GLASS_CAST_PAINTED	0.045
+#define GLASS_CAST_PAINTED_DAY	0.001
+#define GLASS_CAST_PEAK	0.12
+#define GLASS_SUN_CORE		900.0
+#define GLASS_RIM_REACH	0.0005
+#define GLASS_RIM		0.55
+#define GLASS_SHADE		0.48
+#define GLASS_DIRECTIONS		16
+#define GLASS_ELEVATION_LOW	10.0
+#define GLASS_ELEVATION_STEP	22.0
 
-float crack_mask(float3 texel)
+uniform float4 sky_color;
+
+#if defined(SHADER_BUS) && SHADER_BUS >= 7
+#define GLASS_SKY_MAP
+uniform float4 bus_wd_sky_map[GLASS_DIRECTIONS + 1];
+uniform float4 bus_engine_sun_los;
+#endif
+
+struct glass_scene
 {
-	return smoothstep(CRACK_LEVEL.x, CRACK_LEVEL.y, max(texel.r, max(texel.g, texel.b)));
+	float3 view;
+	float3 to_sun;
+	float3 sun;
+	float open;
+	bool has_map;
+	bool is_light_painted;
+};
+
+float3 to_linear(float3 color)
+{
+	return pow(max(color, 0.0), 2.2);
 }
-*/
+
+float3 to_display(float3 color)
+{
+	return pow(saturate(color), 1.0 / 2.2);
+}
+
+float3 to_sky_space(float3 dir)
+{
+	float turn_sin, turn_cos;
+	sincos(sky_color.w, turn_sin, turn_cos);
+	float3 turned = float3(dir.x * turn_cos - dir.z * turn_sin, max(dir.y, 0.0), dir.x * turn_sin + dir.z * turn_cos);
+	turned /= max(max(abs(turned.x), abs(turned.z)), max(turned.y, 1e-4));
+	return float3(turned.x, turned.y * 2.0 - 1.0, turned.z);
+}
+
+float3 get_sky(float3 dir)
+{
+	float3 turned = to_sky_space(dir);
+	float3 sky = lerp(s_env0.SampleLevel(smp_base, turned, 0.0).rgb, s_env1.SampleLevel(smp_base, turned, 0.0).rgb, L_ambient.w);
+	return to_linear(sky * saturate(sky_color.bgr) * GLASS_SKY_GAIN);
+}
+
+float get_skylight(float3 dir)
+{
+	float3 weight = dir * dir;
+	float3 faces = dir > 0.0 ? hemi_cube_pos_faces.xyz : hemi_cube_neg_faces.xyz;
+	return saturate(dot(weight, faces) * 1.25);
+}
+
+float3 get_cast_light(glass_scene scene, float2 pixel)
+{
+#ifdef USE_MSAA
+	float3 light = s_accumulator.Load(int2(pixel), 0).rgb;
+	float3 paint = s_diffuse.Load(int2(pixel), 0).rgb;
+#else
+	float3 light = s_accumulator.Load(int3(pixel, 0)).rgb;
+	float3 paint = s_diffuse.Load(int3(pixel, 0)).rgb;
+#endif
+	float day = saturate(dot(to_linear(L_sun_color), 1.0) * scene.open * 4.0);
+	light *= scene.is_light_painted ? lerp(GLASS_CAST_PAINTED, GLASS_CAST_PAINTED_DAY, day) / max(to_linear(paint), 0.02) : GLASS_CAST;
+	return light / (1.0 + dot(light, 1.0 / 3.0) / GLASS_CAST_PEAK);
+}
+
+float get_openness(glass_scene scene, float3 dir)
+{
+	float open = scene.open;
+#ifdef GLASS_SKY_MAP
+	if (scene.has_map)
+	{
+		float turn = atan2(dir.x, dir.z) / 6.2831853 * GLASS_DIRECTIONS + GLASS_DIRECTIONS;
+		uint first = (uint)floor(turn);
+		float blend = smoothstep(0.0, 1.0, frac(turn));
+		float4 column = lerp(bus_wd_sky_map[first % GLASS_DIRECTIONS], bus_wd_sky_map[(first + 1) % GLASS_DIRECTIONS], blend);
+		float height = clamp((degrees(asin(clamp(dir.y, -1.0, 1.0))) - GLASS_ELEVATION_LOW) / GLASS_ELEVATION_STEP, 0.0, 3.0);
+		float4 share = saturate(1.0 - abs(height - float4(0.0, 1.0, 2.0, 3.0)));
+		open = dot(column, share);
+	}
+#endif
+	return open;
+}
+
+float get_wearer_clearance(float3 from_eye, float3 dir)
+{
+	float3 head = -from_eye;
+	float3 chest = head - float3(0.0, 0.38, 0.0);
+	float3 past_head = head - dir * max(dot(head, dir), 0.0);
+	float3 past_chest = chest - dir * max(dot(chest, dir), 0.0);
+	float skull = smoothstep(0.050, 0.150, length(past_head));
+	float torso = smoothstep(0.13, 0.31, length(past_chest * float3(1.0, 0.85, 1.0)));
+	return min(skull, torso);
+}
+
+float3 get_open_sky(glass_scene scene, float3 dir)
+{
+	return get_sky(dir) * get_openness(scene, dir) * smoothstep(-0.10, 0.16, dir.y);
+}
+
+glass_scene get_scene(float3 from_eye)
+{
+	glass_scene scene;
+	scene.view = normalize(from_eye);
+	scene.to_sun = -L_sun_dir_w;
+	scene.open = get_skylight(float3(0.0, 1.0, 0.0));
+	scene.has_map = false;
+	scene.is_light_painted = false;
+	float sun_level = 0.0;
+#ifdef GLASS_SKY_MAP
+	float4 state = bus_wd_sky_map[GLASS_DIRECTIONS];
+	scene.has_map = state.z > 0.5;
+	if (scene.has_map)
+	{
+		sun_level = state.x;
+		scene.open = state.y;
+		scene.is_light_painted = state.w > 0.5;
+	}
+#endif
+	scene.sun = L_sun_color * sun_level;
+	return scene;
+}
+
+float get_edge(float2 tc)
+{
+	return s_base.SampleLevel(smp_base, tc, 1.0).a;
+}
+
+float3 get_rim(glass_scene scene, vf I, float3 normal, float3 step_x, float3 step_y, float2 tc_x, float2 tc_y, float edge_mm)
+{
+	float reach = clamp(GLASS_RIM_REACH / max(length(step_x), 1e-6), 1.0, 12.0);
+	float slope_x = get_edge(I.tc0 + tc_x * reach) - get_edge(I.tc0 - tc_x * reach);
+	float slope_y = get_edge(I.tc0 + tc_y * reach) - get_edge(I.tc0 - tc_y * reach);
+	float3 across_x = cross(step_y, normal), across_y = cross(normal, step_x);
+	float3 inward = (slope_x * across_x + slope_y * across_y) * sign(dot(step_x, across_x));
+	float3 outward = -inward / max(length(inward), 1e-12);
+
+	float3 bevel = normalize(normal + outward * lerp(0.2, 1.0, 1.0 - smoothstep(0.06, 1.0, edge_mm)));
+	float3 bounce = reflect(scene.view, bevel);
+	float arc = smoothstep(0.15, 0.80, dot(outward, normalize(float3(0.0, 1.0, 0.0) - scene.view * 0.6)));
+	float3 rim = get_open_sky(scene, bounce) * lerp(0.1, 1.0, get_wearer_clearance(I.E, bounce)) * arc;
+	return rim + to_linear(scene.sun) * pow(saturate(dot(bounce, scene.to_sun)), 24.0) * 4.0 * smoothstep(-0.1, 0.35, dot(normal, scene.to_sun));
+}
 
 float4 main(vf I) : SV_Target
 {
-/*
-	float3 lens = s_base.Sample(smp_rtlinear, I.tc0 / 2).rgb;
-	float3 dirt = s_base.Sample(smp_rtlinear, float2(I.tc0.x / 2, I.tc0.y / 2 + 0.5)).rgb;
-	float lens_crack = crack_mask(lens);
-	float dirt_crack = crack_mask(dirt);
+	glass_scene scene = get_scene(I.E);
+	float3 normal = normalize(I.N);
+	normal = dot(normal, scene.view) > 0.0 ? -normal : normal;
+	float3 step_x = ddx(I.E), step_y = ddy(I.E);
+	float2 tc_x = ddx(I.tc0), tc_y = ddy(I.tc0);
+	float4 pane = s_base.Sample(smp_base, I.tc0);
+	float edge_mm = pane.a * GLASS_RAMP_MM;
 
-	// Cracks dim the screen behind and show their painted colour only where the glass is lit
-	float3 lit = max(lens * lens_crack, dirt * dirt_crack) * CRACK_LIGHT * calc_model_lq_lighting(I.N);
-	float loss = CRACK_LOSS * max(lens_crack, dirt_crack);
-*/
-	float3 lit = 0;
-	float loss = 0;
+	float2 from_center = (I.tc0 - 0.5) * 2.0;
+	float3 dome = normalize(normal + (normalize(I.T) * from_center.x + normalize(I.B) * from_center.y) * GLASS_DOME * pane.b);
+	float3 bounce = reflect(scene.view, dome);
+	float mirror = get_fresnel(-dot(scene.view, dome));
 
-	float4 reflections = sample_reflections(I.tc0, transpose(float3x3(I.T, I.B, I.N)), I.P, I.N);
+	float3 light = get_sky(dome) * get_skylight(dome) * GLASS_VEIL;
+	light += pane.r > 0.01 ? 0.0 : get_cast_light(scene, I.hpos.xy);
+	light += get_open_sky(scene, bounce) * lerp(0.22, 1.0, get_wearer_clearance(I.E, bounce)) * mirror * GLASS_MIRROR;
+#if defined(SM_5) && defined(GLASS_SKY_MAP)
+	[branch] if (bus_engine_sun_los.x > 0.0 || any(scene.sun > 0.0))
+	{
+		light += to_linear(scene.sun * get_glare(scene.view, normal, scene.to_sun));
+		light += to_linear(scene.sun) * pow(saturate(dot(bounce, scene.to_sun)), GLASS_SUN_CORE) * mirror * 40.0;
+	}
+#endif
+	float rim_line = smoothstep(0.04, 0.20, edge_mm) * (1.0 - smoothstep(0.36, 0.56, edge_mm)) * pane.b;
+	[branch] if (rim_line > 0.0)
+		light += get_rim(scene, I, normal, step_x, step_y, tc_x, tc_y, edge_mm) * rim_line * GLASS_RIM;
+	light /= max(1.0, max(light.r, max(light.g, light.b)));
 
-	return float4(lit + reflections.rgb * reflections.a, loss);
+	float3 shown = to_display(light);
+	return float4(shown, saturate(max(get_bezel_shade(pane.a, GLASS_SHADE), max(shown.r, max(shown.g, shown.b)))));
 }

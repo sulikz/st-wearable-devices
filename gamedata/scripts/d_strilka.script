@@ -8,6 +8,8 @@ local function get_watch_pose()
     return watch and watch.get_transforms()
 end
 
+local host
+
 local function get_body_transforms()
     local pose, screen = get_watch_pose(), d_strilka_config.transforms
     return {
@@ -15,7 +17,7 @@ local function get_body_transforms()
         model_rot = pose.model_rot,
         model_scale = pose.model_scale,
         ui_pos = screen.ui_pos,
-        ui_rot = screen.ui_rot,
+        ui_rot = { host.get_upright_rotation() },
         ui_scale = screen.ui_scale,
     }
 end
@@ -28,7 +30,7 @@ local function is_shown()
     return is_worn() and is_attachment_present() and not wd_exo.is_exo()
 end
 
-local host = wd_face_host.new({
+host = wd_face_host.new({
     id = "strilka",
     config = d_strilka_config,
     get_transforms = get_body_transforms,
@@ -126,12 +128,6 @@ local function actor_on_first_update()
     sync_attachment()
 end
 
-local function get_exo_names()
-    local names = host.get_attachment_names()
-    names[#names + 1] = ATT_NAME
-    return names
-end
-
 local function save_global(names)
     return d_strilka_config.save_global(names) and wd_screen_colors.save_screen(SCREEN_ID)
 end
@@ -144,7 +140,7 @@ local function register_gui()
         brightness = wd_gui.new_percent_slider(),
     }
     local screen_rows = { { "brightness", nil, 5, "st_wd_gui_brightness" } }
-    wd_screen_colors.add_follower("vektor", {
+    wd_screen_colors.add_linked_device("vektor", {
         id = SCREEN_ID,
         is_worn = is_attachment_present,
         repaint = apply_brightness,
@@ -214,7 +210,7 @@ function register()
     })
     wd_exo.register_device({
         id = "strilka",
-        names = get_exo_names(),
+        names = { ATT_NAME },
         hide_screen = true,
         resync = sync_attachment,
     })
@@ -223,7 +219,7 @@ function register()
         callbacks = {
             actor_on_first_update = { actor_on_first_update },
             actor_on_update = {
-                host.update_layers,
+                host.update_upright,
                 host.update_pulse,
                 { host.update, interval = 200 },
             },

@@ -6,9 +6,9 @@ LIGHT_RANGE = 0.25
 LIGHT_OFFSET = { 0, 0.0589, 0.0721 }
 
 SCREEN = {
-    rect = { x = 0.002, y = 0.0015, width = 0.04, height = 0.04 },
+    rect = { x = -0.02, y = -0.02, width = 0.04, height = 0.04 },
     opening_radius = 0.939,
-    shader = "wd\\crt_vektor",
+    shader = "wd\\ui_no_depth",
 }
 
 local FAMILY_FIELDS = {
@@ -24,7 +24,7 @@ local USER_FIELDS = { "brightness" }
 FACE_AXIS = { 0, 0.7071068, 0.7071068 }
 
 DEFAULTS = {
-    ui_pos = { -0.0140575, 0.0119468, 0.0445502 },
+    ui_pos = { 0, 0.0215196, 0.0346946 },
     ui_rot = { 0, 45, 0 },
     ui_scale = 0.6389776,
     brightness = 90,

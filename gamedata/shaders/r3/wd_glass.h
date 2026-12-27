@@ -14,10 +14,16 @@ struct vf
 	float3 B : TEXCOORD2;
 	float3 N : TEXCOORD3;
 	float3 P : TEXCOORD4;
+	float3 E : TEXCOORD5;
 };
 
 TextureCube s_env0;
 TextureCube s_env1;
+
+float get_bezel_shade(float edge, float strength)
+{
+	return strength * (1.0 - smoothstep(0.08, 1.0, edge));
+}
 
 float3 sample_sky(float3 dir)
 {

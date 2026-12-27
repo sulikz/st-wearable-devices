@@ -4,10 +4,12 @@ UPDATE_MS = 100
 PSY_WEIGHT = 0.6
 
 local OWNER = "Wearable Devices"
-local DESCRIPTION = "device screen interference level in x: 1 in an emission or psy storm, else scaled psy strain"
+local DESCRIPTION =
+    "x: device screen interference, 1 in an emission or psy storm, else scaled psy strain; y: 1 when no glass covers the screen"
 
 local token = nil
 local published_level = nil
+local published_no_glass = nil
 
 local function get_level()
     -- Fatal Error - use FE glitch calculations
@@ -26,11 +28,12 @@ end
 
 local function update()
     local level = get_level()
-    if level == published_level then
+    local no_glass = wd_exo.is_exo() and 1 or 0
+    if level == published_level and no_glass == published_no_glass then
         return
     end
-    published_level = level
-    shader_bus.set(token, level, 0, 0, 0)
+    published_level, published_no_glass = level, no_glass
+    shader_bus.set(token, level, no_glass, 0, 0)
 end
 
 function register()

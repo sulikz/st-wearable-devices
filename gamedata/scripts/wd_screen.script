@@ -54,9 +54,13 @@ local function get_lod_skip()
     return 2
 end
 
+function is_modern_renderer()
+    return MODERN_RENDERERS[get_console():get_token("renderer")] or false
+end
+
 local function is_rounded_to_power_of_two()
     if rounds_to_power_of_two == nil then
-        rounds_to_power_of_two = not MODERN_RENDERERS[get_console():get_token("renderer")]
+        rounds_to_power_of_two = not is_modern_renderer()
     end
     return rounds_to_power_of_two
 end
