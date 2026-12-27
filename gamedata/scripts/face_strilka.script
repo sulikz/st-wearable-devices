@@ -1,0 +1,348 @@
+local XML_FILE = "ui_face_strilka.xml"
+local WINDOW = "face_strilka"
+local DIAL_TEXTURE = "wd\\ui\\faces\\strilka\\dial"
+local MARKS_TEXTURE = "wd\\ui\\faces\\strilka\\marks"
+local OVERLAY_SHADER = "wd\\ui"
+local RECT = { x = 0.002, y = 0.0015, width = 0.04, height = 0.04 }
+local OPENING_RADIUS = 0.939
+local CENTER = { RECT.x + RECT.width / 2, RECT.y + RECT.height / 2 }
+local UNIT = RECT.width * OPENING_RADIUS / 512
+
+local MARK_COUNT = 16
+local MARK_RANGE = 100
+local MARK_SCAN_MS = 1000
+local COMPANION_REFRESH_MS = 100
+local RADAR_NEAR = 70 * UNIT
+local RADAR_FAR = 208 * UNIT
+local MARK_NEAR_SIZE = 84 * UNIT
+local MARK_FAR_SIZE = 60 * UNIT
+local BODY_SPOT = wd_map_marks.SPOT_BY_STATUS.dead
+local COMPANION_SPOT = "ui_pda2_companion_location"
+local DOT_PX_SIZE = 6.4 * UNIT
+local QUEST_EDGE = 204 * UNIT
+local QUEST_SIZE = 94 * UNIT
+local QUEST_RGB = { 255, 227, 89 }
+local LETTER_SIZE = 64 * UNIT
+local LETTERS = {
+    { id = "north", bearing = 0 },
+    { id = "east", bearing = math.pi / 2, rgb = wd_face_tones.PALETTE.secondary },
+    { id = "south", bearing = math.pi, rgb = wd_face_tones.PALETTE.secondary },
+    { id = "west", bearing = -math.pi / 2, rgb = wd_face_tones.PALETTE.secondary },
+}
+local MARK_CATEGORIES = {
+    "stash",
+    "stash_rare",
+    "stash_unique",
+    "trader",
+    "mechanic",
+    "medic",
+    "guide",
+    "barman",
+    "special",
+    "quest_npc",
+    "bed",
+}
+local MARK_SPOTS = { treasure_all = true, [COMPANION_SPOT] = true }
+for _, spot_type in pairs(wd_map_marks.SPOT_BY_STATUS) do
+    MARK_SPOTS[spot_type] = true
+end
+
+local function new_round_icon(id, tile)
+    return { id = "face_strilka_" .. id, texture_file = MARKS_TEXTURE, r = tile.r, g = tile.g, b = tile.b }
+end
+
+local MARK_ICONS = {}
+for _, category in ipairs(MARK_CATEGORIES) do
+    MARK_SPOTS[wd_map_marks.SPOT_BY_CATEGORY[category]] = true
+    local tile = wd_map_marks.TILES[category]
+    MARK_ICONS[category] = tile and new_round_icon("mark_" .. category, tile)
+end
+
+local EXIT_ICON = new_round_icon("mark_exit", wd_map_marks.TILES.transition_up)
+local EXIT_ART_BEARING = math.pi / 2
+local EXIT_TURNS = {}
+for index, direction in ipairs(wd_map_marks.TRANSITION_DIRECTIONS) do
+    local category = "transition_" .. direction
+    MARK_SPOTS[wd_map_marks.SPOT_BY_CATEGORY[category]] = true
+    MARK_ICONS[category] = EXIT_ICON
+    EXIT_TURNS[category] = EXIT_ART_BEARING - (index - 1) * math.pi / 4
+end
+
+local QUEST_SPOT = wd_map_marks.SPOT_BY_CATEGORY.quest_secondary
+local QUEST_SPOT_PART = "_task_location"
+MARK_ICONS.quest_secondary = { id = "face_strilka_quest", texture_file = MARKS_TEXTURE }
+
+local function new_part(id, role)
+    return { texture = "face_strilka_" .. id, texture_file = DIAL_TEXTURE, role = role }
+end
+
+local function new_dial_layer(id, driver, lift, parts)
+    return {
+        id = id,
+        xml_file = XML_FILE,
+        window = WINDOW,
+        node = WINDOW .. ":" .. id,
+        parts = parts,
+        pivot = CENTER,
+        scale = 1,
+        lift = lift,
+        roll = 0,
+        driver = driver,
+    }
+end
+
+FACE = {
+    rect = RECT,
+    opening_radius = OPENING_RADIUS,
+    requires = { "target" },
+    has_live_preview = true,
+    layers = {
+        new_dial_layer("view", "view", 0.0002, {
+            new_part("view", "primary"),
+        }),
+        new_dial_layer("ring", "north", 0.0003, {
+            new_part("grid", "secondary"),
+        }),
+        {
+            id = "overlay",
+            create = function(ctx)
+                return UIFaceStrilkaOverlay(ctx)
+            end,
+            pivot = CENTER,
+            scale = 1,
+            lift = 0.0004,
+            roll = 0,
+            driver = "view",
+        },
+    },
+}
+
+class("UIFaceStrilka")(CUIScriptWnd)
+
+function UIFaceStrilka:__init(ctx)
+    super()
+    self.ctx = ctx
+    self.dimmed = {}
+    self:Show(true)
+    self:Enable(true)
+    local xml = CScriptXmlInit()
+    xml:ParseFile(XML_FILE)
+    xml:InitWindow(WINDOW, 0, self)
+    local disc = xml:InitStatic(WINDOW .. ":disc", self)
+    ctx.fit({ disc })
+    wd_screen.new_binder(ctx.shader).set(disc, "face_strilka_disc", DIAL_TEXTURE)
+    self.disc = { widget = disc }
+end
+
+function UIFaceStrilka:update_values()
+    wd_screen.set_tint(self.disc, self.ctx.get_tint("ok", wd_face_tones.PALETTE.background))
+end
+
+function new_screen(ctx)
+    return UIFaceStrilka(ctx)
+end
+
+local function get_mark_entries()
+    local entries = {}
+    local tracked_id = wd_compass.get_default_target_id()
+    for _, entry in ipairs(wd_map_spots.get_registry().get_entries()) do
+        if entry.spot_type:find(QUEST_SPOT_PART, 1, true) then
+            if entry.id ~= tracked_id then
+                entries[#entries + 1] = { id = entry.id, spot_type = QUEST_SPOT }
+            end
+        elseif MARK_SPOTS[entry.spot_type] or entry.spot_type:find(BODY_SPOT, 1, true) == 1 then
+            entries[#entries + 1] = entry
+        end
+    end
+    return entries
+end
+
+local function get_body_status(object_id)
+    local online = level.object_by_id(object_id)
+    return online and not online:alive() and "dead" or nil
+end
+
+local function get_spot_icon(spot_type)
+    return wd_map_spots.get_icon(spot_type == COMPANION_SPOT and wd_map_marks.SPOT_BY_STATUS.friend or spot_type)
+end
+
+class("UIFaceStrilkaOverlay")(CUIScriptWnd)
+
+function UIFaceStrilkaOverlay:__init(ctx)
+    super()
+    self.ctx = ctx
+    self.dimmed = {}
+    self:Show(true)
+    self:Enable(true)
+    local xml = CScriptXmlInit()
+    xml:ParseFile(XML_FILE)
+    xml:InitWindow(WINDOW, 0, self)
+    self.can_turn = self.EnableClip ~= nil
+    if self.can_turn then
+        self:EnableClip(true)
+        self:SetClipRect(Frect():set(-RECT.width / 2, -RECT.height / 2, RECT.width / 2, RECT.height / 2))
+    end
+    self.binder = wd_screen.new_binder(OVERLAY_SHADER)
+    self.letters = {}
+    for index, letter in ipairs(LETTERS) do
+        self.letters[index] = self:new_slot(xml, "letter")
+        self.binder.set(self.letters[index].widget, "face_strilka_" .. letter.id, DIAL_TEXTURE)
+    end
+    self.mark_slots = {}
+    for index = 1, MARK_COUNT do
+        self.mark_slots[index] = self:new_slot(xml, "mark")
+    end
+    self.quest = self:new_slot(xml, "quest")
+    self.binder.set(self.quest.widget, "face_strilka_quest", MARKS_TEXTURE)
+    self.marks = {}
+    self.collector = wd_map_marks.new({
+        get_entries = get_mark_entries,
+        get_relation_status = get_body_status,
+        get_icon = get_spot_icon,
+        max_marks = math.huge,
+        rescan_ms = 0,
+        phase_ms = 0,
+    })
+    self.allow_scan = wd_core.throttle(MARK_SCAN_MS)
+    self.allow_companion_refresh = wd_core.throttle(COMPANION_REFRESH_MS)
+end
+
+function UIFaceStrilkaOverlay:new_slot(xml, node)
+    local slot = { widget = xml:InitStatic(WINDOW .. ":" .. node, self) }
+    wd_screen.set_shown(slot, false)
+    return slot
+end
+
+local function get_drawn_marks(marks)
+    local places, bodies = {}, {}
+    for _, mark in ipairs(marks) do
+        local list = mark.icon and mark.spot_type ~= COMPANION_SPOT and bodies or places
+        list[#list + 1] = mark
+    end
+    local place_count = math.min(#places, MARK_COUNT)
+    local drawn = {}
+    for index = math.min(#bodies, MARK_COUNT - place_count), 1, -1 do
+        drawn[#drawn + 1] = bodies[index]
+    end
+    for index = place_count, 1, -1 do
+        drawn[#drawn + 1] = places[index]
+    end
+    return drawn
+end
+
+function UIFaceStrilkaOverlay:scan_marks(here_x, here_y, here_z)
+    local view = {
+        pos = { x = here_x, y = here_y, z = here_z },
+        range = MARK_RANGE,
+        level_id = wd_compass.get_level_id_of(db.actor:game_vertex_id()),
+    }
+    wd_map_spots.request_refresh()
+    self.marks = get_drawn_marks(self.collector.get_marks(view))
+end
+
+local function place_at(slot, angle, radius, width, height)
+    local x, y = radius * math.sin(angle), -radius * math.cos(angle)
+    wd_screen.place_slot(slot, x - width / 2, y - height / 2, width, height)
+end
+
+local function get_radar_radius(meters)
+    return RADAR_NEAR + (RADAR_FAR - RADAR_NEAR) * meters / MARK_RANGE
+end
+
+function UIFaceStrilkaOverlay:update_letters(heading)
+    for index, letter in ipairs(LETTERS) do
+        local slot = self.letters[index]
+        wd_screen.set_tint(slot, self.ctx.get_tint("ok", letter.rgb))
+        place_at(slot, letter.bearing - heading, RADAR_FAR, LETTER_SIZE, LETTER_SIZE)
+        wd_screen.set_shown(slot, true)
+    end
+end
+
+function UIFaceStrilkaOverlay:update_quest(heading)
+    local dir_x, dir_z = self.ctx.get_target_direction()
+    wd_screen.set_shown(self.quest, dir_x ~= nil)
+    if not dir_x then
+        return
+    end
+    local meters = math.sqrt(dir_x * dir_x + dir_z * dir_z)
+    local radius = math.min(get_radar_radius(meters), QUEST_EDGE)
+    if self.quest.tint_level ~= self.level then
+        self.quest.tint_level = self.level
+        wd_screen.set_tint(self.quest, wd_screen.get_dimmed_color(self.level, unpack(QUEST_RGB)))
+    end
+    place_at(self.quest, math.atan2(dir_x, dir_z) - heading, radius, QUEST_SIZE, QUEST_SIZE)
+end
+
+local function get_mark_size(mark, meters)
+    local icon = mark.icon
+    if icon then
+        return icon.px_w * DOT_PX_SIZE, icon.px_h * DOT_PX_SIZE
+    end
+    local size = MARK_NEAR_SIZE + (MARK_FAR_SIZE - MARK_NEAR_SIZE) * math.min(meters / MARK_RANGE, 1)
+    return size, size
+end
+
+function UIFaceStrilkaOverlay:turn_mark(slot, turn, heading)
+    local is_turned = self.can_turn and turn ~= nil
+    if slot.is_turned ~= is_turned then
+        slot.is_turned = is_turned
+        slot.widget:EnableHeading(is_turned)
+    end
+    if is_turned then
+        slot.widget:SetHeading(heading + turn)
+    end
+end
+
+function UIFaceStrilkaOverlay:place_mark(slot, mark, heading, angle, meters)
+    local icon = MARK_ICONS[mark.category] or get_spot_icon(mark.spot_type)
+    wd_screen.set_shown(slot, icon ~= nil)
+    if not icon then
+        return
+    end
+    slot.icon_id = self.binder.bind(slot.widget, icon.id, slot.icon_id, icon.texture_file)
+    if slot.tint_icon ~= icon or slot.tint_level ~= self.level then
+        slot.tint_icon, slot.tint_level = icon, self.level
+        wd_screen.set_tint(slot, wd_screen.get_dimmed_color(self.level, icon.r or 255, icon.g or 255, icon.b or 255))
+    end
+    self:turn_mark(slot, EXIT_TURNS[mark.category], heading)
+    place_at(slot, angle, math.min(get_radar_radius(meters), RADAR_FAR), get_mark_size(mark, meters))
+end
+
+function UIFaceStrilkaOverlay:refresh_companions()
+    for _, mark in ipairs(self.marks) do
+        if mark.spot_type == COMPANION_SPOT then
+            local pos_x, _, pos_z = wd_compass.get_target_global_xyz(mark.id)
+            mark.pos_x, mark.pos_z = pos_x or mark.pos_x, pos_z or mark.pos_z
+        end
+    end
+end
+
+function UIFaceStrilkaOverlay:update_marks(heading)
+    local here_x, here_y, here_z = wd_compass.get_actor_global_xyz()
+    if self.allow_scan() then
+        self:scan_marks(here_x, here_y, here_z)
+    end
+    if self.allow_companion_refresh() then
+        self:refresh_companions()
+    end
+    for index, mark in ipairs(self.marks) do
+        local dir_x, dir_z = mark.pos_x - here_x, mark.pos_z - here_z
+        local meters = math.sqrt(dir_x * dir_x + dir_z * dir_z)
+        self:place_mark(self.mark_slots[index], mark, heading, math.atan2(dir_x, dir_z) - heading, meters)
+    end
+    self:hide_marks(#self.marks + 1)
+end
+
+function UIFaceStrilkaOverlay:hide_marks(first)
+    for index = first, MARK_COUNT do
+        wd_screen.set_shown(self.mark_slots[index], false)
+    end
+end
+
+function UIFaceStrilkaOverlay:update_pulse()
+    local heading = wd_compass.get_heading(wd_core.get_render_device().cam_dir) - wd_arc_field.get_compass_turn()
+    self.level = wd_screen.get_brightness_level(self.ctx.get_brightness())
+    self:update_letters(heading)
+    self:update_marks(heading)
+    self:update_quest(heading)
+end

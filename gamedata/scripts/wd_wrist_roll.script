@@ -11,6 +11,8 @@ WINDOWS = {
     },
 }
 
+STRAP_AIM = math.rad(-10)
+
 BRACER_ROLL_RANGE = { -20, 86 }
 SLIDE_RANGE = { -0.05, 0.015 }
 
@@ -128,7 +130,7 @@ end
 local has_same_axes = wd_transforms.has_same_axes
 
 function get_rolled_mount_pose(mount, pos, rot, roll)
-    if mount == wd_slots.BRACER_SLOT then
+    if mount == wd_slots.BRACER then
         return pos, { rot[1], rot[2], rot[3] - math.deg(roll) }
     end
     return get_rolled_pose(pos, rot, roll)
@@ -159,7 +161,7 @@ local function new_mount_roller(mount)
     end
 end
 
-local roll_bracer = new_mount_roller(wd_slots.BRACER_SLOT)
+local roll_bracer = new_mount_roller(wd_slots.BRACER)
 local roll_wrist = new_mount_roller(MOUNT)
 
 local function apply_roll(roll)
@@ -293,6 +295,10 @@ function get_source_key(section, idle_anm)
     }
 end
 
+local function get_strap_aim()
+    return enabled and wd_slots.get_mounted(wd_slots.STRAP) and STRAP_AIM or 0
+end
+
 local function get_source()
     local actor = db.actor
     local detector = actor:active_detector()
@@ -348,13 +354,13 @@ function get_view_roll()
 end
 
 local function refresh_weapon_roll(face, source)
-    weapon_roll = get_rest_roll()
+    weapon_roll = get_rest_roll() + get_strap_aim()
     local source_key = source and get_source_key(source:section(), get_idle_anm(source))
     local twist = source_key and get_cached_twist(source_key)
     if not twist then
         return
     end
-    weapon_roll = get_solved_roll(twist, face)
+    weapon_roll = wd_compass.normalize_angle(get_solved_roll(twist, face) + get_strap_aim())
 end
 
 local function track_source(face, inspecting, now)
@@ -373,13 +379,17 @@ local function get_window(clip)
     return WINDOWS[clip.detector and "detector" or "weapon"][clip.kind] or FULL_WINDOW
 end
 
-local function is_presenting(clip)
-    return wd_inspect.is_raised() or wd_inspect.is_lowering() and not clip.pose
+local function get_heading()
+    return movement and movement.goal or applied_roll
 end
 
 local function get_roll_goal(face, clip)
-    if is_presenting(clip) then
-        return wd_compass.normalize_angle(get_rest_roll())
+    if wd_inspect.is_raised() then
+        local aim = wd_inspect.get_raised_pose() == wd_inspect.POSE_WATCH and get_strap_aim() or 0
+        return wd_compass.normalize_angle(get_rest_roll() + aim)
+    end
+    if wd_inspect.is_lowering() and not clip.pose then
+        return get_heading()
     end
     if not face then
         return 0
@@ -392,7 +402,7 @@ local function is_near(lhs, rhs)
 end
 
 local function is_heading_to(goal)
-    return is_near(movement and movement.goal or applied_roll, goal)
+    return is_near(get_heading(), goal)
 end
 
 local function start_movement(goal, started, length, window)
@@ -453,7 +463,7 @@ function update()
     local attached = face and not had_face
     had_face = face and true or false
     if attached then
-        weapon_roll = get_rest_roll()
+        weapon_roll = get_rest_roll() + get_strap_aim()
     end
     if not face and (exo or not wd_slots.is_bracer_worn()) then
         if applied_roll ~= 0 or movement then

@@ -179,6 +179,18 @@
 	<string id="st_take_off_vektor">
 		<text>Снять</text>
 	</string>
+	<string id="st_strilka_name">
+		<text>Наручный компас «Стрілка»</text>
+	</string>
+	<string id="st_strilka_descr">
+		<text>Небольшой цифровой компас, который крепится на ремешок часов.\n\nОСОБЕННОСТИ:\n%c[d_cyan] • %c[pda_white] Компас\n</text>
+	</string>
+	<string id="st_wear_strilka">
+		<text>Надеть</text>
+	</string>
+	<string id="st_take_off_strilka">
+		<text>Снять</text>
+	</string>
 
 	<!-- Ulman's Watch -->
 
@@ -211,6 +223,12 @@
 	</string>
 	<string id="st_wd_slots_no_bracer">
 		<text>Сначала наденьте нарукавник</text>
+	</string>
+	<string id="st_wd_slots_no_watch">
+		<text>Сначала наденьте часы</text>
+	</string>
+	<string id="st_wd_customize_no_watch">
+		<text>Нужны часы</text>
 	</string>
 	<string id="st_wd_customize_no_bracer">
 		<text>Нужен нарукавник</text>
@@ -667,6 +685,9 @@
 	</string>
 	<string id="st_wd_gui_slot_side">
 		<text>Химсвет</text>
+	</string>
+	<string id="st_wd_gui_slot_strap">
+		<text>Компас</text>
 	</string>
 	<string id="st_wd_gui_slot_patch">
 		<text>Аксессуар</text>

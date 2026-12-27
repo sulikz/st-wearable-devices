@@ -46,6 +46,9 @@ local SCREENS = {
     {
         name = "wd_promin",
         offset_key = "promin_offset",
+        get_range = function()
+            return PARAMS.screen_range
+        end,
         get_level = function()
             return d_promin_config.transforms.brightness / 100
         end,
@@ -53,6 +56,9 @@ local SCREENS = {
     {
         name = "wd_vektor",
         offset_key = "vektor_offset",
+        get_range = function()
+            return d_vektor_config.LIGHT_RANGE
+        end,
         get_level = function()
             return d_vektor_config.transforms.brightness / 100
         end,
@@ -91,7 +97,7 @@ function push_lights()
     end
     for _, screen in ipairs(SCREENS) do
         local light = get_light_of(screen.name)
-        push_light(light, PARAMS.screen, PARAMS.screen_range, PARAMS[screen.offset_key], screen.get_level())
+        push_light(light, PARAMS.screen, screen.get_range(), PARAMS[screen.offset_key], screen.get_level())
     end
     push_light(
         get_light_of("vektor_led_anomaly"),
@@ -187,7 +193,7 @@ function register()
             { "screen", "r", 0.005, "Red" },
             { "screen", "g", 0.005, "Green" },
             { "screen", "b", 0.005, "Blue" },
-            { "screen_range", nil, 0.01, "Range" },
+            { "screen_range", nil, 0.01, "Promin range" },
         },
     })
     wd_gui.register_tab({

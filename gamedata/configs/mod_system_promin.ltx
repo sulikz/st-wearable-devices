@@ -1,7 +1,4 @@
 [wd_promin]:identity_immunities
-GroupControlSection  = spawn_group
-discovery_dependency =
-$spawn          = "devices\promin"
 class           = II_ATTCH
 kind            = i_device
 cform           = skeleton
@@ -16,8 +13,6 @@ inv_grid_height = 1
 inv_grid_x      = 0
 inv_grid_y      = 0
 cost            = 5800
-
-![wd_promin]
 use1_functor = d_promin.get_menu_text
 use1_action_functor = d_promin.toggle_attach
 use3_functor = d_promin.get_remove_module_menu_text
@@ -41,9 +36,6 @@ cost            = 11400
 battery = batteries_aa
 
 [wd_promin_module_map]:identity_immunities
-GroupControlSection  = spawn_group
-discovery_dependency =
-$spawn          = "devices\promin"
 class           = II_ATTCH
 kind            = i_wearable_module
 cform           = skeleton
@@ -82,9 +74,6 @@ description     = st_promin_module_side_2_descr
 icons_texture   = wd\ui\promin\icon_promin_module_env_2
 
 [wd_promin_upgrade_kit]:identity_immunities
-GroupControlSection  = spawn_group
-discovery_dependency =
-$spawn          = "devices\promin_upgrade_kit"
 class           = II_ATTCH
 kind            = i_wearable_kit
 cform           = skeleton

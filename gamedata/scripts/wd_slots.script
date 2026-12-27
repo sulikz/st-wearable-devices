@@ -1,8 +1,17 @@
-BRACER_SLOT = "bracer"
+BRACER = "bracer"
+WRIST = "wrist"
+FOREARM = "forearm"
+SIDE = "side"
+PATCH = "patch"
+STRAP = "strap"
 
 local DROP_POLL_MS = 200
 
-local NO_BRACER_TEXT = "st_wd_slots_no_bracer"
+local REASON_STRINGS = {
+    no_bracer = "st_wd_slots_no_bracer",
+    no_watch = "st_wd_slots_no_watch",
+}
+local MISSING_BASE_REASONS = { [WRIST] = "no_watch" }
 
 local devices = {}
 local loadout = {}
@@ -80,22 +89,42 @@ local function record_loadout(spec)
     loadout[spec.slot] = { section = spec.get_section(), id = spec.get_id() }
 end
 
+function notify_base_change(slot)
+    for _, spec in pairs(devices) do
+        if spec.base_slot == slot and spec.is_attached() then
+            spec.on_base_change()
+        end
+    end
+end
+
+local function get_missing_reason(spec)
+    if not (spec.bare or is_bracer_worn()) then
+        return "no_bracer"
+    end
+    if spec.base_slot and not get_mounted(spec.base_slot) then
+        return MISSING_BASE_REASONS[spec.base_slot]
+    end
+    return nil
+end
+
 function mount(obj, silent)
     local spec = find_device_by_section(obj:section())
     if is_mounted_object(spec, obj) then
         return true
     end
-    if not (spec.bare or is_bracer_worn()) then
+    local reason = get_missing_reason(spec)
+    if reason then
         if not silent then
-            notify(NO_BRACER_TEXT)
+            notify(REASON_STRINGS[reason])
         end
-        return false, "no_bracer"
+        return false, reason
     end
     local occupant = get_mounted(spec.slot)
     if occupant ~= nil and occupant ~= spec then
         occupant.detach()
     end
     spec.attach(obj)
+    notify_base_change(spec.slot)
     if not spec.is_attached() then
         return false, "attach_failed"
     end
@@ -109,6 +138,7 @@ function unmount(slot)
         return false
     end
     spec.detach()
+    notify_base_change(slot)
     loadout[slot] = nil
     return true
 end
@@ -183,6 +213,7 @@ function remount_loadout()
             local obj = entry.id and db.actor:object_id(entry.id)
             if spec and obj and obj:section() == entry.section then
                 spec.attach(obj)
+                notify_base_change(slot)
                 record_loadout(spec)
             end
         end

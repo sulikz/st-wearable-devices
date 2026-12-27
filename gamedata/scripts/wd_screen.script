@@ -472,8 +472,8 @@ function new_screen_glow(cfg)
     local config = cfg.config
     return wd_attach.new_glow({
         name = cfg.name,
-        color = GLOW_COLOR,
-        range = GLOW_RANGE,
+        color = config.LIGHT_COLOR or GLOW_COLOR,
+        range = config.LIGHT_RANGE or GLOW_RANGE,
         get_offset = function()
             return config.LIGHT_OFFSET
         end,

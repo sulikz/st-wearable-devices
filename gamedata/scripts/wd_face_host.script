@@ -167,6 +167,22 @@ function new(spec)
         return cfg
     end
 
+    local function get_target_direction()
+        if not target_pos then
+            return nil
+        end
+        local here_x, _, here_z = wd_compass.get_actor_global_xyz()
+        if not here_x then
+            return nil
+        end
+        local dir_x = target_pos.x - here_x
+        local dir_z = target_pos.z - here_z
+        if dir_x * dir_x + dir_z * dir_z < MIN_TARGET_DISTANCE * MIN_TARGET_DISTANCE then
+            return nil
+        end
+        return dir_x, dir_z
+    end
+
     local function new_ctx(fit)
         local ctx = {
             shader = config.SCREEN.shader,
@@ -179,6 +195,7 @@ function new(spec)
             get_arc = tinter.get_arc,
             get_ecg = tinter.get_ecg,
             get_gauge = tinter.get_gauge,
+            get_target_direction = get_target_direction,
             get_target_distance = function()
                 return target_distance
             end,
@@ -228,17 +245,25 @@ function new(spec)
         has_layers[face_id] = #face.layers > 0
         for _, layer in ipairs(face.layers) do
             local name = spec.id .. "_" .. module_name .. "_" .. layer.id
-            local hud = wd_screen.new_static_hud({
-                class_name = "UI_" .. name,
-                xml_file = layer.xml_file,
-                window = layer.window,
-                node = layer.node,
-                texture = layer.texture,
-                texture_file = layer.texture_file,
-                parts = layer.parts,
-                get_role_rgb = get_role_rgb,
-                get_brightness = get_brightness,
-            })
+            local hud = layer.create
+                    and wd_screen.new_hud({
+                        name = "UI_" .. name,
+                        create = function()
+                            return layer.create(ctx)
+                        end,
+                        get_brightness = get_brightness,
+                    })
+                or wd_screen.new_static_hud({
+                    class_name = "UI_" .. name,
+                    xml_file = layer.xml_file,
+                    window = layer.window,
+                    node = layer.node,
+                    texture = layer.texture,
+                    texture_file = layer.texture_file,
+                    parts = layer.parts,
+                    get_role_rgb = get_role_rgb,
+                    get_brightness = get_brightness,
+                })
             layers[#layers + 1] = {
                 face_id = face_id,
                 layer = layer,
@@ -250,8 +275,12 @@ function new(spec)
         end
     end
 
-    local function refresh_target(face_id, is_worn)
-        if is_worn and needs_target[face_id] then
+    local function is_seen()
+        return spec.is_worn() or screen_preview_listener ~= nil
+    end
+
+    local function refresh_target(face_id, seen)
+        if seen and needs_target[face_id] then
             target_pos, target_distance, target_rise = compass.get_target()
             target_title = needs_title[face_id] and wd_compass.get_active_task_title() or nil
         else
@@ -276,7 +305,7 @@ function new(spec)
         local screen = screens[face_id].show()
         build_offered_faces()
         screen_face_id = face_id
-        refresh_target(face_id, spec.is_worn())
+        refresh_target(face_id, is_seen())
         screen:update_values()
         return screen
     end
@@ -312,39 +341,31 @@ function new(spec)
         }
     end
 
-    local function get_target_angle(frame, camera)
-        if not target_pos then
-            return nil, false
+    local function get_driver_angle(driver, frame, camera)
+        if driver == "view" then
+            return wd_compass.get_dial_angle(frame, camera, camera.dir.x, camera.dir.z), true
         end
-        local here_x, _, here_z = wd_compass.get_actor_global_xyz()
-        if not here_x then
-            return nil, false
+        local dir_x, dir_z = 0, 1
+        if driver == "target" then
+            dir_x, dir_z = get_target_direction()
+            if not dir_x then
+                return nil, false
+            end
         end
-        local dir_x = target_pos.x - here_x
-        local dir_z = target_pos.z - here_z
-        if dir_x * dir_x + dir_z * dir_z < MIN_TARGET_DISTANCE * MIN_TARGET_DISTANCE then
-            return nil, false
-        end
-        return wd_compass.get_dial_angle(frame, camera, dir_x, dir_z), true
+        local angle = wd_compass.get_dial_angle(frame, camera, dir_x, dir_z)
+        return angle and wd_compass.normalize_angle(angle + wd_arc_field.get_compass_turn()), true
     end
 
     local function update_driven_angle(entry, frame, camera)
-        local driver = entry.layer.driver
-        local angle
-        if driver == "north" then
-            angle = wd_compass.get_dial_angle(frame, camera, 0, 1)
-        else
-            local has_target
-            angle, has_target = get_target_angle(frame, camera)
-            if not has_target then
-                set_layer_shown(entry, false)
-            elseif angle then
-                set_layer_shown(entry, true)
-            end
+        local layer = entry.layer
+        local angle, has_direction = get_driver_angle(layer.driver, frame, camera)
+        if not has_direction then
+            set_layer_shown(entry, false)
+        elseif angle and layer.driver == "target" then
+            set_layer_shown(entry, true)
         end
         if angle then
-            angle = wd_compass.normalize_angle(angle + wd_arc_field.get_compass_turn())
-            driven_angles[driver] = angle
+            driven_angles[layer.driver] = angle
         end
         return angle
     end
@@ -406,7 +427,7 @@ function new(spec)
 
     function host.apply_face()
         local face_id = get_shown_face_id()
-        refresh_target(face_id, spec.is_worn())
+        refresh_target(face_id, is_seen())
         local frame = attached_model and get_body_frame()
         if frame then
             local camera = get_camera_basis(wd_core.get_render_device())
@@ -428,7 +449,21 @@ function new(spec)
         return screen_face_id ~= nil and face_id ~= screen_face_id
     end
 
+    local function get_preview_angle(face_id, driver)
+        if not wd_faces.get_module(face_id).FACE.has_live_preview then
+            return 0
+        end
+        local camera = get_camera_basis(wd_core.get_render_device())
+        local top = camera.top
+        local upright = { i = camera.right, j = wd_frame.new_vec(-top.x, -top.y, -top.z) }
+        return get_driver_angle(driver, upright, camera) or 0
+    end
+
     function host.get_screen_preview()
+        local body = wd_attach.get(anchor.body)
+        if not body then
+            return nil
+        end
         local face_id = get_shown_face_id()
         local body_transforms = get_transforms()
         local screen_frame = wd_frame.invert_frame(
@@ -440,7 +475,7 @@ function new(spec)
                 local transforms = get_layer_transforms(entry, body_transforms)
                 local layer_frame = wd_frame.new_pose_frame(
                     transforms.ui_pos,
-                    { get_driven_rotation(entry.layer, 0) },
+                    { get_driven_rotation(entry.layer, get_preview_angle(face_id, entry.layer.driver)) },
                     transforms.ui_scale
                 )
                 preview_layers[#preview_layers + 1] = {
@@ -451,6 +486,7 @@ function new(spec)
         end
         local rect = config.SCREEN.rect
         return {
+            model = body:get_model(),
             ui = screen_uis[face_id],
             screen = { x = rect.x, y = rect.y, w = rect.width, h = rect.height },
             layers = preview_layers,
@@ -490,13 +526,6 @@ function new(spec)
         end
     end
 
-    local function drive_layer(entry, attachment, frame, camera)
-        local angle = update_driven_angle(entry, frame, camera)
-        if angle and attachment then
-            attachment:set_ui_rotation(get_driven_rotation(entry.layer, angle))
-        end
-    end
-
     function host.update_layers()
         local face_id = get_shown_face_id()
         if not (has_layers[face_id] and spec.is_worn()) then
@@ -507,27 +536,44 @@ function new(spec)
             return
         end
         local camera = get_camera_basis(wd_core.get_render_device())
+        local view_angle
         for _, entry in ipairs(layers) do
             if entry.face_id == face_id then
-                drive_layer(entry, wd_attach.get_from(parent, entry.name), frame, camera)
+                local is_view = entry.layer.driver == "view"
+                local angle = is_view and view_angle or update_driven_angle(entry, frame, camera)
+                view_angle = is_view and angle or view_angle
+                local attachment = angle and wd_attach.get_from(parent, entry.name)
+                if attachment then
+                    attachment:set_ui_rotation(get_driven_rotation(entry.layer, angle))
+                end
             end
         end
     end
 
     function host.update()
-        local is_worn = spec.is_worn()
+        local seen = is_seen()
         local face_id = get_shown_face_id()
-        refresh_target(face_id, is_worn)
-        local screen = is_worn and screens[face_id].get()
+        refresh_target(face_id, seen)
+        local screen = seen and screens[face_id].get()
         if screen then
             screen:update_values()
         end
     end
 
     function host.update_pulse()
-        local screen = spec.is_worn() and screens[get_shown_face_id()].get()
+        if not is_seen() then
+            return
+        end
+        local face_id = get_shown_face_id()
+        local screen = screens[face_id].get()
         if screen and screen.update_pulse then
             screen:update_pulse()
+        end
+        for _, entry in ipairs(layers) do
+            local layer_screen = entry.layer.create and entry.face_id == face_id and entry.hud.get()
+            if layer_screen then
+                layer_screen:update_pulse()
+            end
         end
     end
 

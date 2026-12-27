@@ -49,10 +49,6 @@ local POINTER_SPAN = 2
 
 local MARK_SCALE = MARK_TILE_H / ICON_H
 
-local function new_tile_icon(id, scale, rgb)
-    return { id = id, px_w = 1, px_h = 1, scale = scale, r = rgb[1], g = rgb[2], b = rgb[3] }
-end
-
 local function new_role_icon(id, scale, role)
     return { id = id, px_w = 1, px_h = 1, scale = scale, role = role }
 end
@@ -66,28 +62,9 @@ ICONS.quest_secondary = new_role_icon("wd_nav_icon_quest", MARK_SCALE, "secondar
 ICONS.quest_secondary.above = "wd_nav_icon_quest_above"
 ICONS.quest_secondary.below = "wd_nav_icon_quest_below"
 ICONS.quest = ICONS.quest_secondary
-local SERVICE_RGB = { 89, 255, 227 }
-local FIRE_RGB = { 219, 93, 8 }
-local EXIT_RGB = { 102, 173, 88 }
-
-local MARK_TILES = {
-    trader = { tile = "trader", rgb = SERVICE_RGB },
-    mechanic = { tile = "mechanic", rgb = SERVICE_RGB },
-    medic = { tile = "medic", rgb = SERVICE_RGB },
-    guide = { tile = "guide", rgb = SERVICE_RGB },
-    barman = { tile = "barman", rgb = SERVICE_RGB },
-    special = { tile = "special", rgb = SERVICE_RGB },
-    quest_npc = { tile = "special", rgb = SERVICE_RGB },
-    bed = { tile = "bed", rgb = SERVICE_RGB },
-    campfire = { tile = "campfire_lit", rgb = FIRE_RGB },
-    campfire_unlit = { tile = "campfire_unlit", role = "disabled" },
-}
-for _, direction in ipairs(wd_map_marks.TRANSITION_DIRECTIONS) do
-    MARK_TILES["transition_" .. direction] = { tile = "transition_" .. direction, rgb = EXIT_RGB }
-end
-for category, mark in pairs(MARK_TILES) do
-    local id = "wd_nav_icon_mark_" .. mark.tile
-    ICONS[category] = mark.role and new_role_icon(id, MARK_SCALE, mark.role) or new_tile_icon(id, MARK_SCALE, mark.rgb)
+for category, tile in pairs(wd_map_marks.TILES) do
+    ICONS[category] =
+        { id = tile.id, px_w = 1, px_h = 1, scale = MARK_SCALE, role = tile.role, r = tile.r, g = tile.g, b = tile.b }
 end
 
 function get_arrow_frame(offset_x, offset_y)

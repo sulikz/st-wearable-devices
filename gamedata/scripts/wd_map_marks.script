@@ -20,6 +20,29 @@ SPOT_BY_CATEGORY = {
 for _, direction in ipairs(TRANSITION_DIRECTIONS) do
     SPOT_BY_CATEGORY["transition_" .. direction] = "level_changer_" .. direction
 end
+local SERVICE_RGB = { 89, 255, 227 }
+local FIRE_RGB = { 219, 93, 8 }
+local EXIT_RGB = { 102, 173, 88 }
+
+local function new_tile(name, rgb)
+    return { id = "wd_nav_icon_mark_" .. name, r = rgb[1], g = rgb[2], b = rgb[3] }
+end
+
+TILES = {
+    trader = new_tile("trader", SERVICE_RGB),
+    mechanic = new_tile("mechanic", SERVICE_RGB),
+    medic = new_tile("medic", SERVICE_RGB),
+    guide = new_tile("guide", SERVICE_RGB),
+    barman = new_tile("barman", SERVICE_RGB),
+    special = new_tile("special", SERVICE_RGB),
+    quest_npc = new_tile("special", SERVICE_RGB),
+    bed = new_tile("bed", SERVICE_RGB),
+    campfire = new_tile("campfire_lit", FIRE_RGB),
+    campfire_unlit = { id = "wd_nav_icon_mark_campfire_unlit", role = "disabled" },
+}
+for _, direction in ipairs(TRANSITION_DIRECTIONS) do
+    TILES["transition_" .. direction] = new_tile("transition_" .. direction, EXIT_RGB)
+end
 local CATEGORY_BY_SPOT = { warfare_selected_target = "quest", treasure_all = "stash" }
 for category, spot in pairs(SPOT_BY_CATEGORY) do
     CATEGORY_BY_SPOT[spot] = category
@@ -31,7 +54,7 @@ local RELATION_SPOTS = {
     enemy_location = true,
     deadbody_location = true,
 }
-local RELATION_SPOT_BY_STATUS = {
+SPOT_BY_STATUS = {
     friend = "friend_location",
     neutral = "neutral_location",
     enemy = "enemy_location",
@@ -186,7 +209,7 @@ function new(deps)
             local status = nil
             if relation then
                 status = get_relation_status(entry.id)
-                spot_type = status and RELATION_SPOT_BY_STATUS[status]
+                spot_type = status and SPOT_BY_STATUS[status]
             end
             local category = spot_type and get_live_category(CATEGORY_BY_SPOT[spot_type], entry.id, is_campfire_lit)
             local declared = spot_type and get_icon(spot_type)

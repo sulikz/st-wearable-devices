@@ -1,0 +1,237 @@
+local SECTION = d_strilka_config.SECTION
+local ATT_NAME = SECTION
+local UI_BONE = "wpn_body"
+local SCREEN_ID = "strilka"
+
+local function get_watch_pose()
+    local watch = wd_slots.get_mounted(wd_slots.WRIST)
+    return watch and watch.get_transforms()
+end
+
+local function get_body_transforms()
+    local pose, screen = get_watch_pose(), d_strilka_config.transforms
+    return {
+        model_pos = pose.model_pos,
+        model_rot = pose.model_rot,
+        model_scale = pose.model_scale,
+        ui_pos = screen.ui_pos,
+        ui_rot = screen.ui_rot,
+        ui_scale = screen.ui_scale,
+    }
+end
+
+local function is_attachment_present()
+    return wd_attach.has_attachment(ATT_NAME)
+end
+
+local function is_shown()
+    return is_worn() and is_attachment_present() and not wd_exo.is_exo()
+end
+
+local host = wd_face_host.new({
+    id = "strilka",
+    config = d_strilka_config,
+    get_transforms = get_body_transforms,
+    is_worn = is_shown,
+    anchor = {
+        body = ATT_NAME,
+        bone = UI_BONE,
+        mount = wd_wrist_roll.MOUNT,
+    },
+})
+
+local glow = wd_screen.new_screen_glow({
+    name = ATT_NAME,
+    config = d_strilka_config,
+    is_lit = is_shown,
+})
+
+local owner = wd_worn.new({
+    attach_label = "st_wear_strilka",
+    detach_label = "st_take_off_strilka",
+    save_key = "strilka_worn",
+    item_section = SECTION,
+    on_attach = function()
+        sync_attachment()
+        return true
+    end,
+    on_detach = function()
+        sync_attachment()
+    end,
+})
+
+function get_host()
+    return host
+end
+
+function is_worn()
+    return owner.is_attached()
+end
+
+function sync_attachment()
+    if not (is_worn() and get_watch_pose()) then
+        wd_attach.detach(ATT_NAME)
+        glow.sync()
+        host.sync(nil)
+        return
+    end
+    local body = wd_attach.attach({
+        name = ATT_NAME,
+        model = d_strilka_config.MODEL,
+        mount = wd_wrist_roll.MOUNT,
+        ui = host.get_screen_ui(),
+        ui_bone = UI_BONE,
+        transforms = get_body_transforms(),
+    })
+    glow.sync()
+    host.sync(body and d_strilka_config.MODEL)
+end
+
+function reapply_transforms()
+    if not is_attachment_present() then
+        return
+    end
+    host.reapply_transforms()
+    wd_attach.reapply_transforms(ATT_NAME, get_body_transforms())
+end
+
+local function apply_brightness()
+    host.apply_brightness()
+    glow.sync()
+end
+
+local function rebuild_screen()
+    sync_attachment()
+    host.rebuild()
+end
+
+local function follow_watch()
+    if is_attachment_present() and get_watch_pose() then
+        reapply_transforms()
+    else
+        sync_attachment()
+    end
+end
+
+function get_menu_text(obj)
+    return owner.get_menu_text(obj)
+end
+
+function toggle_attach(obj)
+    wd_slots.toggle(obj)
+end
+
+local function actor_on_first_update()
+    owner.detach_if_dropped()
+    sync_attachment()
+end
+
+local function get_exo_names()
+    local names = host.get_attachment_names()
+    names[#names + 1] = ATT_NAME
+    return names
+end
+
+local function save_global(names)
+    return d_strilka_config.save_global(names) and wd_screen_colors.save_screen(SCREEN_ID)
+end
+
+local function register_gui()
+    local fields = {
+        ui_pos = wd_gui.new_slider(-0.1, 0.1),
+        ui_rot = wd_gui.new_slider(-180, 180),
+        ui_scale = wd_gui.new_slider(0.01, 3),
+        brightness = wd_gui.new_percent_slider(),
+    }
+    local screen_rows = { { "brightness", nil, 5, "st_wd_gui_brightness" } }
+    wd_screen_colors.add_follower("vektor", {
+        id = SCREEN_ID,
+        is_worn = is_attachment_present,
+        repaint = apply_brightness,
+        rebuild = rebuild_screen,
+    })
+    wd_screen_colors.add_gui_rows(fields, screen_rows, SCREEN_ID)
+    wd_gui.register_device({
+        id = "strilka",
+        label = "st_wd_gui_slot_strap",
+        is_worn = is_attachment_present,
+        store = function()
+            return d_strilka_config.transforms
+        end,
+        saved = function()
+            return d_strilka_config.saved
+        end,
+        defaults = function()
+            return d_strilka_config.DEFAULTS
+        end,
+        save_global = save_global,
+        on_apply = function()
+            reapply_transforms()
+            apply_brightness()
+        end,
+        fields = fields,
+    })
+    wd_gui.register_tab({
+        device = "strilka",
+        id = "strilka_screen",
+        rows = screen_rows,
+    })
+    wd_gui.register_tab({
+        device = "strilka",
+        id = "strilka_display",
+        dev = true,
+        label = "Display",
+        rows = {
+            { "ui_pos", 1, 0.00005, "Position x" },
+            { "ui_pos", 2, 0.00005, "Position y" },
+            { "ui_pos", 3, 0.00005, "Position z" },
+            { "ui_rot", 1, 0.05, "Yaw (Y)" },
+            { "ui_rot", 2, 0.05, "Pitch (X)" },
+            { "ui_rot", 3, 0.05, "Roll (Z)" },
+            { "ui_scale", nil, 0.001, "Scale" },
+        },
+    })
+end
+
+local function start()
+    d_strilka_config.load_transforms()
+    wd_trader.register(SECTION, 1)
+end
+
+function register()
+    wd_slots.register_device({
+        id = "strilka",
+        slot = wd_slots.STRAP,
+        base_slot = wd_slots.WRIST,
+        on_base_change = follow_watch,
+        face_axis = d_strilka_config.FACE_AXIS,
+        matches_section = function(section)
+            return section == SECTION
+        end,
+        owner = owner,
+        is_present = is_attachment_present,
+        resync = sync_attachment,
+    })
+    wd_exo.register_device({
+        id = "strilka",
+        names = get_exo_names(),
+        hide_screen = true,
+        resync = sync_attachment,
+    })
+    wd_core.register({
+        id = "strilka",
+        callbacks = {
+            actor_on_first_update = { actor_on_first_update },
+            actor_on_update = {
+                host.update_layers,
+                host.update_pulse,
+                { host.update, interval = 200 },
+            },
+            actor_on_net_destroy = { host.close },
+            save_state = { owner.save },
+            load_state = { owner.load },
+        },
+        on_start = start,
+    })
+    register_gui()
+end

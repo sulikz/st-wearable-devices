@@ -49,7 +49,14 @@ local icon_rect = Frect()
 WIDTH = ROW_WIDTH + GAP + BAR_WIDTH
 ROW_PITCH = 36
 FIT_ROWS = 6
-SLOT_ICONS = { bracer = "bracer", forearm = "tablet", wrist = "watch", side = "glowstick", patch = "accessory" }
+SLOT_ICONS = {
+    bracer = "bracer",
+    [wd_slots.FOREARM] = "tablet",
+    [wd_slots.WRIST] = "watch",
+    [wd_slots.STRAP] = "compass",
+    [wd_slots.SIDE] = "glowstick",
+    [wd_slots.PATCH] = "accessory",
+}
 
 local function get_centred_top(height)
     return (ROW_PITCH - height) / 2

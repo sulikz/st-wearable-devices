@@ -1,6 +1,6 @@
 local SECTION = "glowstick"
 local ATT_NAME = "wd_glowstick"
-local SLOT = "side"
+local SLOT = wd_slots.SIDE
 local DETECTOR_SLOT = 9
 local UNEQUIP_GRACE_MS = 2000
 local SLOT_POLL_MS = 200

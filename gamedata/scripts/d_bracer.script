@@ -89,7 +89,7 @@ function sync_attachment()
         name = SECTION,
         model = d_bracer_config.MODEL,
         bone = d_bracer_config.ATT_BONE,
-        mount = wd_slots.BRACER_SLOT,
+        mount = wd_slots.BRACER,
         transforms = applied_transforms,
     })
     show_accessory(accessory_owner.get_value())
@@ -281,7 +281,7 @@ function register()
     wd_slots.register_bracer(is_worn)
     wd_slots.register_device({
         id = "patch",
-        slot = "patch",
+        slot = wd_slots.PATCH,
         in_place = true,
         matches_section = d_bracer_config.get_accessory,
         owner = accessory_owner,

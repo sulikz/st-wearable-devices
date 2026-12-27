@@ -194,6 +194,18 @@
 	<string id="st_take_off_vektor">
 		<text>take off</text>
 	</string>
+	<string id="st_strilka_name">
+		<text>Strilka</text>
+	</string>
+	<string id="st_strilka_descr">
+		<text>A small digital compass that can be attached to a watch strap.\n\nFEATURES:\n%c[d_cyan] • %c[pda_white] Compass\n</text>
+	</string>
+	<string id="st_wear_strilka">
+		<text>wear</text>
+	</string>
+	<string id="st_take_off_strilka">
+		<text>take off</text>
+	</string>
 
 	<!-- Ulman's Watch -->
 
@@ -231,6 +243,12 @@
 	</string>
 	<string id="st_wd_slots_no_bracer">
 		<text>Wear the bracer first</text>
+	</string>
+	<string id="st_wd_slots_no_watch">
+		<text>Wear a watch first</text>
+	</string>
+	<string id="st_wd_customize_no_watch">
+		<text>Needs a watch</text>
 	</string>
 	<string id="st_wd_customize_no_bracer">
 		<text>Needs a bracer</text>
@@ -687,6 +705,9 @@
 	</string>
 	<string id="st_wd_gui_slot_side">
 		<text>Glowstick</text>
+	</string>
+	<string id="st_wd_gui_slot_strap">
+		<text>Compass</text>
 	</string>
 	<string id="st_wd_gui_slot_patch">
 		<text>Accessory</text>

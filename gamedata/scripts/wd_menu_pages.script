@@ -79,6 +79,17 @@ local DEVICE_SHEETS = {
             },
         },
     },
+    strilka = {
+        {
+            id = "strilka_ui",
+            label = "st_wd_gui_customize_ui",
+            worn_tabs = { "strilka_screen" },
+            groups = {
+                { label = "st_wd_gui_screen", tab = "strilka_screen", names = { "pack", "brightness" } },
+                { label = "st_wd_gui_colors", tab = "strilka_screen", names = COLOR_ROWS },
+            },
+        },
+    },
     watch = {
         {
             id = "watch_display",

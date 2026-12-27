@@ -22,7 +22,7 @@ function get_dot(lhs, rhs)
     return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z
 end
 
-local function get_cross(lhs, rhs)
+function get_cross(lhs, rhs)
     return new_vec(lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z, lhs.x * rhs.y - lhs.y * rhs.x)
 end
 
@@ -30,7 +30,7 @@ function get_length(vec)
     return math.sqrt(get_dot(vec, vec))
 end
 
-local function normalize_vec(vec)
+function normalize_vec(vec)
     local length = get_length(vec)
     if length < 1e-9 then
         return new_vec(0, 0, 0)

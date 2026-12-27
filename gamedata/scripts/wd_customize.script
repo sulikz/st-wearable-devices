@@ -1,15 +1,19 @@
-local BRACER_SLOT = wd_slots.BRACER_SLOT
+local BRACER_SLOT = wd_slots.BRACER
 REFRESH_SYNC_MS = 1500
 REFRESH_STEP_MS = 300
 SCALE_WHEEL_STEP = 0.01
 
-local MODULES_SLOT = "forearm"
+local MODULES_SLOT = wd_slots.FOREARM
 
 local function run_slot_change(slot, callback)
-    if wd_slots.is_in_place(slot) then
+    local function change_slot()
+        wd_gui.save_edited()
         callback()
+    end
+    if wd_slots.is_in_place(slot) then
+        change_slot()
     else
-        wd_inspect.run_swap(callback)
+        wd_inspect.run_swap(change_slot)
     end
 end
 
@@ -252,8 +256,8 @@ local ROLL_FIELD = "roll"
 local SLIDE_FIELD = "slide"
 local BRACER_SCALE_FIELD = "model_scale"
 local BARE_SCALE_FIELD = "bare_scale"
-local WATCH_SLOT = "wrist"
-local LIST_SLOTS = { BRACER_SLOT, "forearm", WATCH_SLOT, "side", "patch" }
+local WATCH_SLOT = wd_slots.WRIST
+local LIST_SLOTS = { BRACER_SLOT, wd_slots.FOREARM, WATCH_SLOT, wd_slots.STRAP, wd_slots.SIDE, wd_slots.PATCH }
 local PLACEMENT = {
     [BRACER_SLOT] = { tabs = { BRACER_TAB }, rows = { SLIDE_FIELD, BRACER_SCALE_FIELD } },
     [WATCH_SLOT] = { tabs = { "watch_skin", "vektor_screen" }, rows = { SLIDE_FIELD, BARE_SCALE_FIELD, ROLL_FIELD } },
@@ -265,8 +269,12 @@ local SLIDERS = {
     [BARE_SCALE_FIELD] = SIZE_SLIDER,
     [ROLL_FIELD] = { caption = "st_wd_gui_roll", ends = { "st_wd_gui_outward", "st_wd_gui_inward" } },
 }
-local SHEET_DEVICE_BY_SLOT = { forearm = "promin", wrist = "watch" }
-local CUSTOMIZE_UI_SCREEN_IDS = { promin_ui = "promin", vektor_ui = "vektor" }
+local SHEET_DEVICE_BY_SLOT = {
+    [wd_slots.FOREARM] = "promin",
+    [WATCH_SLOT] = "watch",
+    [wd_slots.STRAP] = "strilka",
+}
+local CUSTOMIZE_UI_SCREEN_IDS = { promin_ui = "promin", vektor_ui = "vektor", strilka_ui = "strilka" }
 local SCREEN_PREVIEW_KEYS = {
     promin = {
         get_count = function()
@@ -279,8 +287,13 @@ local SCREEN_PREVIEW_KEYS = {
         end,
     },
 }
-local SCREEN_PREVIEW_POSES = { promin = wd_inspect.POSE_PROMIN, vektor = wd_inspect.POSE_WATCH }
-local SLOT_POSES = { wrist = wd_inspect.POSE_WATCH, patch = wd_inspect.POSE_WATCH }
+local SCREEN_PREVIEW_POSES =
+    { promin = wd_inspect.POSE_PROMIN, vektor = wd_inspect.POSE_WATCH, strilka = wd_inspect.POSE_WATCH }
+local SLOT_POSES = {
+    [WATCH_SLOT] = wd_inspect.POSE_WATCH,
+    [wd_slots.STRAP] = wd_inspect.POSE_WATCH,
+    [wd_slots.PATCH] = wd_inspect.POSE_WATCH,
+}
 local ELEMENT_FIELD = "color_element"
 local is_inside = wd_menu_kit.is_inside
 
@@ -1575,6 +1588,10 @@ function get_screen_preview_pose()
         return nil
     end
     return SCREEN_PREVIEW_POSES[GUI.preview_screen_id]
+end
+
+function is_preview_without_keys()
+    return GUI ~= nil and GUI.is_screen_preview_shown and not SCREEN_PREVIEW_KEYS[GUI.preview_screen_id]
 end
 
 function get_pose()

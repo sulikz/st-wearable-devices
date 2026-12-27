@@ -163,7 +163,9 @@ function reapply_transforms()
     local transforms = get_model_transforms()
     wd_attach.reapply_transforms(LED_RAD_NAME, transforms)
     wd_attach.reapply_transforms(LED_ANOMALY_NAME, transforms)
-    return wd_attach.reapply_transforms(SECTION, transforms)
+    local attachment = wd_attach.reapply_transforms(SECTION, transforms)
+    wd_slots.notify_base_change(wd_slots.WRIST)
+    return attachment
 end
 
 function reapply_skin()
@@ -192,6 +194,7 @@ function actor_on_first_update()
     rad_sensor.reset()
     owner.detach_if_dropped()
     sync_attachment()
+    wd_slots.notify_base_change(wd_slots.WRIST)
 end
 
 function get_menu_text(obj)
@@ -287,7 +290,7 @@ function register()
     d_watch_config.load_optional_skins()
     wd_slots.register_device({
         id = "watch",
-        slot = "wrist",
+        slot = wd_slots.WRIST,
         bare = bare,
         matches_section = function(section)
             return section == SECTION

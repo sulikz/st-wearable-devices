@@ -1,0 +1,45 @@
+SECTION = "wd_strilka"
+MODEL = "wd\\strilka\\strilka"
+FACES = { 5 }
+LIGHT_COLOR = { r = 0.13, g = 0.13, b = 0.13, a = 0.8 }
+LIGHT_RANGE = 0.25
+LIGHT_OFFSET = { 0, 0.0589, 0.0721 }
+
+SCREEN = {
+    rect = { x = 0.002, y = 0.0015, width = 0.04, height = 0.04 },
+    opening_radius = 0.939,
+    shader = "wd\\crt_vektor",
+}
+
+local FAMILY_FIELDS = {
+    { "ui_pos", true },
+    { "ui_rot", true },
+    { "ui_scale", false },
+    { "brightness", false },
+    { "face_id", false },
+}
+
+local USER_FIELDS = { "brightness" }
+
+FACE_AXIS = { 0, 0.7071068, 0.7071068 }
+
+DEFAULTS = {
+    ui_pos = { -0.0140575, 0.0119468, 0.0445502 },
+    ui_rot = { 0, 45, 0 },
+    ui_scale = 0.6389776,
+    brightness = 90,
+    face_id = FACES[1],
+}
+
+local cfg = wd_config.new({
+    section = SECTION,
+    global_key = "strilka",
+    family_fields = FAMILY_FIELDS,
+    user_fields = USER_FIELDS,
+    defaults = DEFAULTS,
+})
+
+transforms = cfg.transforms
+saved = cfg.saved
+load_transforms = cfg.load_transforms
+save_global = cfg.save_global

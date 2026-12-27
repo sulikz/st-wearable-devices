@@ -88,23 +88,25 @@ local function get_promin_source()
     }
 end
 
-local function get_vektor_source()
-    local body = wd_attach.get(d_vektor_config.SECTION)
-    if not body then
-        return nil
-    end
-    local source = d_vektor.get_host().get_screen_preview()
-    source.model = body:get_model()
-    return source
-end
-
-local function set_vektor_listener(listener)
-    d_vektor.get_host().set_screen_preview_listener(listener)
+local function new_face_source(get_host)
+    return {
+        get_source = function()
+            return get_host().get_screen_preview()
+        end,
+        set_listener = function(listener)
+            get_host().set_screen_preview_listener(listener)
+        end,
+    }
 end
 
 local SOURCES = {
     promin = { get_source = get_promin_source, set_listener = function() end },
-    vektor = { get_source = get_vektor_source, set_listener = set_vektor_listener },
+    vektor = new_face_source(function()
+        return d_vektor.get_host()
+    end),
+    strilka = new_face_source(function()
+        return d_strilka.get_host()
+    end),
 }
 
 local function new_preview(owner, name, model, ui)

@@ -37,6 +37,7 @@ function on_game_start()
         d_promin,
         d_watch,
         d_vektor,
+        d_strilka,
         wd_corpse_spawn,
         wd_hands_wipe,
     }

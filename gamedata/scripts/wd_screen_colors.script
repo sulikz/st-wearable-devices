@@ -87,6 +87,7 @@ end
 local DEFAULT_ENTRY = { id = DEFAULT_SCHEME, label = DEFAULT_SCHEME_LABEL, values = DEFAULTS }
 
 local screens = {}
+local leaders = {}
 local schemes = nil
 local schemes_by_id = nil
 local tweaks = {}
@@ -357,13 +358,33 @@ local function get_scheme_id(screen)
 end
 
 function add_screen(screen)
+    screen.followers = {}
     screens[screen.id] = screen
+end
+
+function add_follower(screen_id, follower)
+    local leader = screens[screen_id]
+    leader.followers[#leader.followers + 1] = follower
+    leaders[follower.id] = leader
+end
+
+local function get_screen(screen_id)
+    return screens[screen_id] or leaders[screen_id]
+end
+
+function save_screen(screen_id)
+    return get_screen(screen_id).config.save_global({ pack = true, color_scheme = true })
 end
 
 local function refresh_screen(screen)
     screen.sync()
     if screen.is_worn() then
         screen.repaint()
+    end
+    for _, follower in ipairs(screen.followers) do
+        if follower.is_worn() then
+            follower.repaint()
+        end
     end
 end
 
@@ -410,7 +431,7 @@ function repaint_scheme(id)
 end
 
 function start_flash(screen_id, element_index)
-    local scheme_id = get_scheme_id(screens[screen_id])
+    local scheme_id = get_scheme_id(get_screen(screen_id))
     flash = { scheme_id = scheme_id, name = COLORS[element_index].name }
     repaint_scheme(scheme_id)
 end
@@ -428,6 +449,9 @@ local function apply_pack(screen)
     if wd_themes.set_pack(screen.id, screen.config.transforms.pack) then
         wd_attach.refresh_theme_textures()
         screen.rebuild()
+        for _, follower in ipairs(screen.followers) do
+            follower.rebuild()
+        end
     end
 end
 
@@ -552,8 +576,16 @@ local function new_scheme_field(screen, is_shown)
     return field
 end
 
+local function link_to_leader(field, config, name)
+    field.default = config.DEFAULTS[name]
+    field.restore = function(source_name)
+        local source = source_name == "default" and config.DEFAULTS or config.saved
+        config.transforms[name] = source[name]
+    end
+end
+
 function add_gui_rows(fields, rows, screen_id, opts)
-    local screen = screens[screen_id]
+    local screen = get_screen(screen_id)
     local is_shown = opts and opts.is_shown or function()
         return true
     end
@@ -570,6 +602,10 @@ function add_gui_rows(fields, rows, screen_id, opts)
 
     fields.pack = new_pack_field(screen)
     fields.color_scheme = new_scheme_field(screen, is_shown)
+    if leaders[screen_id] then
+        link_to_leader(fields.pack, screen.config, "pack")
+        link_to_leader(fields.color_scheme, screen.config, "color_scheme")
+    end
     local labels = {}
     for index, color in ipairs(COLORS) do
         labels[index] = color.label

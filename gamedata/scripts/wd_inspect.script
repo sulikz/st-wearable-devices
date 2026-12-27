@@ -268,7 +268,7 @@ local function is_input_blocked()
 end
 
 local function is_number_key_blocked()
-    return is_input_blocked_over(is_editor_gui_holding())
+    return wd_customize.is_preview_without_keys() or is_input_blocked_over(is_editor_gui_holding())
 end
 
 local queued_anm = nil

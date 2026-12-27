@@ -1,5 +1,6 @@
 SECTION = "wd_vektor"
-LIGHT_OFFSET = { 0.008, 0.1, 0 }
+LIGHT_RANGE = 0.25
+LIGHT_OFFSET = { 0, 0.0797, 0 }
 LED_ANOMALY_COLOR = { r = 0.34, g = 0.12, b = 0.1, a = 0.8 }
 LED_RAD_COLOR = { r = 0.34, g = 0.26, b = 0.19, a = 0.8 }
 LED_RANGE = 0.25

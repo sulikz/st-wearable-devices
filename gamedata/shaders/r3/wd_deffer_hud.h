@@ -12,6 +12,13 @@
 
 #include "wd_perturb_normal.h"
 
+#if defined(WD_PBR_MAPS) && defined(ATMOS_SHARED_H)
+	#include "atmos_hud_mtl.h"
+	#define WD_PBR
+	Texture2D s_wdalb;
+	Texture2D s_wdorm;
+#endif
+
 // ---- SSS HUD raindrops ----
 #define WD_RAIN_UPFACE   1
 #define WD_RAIN_DEADZONE 0.0
@@ -19,7 +26,11 @@
 #define WD_WET_REFRACT   0.0
 #define WD_WET_DARKEN    0.0
 
+#ifdef WD_PBR
+f_deffer main( p_flat I, float4 pos2d : SV_Position )
+#else
 f_deffer main( p_flat I )
+#endif
 {
 	f_deffer O;
 
@@ -58,6 +69,11 @@ f_deffer main( p_flat I )
 #else
 	float  gloss = Nu.x * Nu.x;
 #endif
+#ifdef WD_PBR
+	float3 orm = s_wdorm.Sample(smp_base, uv_s).rgb;
+	D = s_wdalb.Sample(smp_base, uv_s).rgb;
+	gloss = 1.0 - orm.g;
+#endif
 
 	mapN.xy += drops.xy * drops_w * WD_WET_BUMP;
 	gloss    = saturate(gloss + wet_gloss);
@@ -77,6 +93,14 @@ f_deffer main( p_flat I )
 	float  h  = I.position.w;
 # ifdef USE_R2_STATIC_SUN
 	       ms = I.tcdh.w;
+# endif
+#endif
+
+#ifdef WD_PBR
+	h *= orm.r;
+	atmos_hud_encode_pbr(D, atmos_px(I.position.xyz), orm.b, 0.0, 0.0, 0.0, ms);
+# ifndef USE_MSAA
+	atmos_hud_hs_tag(gloss, pos2d.xy);
 # endif
 #endif
 
